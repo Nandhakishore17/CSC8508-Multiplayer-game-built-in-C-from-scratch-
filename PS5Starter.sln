@@ -1,0 +1,162 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "CMakePredefinedTargets", "CMakePredefinedTargets", "{690C5105-B81B-383B-8778-D4C480398A61}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ALL_BUILD", "ALL_BUILD.vcxproj", "{4833BF57-CFE9-3F28-A808-88F556762504}"
+	ProjectSection(ProjectDependencies) = postProject
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536} = {A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56} = {23310722-B9D0-3D70-9E41-AABB3B9ECB56}
+		{C296DC67-8F34-30B0-8957-24EBBE87C725} = {C296DC67-8F34-30B0-8957-24EBBE87C725}
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A} = {76FCF0D3-5B7E-3987-9B36-2222D83B557A}
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970} = {0F5317F0-D56C-387C-9FE0-31BEABECC970}
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5} = {2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CSC8503", "CSC8503\CSC8503.vcxproj", "{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}"
+	ProjectSection(ProjectDependencies) = postProject
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CSC8503CoreClasses", "CSC8503CoreClasses\CSC8503CoreClasses.vcxproj", "{23310722-B9D0-3D70-9E41-AABB3B9ECB56}"
+	ProjectSection(ProjectDependencies) = postProject
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GLTFLoader", "GLTFLoader\GLTFLoader.vcxproj", "{C296DC67-8F34-30B0-8957-24EBBE87C725}"
+	ProjectSection(ProjectDependencies) = postProject
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "NCLCoreClasses", "NCLCoreClasses\NCLCoreClasses.vcxproj", "{76FCF0D3-5B7E-3987-9B36-2222D83B557A}"
+	ProjectSection(ProjectDependencies) = postProject
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "PS5Core", "PS5Core\PS5Core.vcxproj", "{0F5317F0-D56C-387C-9FE0-31BEABECC970}"
+	ProjectSection(ProjectDependencies) = postProject
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "PS5Starter", "PS5Starter\PS5Starter.vcxproj", "{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}"
+	ProjectSection(ProjectDependencies) = postProject
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536} = {A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56} = {23310722-B9D0-3D70-9E41-AABB3B9ECB56}
+		{C296DC67-8F34-30B0-8957-24EBBE87C725} = {C296DC67-8F34-30B0-8957-24EBBE87C725}
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A} = {76FCF0D3-5B7E-3987-9B36-2222D83B557A}
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970} = {0F5317F0-D56C-387C-9FE0-31BEABECC970}
+		{82130FB7-2630-36B8-B12F-A2CC77870EED} = {82130FB7-2630-36B8-B12F-A2CC77870EED}
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6} = {8CC5F78E-67F7-3767-A46F-91308D5B44E6}
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Shaders", "PS5Starter\Shaders.vcxproj", "{82130FB7-2630-36B8-B12F-A2CC77870EED}"
+	ProjectSection(ProjectDependencies) = postProject
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Textures", "PS5Starter\Textures.vcxproj", "{8CC5F78E-67F7-3767-A46F-91308D5B44E6}"
+	ProjectSection(ProjectDependencies) = postProject
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {E3261C93-6746-35F1-8F9C-F0FE606FBC17}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ZERO_CHECK", "ZERO_CHECK.vcxproj", "{E3261C93-6746-35F1-8F9C-F0FE606FBC17}"
+	ProjectSection(ProjectDependencies) = postProject
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Prospero = Debug|Prospero
+		Release|Prospero = Release|Prospero
+		MinSizeRel|Prospero = MinSizeRel|Prospero
+		RelWithDebInfo|Prospero = RelWithDebInfo|Prospero
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{4833BF57-CFE9-3F28-A808-88F556762504}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{4833BF57-CFE9-3F28-A808-88F556762504}.Release|Prospero.ActiveCfg = Release|Prospero
+		{4833BF57-CFE9-3F28-A808-88F556762504}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{4833BF57-CFE9-3F28-A808-88F556762504}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}.Debug|Prospero.Build.0 = Debug|Prospero
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}.Release|Prospero.ActiveCfg = Release|Prospero
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}.Release|Prospero.Build.0 = Release|Prospero
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56}.Debug|Prospero.Build.0 = Debug|Prospero
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56}.Release|Prospero.ActiveCfg = Release|Prospero
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56}.Release|Prospero.Build.0 = Release|Prospero
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{23310722-B9D0-3D70-9E41-AABB3B9ECB56}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+		{C296DC67-8F34-30B0-8957-24EBBE87C725}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{C296DC67-8F34-30B0-8957-24EBBE87C725}.Debug|Prospero.Build.0 = Debug|Prospero
+		{C296DC67-8F34-30B0-8957-24EBBE87C725}.Release|Prospero.ActiveCfg = Release|Prospero
+		{C296DC67-8F34-30B0-8957-24EBBE87C725}.Release|Prospero.Build.0 = Release|Prospero
+		{C296DC67-8F34-30B0-8957-24EBBE87C725}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{C296DC67-8F34-30B0-8957-24EBBE87C725}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{C296DC67-8F34-30B0-8957-24EBBE87C725}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{C296DC67-8F34-30B0-8957-24EBBE87C725}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A}.Debug|Prospero.Build.0 = Debug|Prospero
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A}.Release|Prospero.ActiveCfg = Release|Prospero
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A}.Release|Prospero.Build.0 = Release|Prospero
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{76FCF0D3-5B7E-3987-9B36-2222D83B557A}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970}.Debug|Prospero.Build.0 = Debug|Prospero
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970}.Release|Prospero.ActiveCfg = Release|Prospero
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970}.Release|Prospero.Build.0 = Release|Prospero
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{0F5317F0-D56C-387C-9FE0-31BEABECC970}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}.Debug|Prospero.Build.0 = Debug|Prospero
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}.Release|Prospero.ActiveCfg = Release|Prospero
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}.Release|Prospero.Build.0 = Release|Prospero
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+		{82130FB7-2630-36B8-B12F-A2CC77870EED}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{82130FB7-2630-36B8-B12F-A2CC77870EED}.Debug|Prospero.Build.0 = Debug|Prospero
+		{82130FB7-2630-36B8-B12F-A2CC77870EED}.Release|Prospero.ActiveCfg = Release|Prospero
+		{82130FB7-2630-36B8-B12F-A2CC77870EED}.Release|Prospero.Build.0 = Release|Prospero
+		{82130FB7-2630-36B8-B12F-A2CC77870EED}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{82130FB7-2630-36B8-B12F-A2CC77870EED}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{82130FB7-2630-36B8-B12F-A2CC77870EED}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{82130FB7-2630-36B8-B12F-A2CC77870EED}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6}.Debug|Prospero.Build.0 = Debug|Prospero
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6}.Release|Prospero.ActiveCfg = Release|Prospero
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6}.Release|Prospero.Build.0 = Release|Prospero
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{8CC5F78E-67F7-3767-A46F-91308D5B44E6}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17}.Debug|Prospero.ActiveCfg = Debug|Prospero
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17}.Debug|Prospero.Build.0 = Debug|Prospero
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17}.Release|Prospero.ActiveCfg = Release|Prospero
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17}.Release|Prospero.Build.0 = Release|Prospero
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17}.MinSizeRel|Prospero.ActiveCfg = MinSizeRel|Prospero
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17}.MinSizeRel|Prospero.Build.0 = MinSizeRel|Prospero
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17}.RelWithDebInfo|Prospero.ActiveCfg = RelWithDebInfo|Prospero
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17}.RelWithDebInfo|Prospero.Build.0 = RelWithDebInfo|Prospero
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{4833BF57-CFE9-3F28-A808-88F556762504} = {690C5105-B81B-383B-8778-D4C480398A61}
+		{E3261C93-6746-35F1-8F9C-F0FE606FBC17} = {690C5105-B81B-383B-8778-D4C480398A61}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {3AE0B76B-6541-3BBB-A4D9-8A8DA7EB8D07}
+	EndGlobalSection
+	GlobalSection(ExtensibilityAddIns) = postSolution
+	EndGlobalSection
+EndGlobal

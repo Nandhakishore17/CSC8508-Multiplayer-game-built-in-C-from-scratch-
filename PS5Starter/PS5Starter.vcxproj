@@ -1,0 +1,472 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Prospero">
+      <Configuration>Debug</Configuration>
+      <Platform>Prospero</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Prospero">
+      <Configuration>Release</Configuration>
+      <Platform>Prospero</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="MinSizeRel|Prospero">
+      <Configuration>MinSizeRel</Configuration>
+      <Platform>Prospero</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="RelWithDebInfo|Prospero">
+      <Configuration>RelWithDebInfo</Configuration>
+      <Platform>Prospero</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{2A34A447-3ABF-31A4-AC5D-E8E39E28C9C5}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <Platform>Prospero</Platform>
+    <ProjectName>PS5Starter</ProjectName>
+    <VCProjectUpgraderObjectName>NoUpgrade</VCProjectUpgraderObjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>PS5Clang</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>PS5Clang</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>PS5Clang</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <PlatformToolset>PS5Clang</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <_ProjectFileVersion>10.0.20506.1</_ProjectFileVersion>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">C:\Uni SVNs\PS5Starter\PS5Starter\Debug\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">PS5Starter.dir\Debug\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">PS5Starter</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">.elf</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">true</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">true</GenerateManifest>
+    <LocalDebuggerWorkingDirectory Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">$(SolutionDir)</LocalDebuggerWorkingDirectory>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">C:\Uni SVNs\PS5Starter\PS5Starter\Release\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">PS5Starter.dir\Release\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">PS5Starter</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">.elf</TargetExt>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">true</GenerateManifest>
+    <LocalDebuggerWorkingDirectory Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">$(SolutionDir)</LocalDebuggerWorkingDirectory>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">C:\Uni SVNs\PS5Starter\PS5Starter\MinSizeRel\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">PS5Starter.dir\MinSizeRel\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">PS5Starter</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">.elf</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">true</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">true</GenerateManifest>
+    <LocalDebuggerWorkingDirectory Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">$(SolutionDir)</LocalDebuggerWorkingDirectory>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">C:\Uni SVNs\PS5Starter\PS5Starter\RelWithDebInfo\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">PS5Starter.dir\RelWithDebInfo\</IntDir>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">PS5Starter</TargetName>
+    <TargetExt Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">.elf</TargetExt>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">true</LinkIncremental>
+    <GenerateManifest Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">true</GenerateManifest>
+    <LocalDebuggerWorkingDirectory Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">$(SolutionDir)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>%(AdditionalOptions) -O0 -g -std=gnu++17 -std=c++17 -Wno-pragma-once-outside-header</AdditionalOptions>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <ExceptionHandling>
+      </ExceptionHandling>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Debug/cmake_pch.hxx</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Debug/cmake_pch.hxx.pch</PrecompiledHeaderOutputFile>
+      <UseFullPaths>false</UseFullPaths>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);_DEBUG;ASSETROOTLOCATION="/app0/Assets/";USEAGC;CMAKE_INTDIR="Debug"</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <DebugInformationFormat>
+      </DebugInformationFormat>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);_DEBUG;ASSETROOTLOCATION=\"/app0/Assets/\";USEAGC;CMAKE_INTDIR=\"Debug\"</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\NCLCoreClasses\Debug\libNCLCoreClasses.a;..\PS5Core\Debug\libPS5Core.a;..\GLTFLoader\Debug\libGLTFLoader.a;..\CSC8503\Debug\libCSC8503.a;..\CSC8503CoreClasses\Debug\libCSC8503CoreClasses.a;-lSceAgcDriver_stub_weak;-lSceAgc_stub_weak;-lSceVideoOut_stub_weak;-lSceAgc_debug_nosubmission;-lSceAgcCore_debug_nosubmission;-lSceAgcGpuAddress_debug_nosubmission;-lScePad_stub_weak;-lSceUserService_stub_weak</AdditionalDependencies>
+      <AdditionalLibraryDirectories>C:/Program Files (x86)/SCE/Prospero SDKs/10.000/target/lib;C:/Program Files (x86)/SCE/Prospero SDKs/10.000/target/lib/$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImportLibrary>C:/Uni SVNs/PS5Starter/PS5Starter/Debug/PS5Starter_stub_weak.a</ImportLibrary>
+      <ProgramDataBaseFile>C:/Uni SVNs/PS5Starter/PS5Starter/Debug/PS5Starter.pdb</ProgramDataBaseFile>
+      <SubSystem>Console</SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>%(AdditionalOptions) -O3 -std=gnu++17 -std=c++17 -Wno-pragma-once-outside-header</AdditionalOptions>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <ExceptionHandling>
+      </ExceptionHandling>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Release/cmake_pch.hxx</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Release/cmake_pch.hxx.pch</PrecompiledHeaderOutputFile>
+      <UseFullPaths>false</UseFullPaths>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);NDEBUG;ASSETROOTLOCATION="/app0/Assets/";USEAGC;CMAKE_INTDIR="Release"</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <DebugInformationFormat>
+      </DebugInformationFormat>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);NDEBUG;ASSETROOTLOCATION=\"/app0/Assets/\";USEAGC;CMAKE_INTDIR=\"Release\"</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\NCLCoreClasses\Release\libNCLCoreClasses.a;..\PS5Core\Release\libPS5Core.a;..\GLTFLoader\Release\libGLTFLoader.a;..\CSC8503\Release\libCSC8503.a;..\CSC8503CoreClasses\Release\libCSC8503CoreClasses.a;-lSceAgcDriver_stub_weak;-lSceAgc_stub_weak;-lSceVideoOut_stub_weak;-lSceAgc_debug_nosubmission;-lSceAgcCore_debug_nosubmission;-lSceAgcGpuAddress_debug_nosubmission;-lScePad_stub_weak;-lSceUserService_stub_weak</AdditionalDependencies>
+      <AdditionalLibraryDirectories>C:/Program Files (x86)/SCE/Prospero SDKs/10.000/target/lib;C:/Program Files (x86)/SCE/Prospero SDKs/10.000/target/lib/$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImportLibrary>C:/Uni SVNs/PS5Starter/PS5Starter/Release/PS5Starter_stub_weak.a</ImportLibrary>
+      <ProgramDataBaseFile>C:/Uni SVNs/PS5Starter/PS5Starter/Release/PS5Starter.pdb</ProgramDataBaseFile>
+      <SubSystem>Console</SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>%(AdditionalOptions) -std=gnu++17 -std=c++17 -Wno-pragma-once-outside-header</AdditionalOptions>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <ExceptionHandling>
+      </ExceptionHandling>
+      <FavorSizeOrSpeed>Size</FavorSizeOrSpeed>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/MinSizeRel/cmake_pch.hxx</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/MinSizeRel/cmake_pch.hxx.pch</PrecompiledHeaderOutputFile>
+      <UseFullPaths>false</UseFullPaths>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);NDEBUG;ASSETROOTLOCATION="/app0/Assets/";USEAGC;CMAKE_INTDIR="MinSizeRel"</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <DebugInformationFormat>
+      </DebugInformationFormat>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);NDEBUG;ASSETROOTLOCATION=\"/app0/Assets/\";USEAGC;CMAKE_INTDIR=\"MinSizeRel\"</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\NCLCoreClasses\MinSizeRel\libNCLCoreClasses.a;..\PS5Core\MinSizeRel\libPS5Core.a;..\GLTFLoader\MinSizeRel\libGLTFLoader.a;..\CSC8503\MinSizeRel\libCSC8503.a;..\CSC8503CoreClasses\MinSizeRel\libCSC8503CoreClasses.a;-lSceAgcDriver_stub_weak;-lSceAgc_stub_weak;-lSceVideoOut_stub_weak;-lSceAgc_debug_nosubmission;-lSceAgcCore_debug_nosubmission;-lSceAgcGpuAddress_debug_nosubmission;-lScePad_stub_weak;-lSceUserService_stub_weak</AdditionalDependencies>
+      <AdditionalLibraryDirectories>C:/Program Files (x86)/SCE/Prospero SDKs/10.000/target/lib;C:/Program Files (x86)/SCE/Prospero SDKs/10.000/target/lib/$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImportLibrary>C:/Uni SVNs/PS5Starter/PS5Starter/MinSizeRel/PS5Starter_stub_weak.a</ImportLibrary>
+      <ProgramDataBaseFile>C:/Uni SVNs/PS5Starter/PS5Starter/MinSizeRel/PS5Starter.pdb</ProgramDataBaseFile>
+      <SubSystem>Console</SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>%(AdditionalOptions) -O3 -g -std=gnu++17 -std=c++17 -Wno-pragma-once-outside-header</AdditionalOptions>
+      <AssemblerListingLocation>$(IntDir)</AssemblerListingLocation>
+      <ExceptionHandling>
+      </ExceptionHandling>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/RelWithDebInfo/cmake_pch.hxx</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/RelWithDebInfo/cmake_pch.hxx.pch</PrecompiledHeaderOutputFile>
+      <UseFullPaths>false</UseFullPaths>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);_DEBUG;ASSETROOTLOCATION="/app0/Assets/";USEAGC;CMAKE_INTDIR="RelWithDebInfo"</PreprocessorDefinitions>
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+      <DebugInformationFormat>
+      </DebugInformationFormat>
+      <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);_DEBUG;ASSETROOTLOCATION=\"/app0/Assets/\";USEAGC;CMAKE_INTDIR=\"RelWithDebInfo\"</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>C:\Uni SVNs\PS5Starter\NCLCoreClasses;C:\Uni SVNs\PS5Starter\PS5Core;C:\Uni SVNs\PS5Starter\GLTFLoader;C:\Uni SVNs\PS5Starter\CSC8503CoreClasses;C:\Uni SVNs\PS5Starter\CSC8503;C:\Uni SVNs\PS5Starter\Assets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <OutputDirectory>$(ProjectDir)/$(IntDir)</OutputDirectory>
+      <HeaderFileName>%(Filename).h</HeaderFileName>
+      <TypeLibraryName>%(Filename).tlb</TypeLibraryName>
+      <InterfaceIdentifierFileName>%(Filename)_i.c</InterfaceIdentifierFileName>
+      <ProxyFileName>%(Filename)_p.c</ProxyFileName>
+    </Midl>
+    <Link>
+      <AdditionalDependencies>..\NCLCoreClasses\RelWithDebInfo\libNCLCoreClasses.a;..\PS5Core\RelWithDebInfo\libPS5Core.a;..\GLTFLoader\RelWithDebInfo\libGLTFLoader.a;..\CSC8503\RelWithDebInfo\libCSC8503.a;..\CSC8503CoreClasses\RelWithDebInfo\libCSC8503CoreClasses.a;-lSceAgcDriver_stub_weak;-lSceAgc_stub_weak;-lSceVideoOut_stub_weak;-lSceAgc_debug_nosubmission;-lSceAgcCore_debug_nosubmission;-lSceAgcGpuAddress_debug_nosubmission;-lScePad_stub_weak;-lSceUserService_stub_weak</AdditionalDependencies>
+      <AdditionalLibraryDirectories>C:/Program Files (x86)/SCE/Prospero SDKs/10.000/target/lib;C:/Program Files (x86)/SCE/Prospero SDKs/10.000/target/lib/$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <ImportLibrary>C:/Uni SVNs/PS5Starter/PS5Starter/RelWithDebInfo/PS5Starter_stub_weak.a</ImportLibrary>
+      <ProgramDataBaseFile>C:/Uni SVNs/PS5Starter/PS5Starter/RelWithDebInfo/PS5Starter.pdb</ProgramDataBaseFile>
+      <SubSystem>Console</SubSystem>
+    </Link>
+    <ProjectReference>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <CustomBuild Include="C:\Uni SVNs\PS5Starter\PS5Starter\CMakeLists.txt">
+      <UseUtf8Encoding>Always</UseUtf8Encoding>
+      <Message Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">Building Custom Rule C:/Uni SVNs/PS5Starter/PS5Starter/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SC:/Uni SVNs/PS5Starter" "-BC:/Uni SVNs/PS5Starter" --check-stamp-file "C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">C:\Uni SVNs\PS5Starter\CMakeFiles\cmake.verify_globs;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">false</LinkObjects>
+      <Message Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">Building Custom Rule C:/Uni SVNs/PS5Starter/PS5Starter/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SC:/Uni SVNs/PS5Starter" "-BC:/Uni SVNs/PS5Starter" --check-stamp-file "C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">C:\Uni SVNs\PS5Starter\CMakeFiles\cmake.verify_globs;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">false</LinkObjects>
+      <Message Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">Building Custom Rule C:/Uni SVNs/PS5Starter/PS5Starter/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SC:/Uni SVNs/PS5Starter" "-BC:/Uni SVNs/PS5Starter" --check-stamp-file "C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">C:\Uni SVNs\PS5Starter\CMakeFiles\cmake.verify_globs;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">false</LinkObjects>
+      <Message Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">Building Custom Rule C:/Uni SVNs/PS5Starter/PS5Starter/CMakeLists.txt</Message>
+      <Command Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SC:/Uni SVNs/PS5Starter" "-BC:/Uni SVNs/PS5Starter" --check-stamp-file "C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal &amp; call :cmErrorLevel %errorlevel% &amp; goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd</Command>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">C:\Uni SVNs\PS5Starter\CMakeFiles\cmake.verify_globs;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\generate.stamp</Outputs>
+      <LinkObjects Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">false</LinkObjects>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\PS5Starter.dir\cmake_pch.hxx.cxx">
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Debug/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">Create</PrecompiledHeader>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Debug/cmake_pch.hxx</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Debug/cmake_pch.hxx.pch</PrecompiledHeaderOutputFile>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Release/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">Create</PrecompiledHeader>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Release/cmake_pch.hxx</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Release/cmake_pch.hxx.pch</PrecompiledHeaderOutputFile>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/MinSizeRel/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">Create</PrecompiledHeader>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/MinSizeRel/cmake_pch.hxx</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/MinSizeRel/cmake_pch.hxx.pch</PrecompiledHeaderOutputFile>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/RelWithDebInfo/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">Create</PrecompiledHeader>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/RelWithDebInfo/cmake_pch.hxx</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/RelWithDebInfo/cmake_pch.hxx.pch</PrecompiledHeaderOutputFile>
+    </ClCompile>
+    <ClInclude Include="C:\Uni SVNs\PS5Starter\PS5Starter\GameTechAGCRenderer.h" />
+    <ClCompile Include="C:\Uni SVNs\PS5Starter\PS5Starter\GameTechAGCRenderer.cpp">
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Debug/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Release/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/MinSizeRel/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/RelWithDebInfo/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="C:\Uni SVNs\PS5Starter\PS5Starter\main.cpp">
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Debug|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Debug/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='Release|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/Release/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='MinSizeRel|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/MinSizeRel/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <ForcedIncludeFiles Condition="'$(Configuration)|$(Platform)'=='RelWithDebInfo|Prospero'">C:/Uni SVNs/PS5Starter/PS5Starter/CMakeFiles/PS5Starter.dir/RelWithDebInfo/cmake_pch.hxx;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+    </ClCompile>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\DebugLine_p.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\DebugLine_vv.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\DebugText_p.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\DebugText_vv.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\PixelShader_p.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\Shadow_p.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\Shadow_vv.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\Skybox_p.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\Skybox_vv.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\Tech_p.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\Tech_vv.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\VertexShader_vv.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\gamma_c.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <WavePsslc Include="C:\Uni SVNs\PS5Starter\Assets\Shaders\PSSL\skinning_c.pssl">
+      <OutputFileName>C:/Uni SVNs/PS5Starter/Assets/Shaders/PSSL/%(FileName).ags</OutputFileName>
+      <FileType>Document</FileType>
+    </WavePsslc>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\Cubemap\skyrender0001.png">
+    </Image>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\Cubemap\skyrender0002.png">
+    </Image>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\Cubemap\skyrender0003.png">
+    </Image>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\Cubemap\skyrender0004.png">
+    </Image>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\Cubemap\skyrender0005.png">
+    </Image>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\Cubemap\skyrender0006.png">
+    </Image>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\PressStart2P.png">
+    </Image>
+    <None Include="C:\Uni SVNs\PS5Starter\Assets\Textures\Skybox.dds">
+    </None>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\checkerboard.png">
+    </Image>
+    <Image Include="C:\Uni SVNs\PS5Starter\Assets\Textures\doge.png">
+    </Image>
+    <ClInclude Include="C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\PS5Starter.dir\Debug\cmake_pch.hxx" />
+    <ClInclude Include="C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\PS5Starter.dir\Release\cmake_pch.hxx" />
+    <ClInclude Include="C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\PS5Starter.dir\MinSizeRel\cmake_pch.hxx" />
+    <ClInclude Include="C:\Uni SVNs\PS5Starter\PS5Starter\CMakeFiles\PS5Starter.dir\RelWithDebInfo\cmake_pch.hxx" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="C:\Uni SVNs\PS5Starter\ZERO_CHECK.vcxproj">
+      <Project>{E3261C93-6746-35F1-8F9C-F0FE606FBC17}</Project>
+      <Name>ZERO_CHECK</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </ProjectReference>
+    <ProjectReference Include="C:\Uni SVNs\PS5Starter\CSC8503\CSC8503.vcxproj">
+      <Project>{A32DA5FA-4EB9-3D9C-BAF7-BFC66CB43536}</Project>
+      <Name>CSC8503</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\Uni SVNs\PS5Starter\CSC8503CoreClasses\CSC8503CoreClasses.vcxproj">
+      <Project>{23310722-B9D0-3D70-9E41-AABB3B9ECB56}</Project>
+      <Name>CSC8503CoreClasses</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\Uni SVNs\PS5Starter\GLTFLoader\GLTFLoader.vcxproj">
+      <Project>{C296DC67-8F34-30B0-8957-24EBBE87C725}</Project>
+      <Name>GLTFLoader</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\Uni SVNs\PS5Starter\NCLCoreClasses\NCLCoreClasses.vcxproj">
+      <Project>{76FCF0D3-5B7E-3987-9B36-2222D83B557A}</Project>
+      <Name>NCLCoreClasses</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\Uni SVNs\PS5Starter\PS5Core\PS5Core.vcxproj">
+      <Project>{0F5317F0-D56C-387C-9FE0-31BEABECC970}</Project>
+      <Name>PS5Core</Name>
+    </ProjectReference>
+    <ProjectReference Include="C:\Uni SVNs\PS5Starter\PS5Starter\Shaders.vcxproj">
+      <Project>{82130FB7-2630-36B8-B12F-A2CC77870EED}</Project>
+      <Name>Shaders</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </ProjectReference>
+    <ProjectReference Include="C:\Uni SVNs\PS5Starter\PS5Starter\Textures.vcxproj">
+      <Project>{8CC5F78E-67F7-3767-A46F-91308D5B44E6}</Project>
+      <Name>Textures</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

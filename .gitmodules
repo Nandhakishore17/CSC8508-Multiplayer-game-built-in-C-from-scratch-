@@ -1,0 +1,7 @@
+[submodule "cmake/toolchain/windows"]
+	path = cmake/toolchain/windows
+	url = https://github.com/MarkSchofield/WindowsToolchain.git
+[submodule "vendor/imgui/imgui"]
+	path = vendor/imgui/imgui
+	url = https://github.com/ocornut/imgui.git
+	branch = docking
