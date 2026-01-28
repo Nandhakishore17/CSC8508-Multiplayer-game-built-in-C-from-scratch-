@@ -1,37 +1,61 @@
-set(PROJECT_NAME CSC8503)
+project(CSC8503 LANGUAGES CXX)
 
 ################################################################################
 # Source groups
 ################################################################################
 set(Header_Files
-#    "GameTechRenderer.h"
     "NetworkedGame.h"
     "NetworkPlayer.h"
     "StateGameObject.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
 )
-source_group("Header Files" FILES ${Header_Files})
+
+set(All_Header_Files
+  ${Header_Files}
+  "GameTechRenderer.h"
+  "GameTechVulkanRenderer.h"
+)
+source_group("Headers" FILES ${All_Header_Files})
 
 set(Source_Files
- #   "GameTechRenderer.cpp"
     "Main.cpp"
     "NetworkedGame.cpp"
     "NetworkPlayer.cpp"
     "StateGameObject.cpp"
     "TutorialGame.cpp"
 )
-
-source_group("Source Files" FILES ${Source_Files})
-
-set(ALL_FILES
-    ${Header_Files}
-    ${Source_Files}
+set(All_Source_Files
+  ${Source_Files}
+  "GameTechRenderer.cpp"
+  "GameTechVulkanRenderer.cpp"
 )
+source_group("Sources" FILES ${All_Source_Files})
+
+if(PS5)
+  # No-Op
+elseif(USEVULKAN)
+  list(APPEND Header_Files "GameTechVulkanRenderer.h")
+  list(APPEND Source_Files "GameTechVulkanRenderer.cpp")
+else()
+  list(APPEND Header_Files "GameTechRenderer.h")
+  list(APPEND Source_Files "GameTechRenderer.cpp")
+endif()
+
 ################################################################################
 # Target
 ################################################################################
-add_library(${PROJECT_NAME} STATIC ${ALL_FILES})
+add_library(${PROJECT_NAME} STATIC)
+add_library(CSC8503::CSC8503 ALIAS ${PROJECT_NAME})
+
+target_sources(${PROJECT_NAME}
+  PUBLIC
+  FILE_SET HEADERS
+  FILES
+  ${Header_Files}
+  PRIVATE
+  ${Source_Files}
+)
 
 set(ROOT_NAMESPACE CSC8503)
 
@@ -39,11 +63,11 @@ set(ROOT_NAMESPACE CSC8503)
 # Compile definitions
 ################################################################################
 if(MSVC)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE
+  target_compile_definitions(${PROJECT_NAME} PRIVATE
         "UNICODE;"
-        "_UNICODE" 
+        "_UNICODE"
         "WIN32_LEAN_AND_MEAN"
-        "_WINSOCKAPI_"   
+        "_WINSOCKAPI_"
         "_WINSOCK2API_"
         "_WINSOCK_DEPRECATED_NO_WARNINGS"
     )
@@ -60,19 +84,24 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
     <functional>
     <iostream>
     <set>
-	
+
     "../NCLCoreClasses/Vector.h"
     "../NCLCoreClasses/Quaternion.h"
     "../NCLCoreClasses/Plane.h"
     "../NCLCoreClasses/Matrix.h"
-    "../NCLCoreClasses/GameTimer.h" 	
+    "../NCLCoreClasses/GameTimer.h"
 )
 
 ################################################################################
 # Dependencies
 ################################################################################
-include_directories("../OpenGLRendering/")
-include_directories("../NCLCoreClasses/")
-include_directories("../CSC8503CoreClasses/")
 
-target_link_libraries(${PROJECT_NAME} PRIVATE ${NCLCoreClasses})
+target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core)
+
+if(PS5)
+  target_link_libraries(${PROJECT_NAME} PUBLIC PS5::Core)
+elseif(USEVULKAN)
+  target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Vulkan)
+else()
+  target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::OGL)
+endif()

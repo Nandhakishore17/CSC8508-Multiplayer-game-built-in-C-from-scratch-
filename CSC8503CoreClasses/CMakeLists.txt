@@ -1,149 +1,186 @@
-set(PROJECT_NAME CSC8503CoreClasses)
+project(CSC8503CoreClasses LANGUAGES CXX)
 
 ################################################################################
 # Source groups
 ################################################################################
 
-set(Collision_Detection
-	"AABBVolume.h"
-	"CapsuleVolume.h"    
-	"CollisionDetection.h"
-	"CollisionVolume.h"
-	"OBBVolume.h"
-	"SphereVolume.h"
-	"CapsuleVolume.cpp"    
-	"CollisionDetection.cpp"
+set(Collision_Detection_Headers
+ "AABBVolume.h"
+ "CapsuleVolume.h"
+ "CollisionDetection.h"
+ "CollisionVolume.h"
+ "OBBVolume.h"
+ "SphereVolume.h"
 )
-source_group("Collision Detection" FILES ${Collision_Detection})
-
-set(Physics
-	"Constraint.h"  
-	"OrientationConstraint.h" 
-	"PhysicsObject.h"
-	"PhysicsSystem.h"
-	"PositionConstraint.h" 
-	"Ray.h"
-	"State.h"
-	"OrientationConstraint.cpp" 
-	"PhysicsObject.cpp"
-	"PhysicsSystem.cpp"
-	"PositionConstraint.cpp" 
+source_group("Collision Detection\\Headers" FILES ${Collision_Detection_Headers})
+set(Collision_Detection_Sources
+ "CapsuleVolume.cpp"
+ "CollisionDetection.cpp"
 )
-source_group("Physics" FILES ${Physics})
+source_group("Collision Detection\\Sources" FILES ${Collision_Detection_Sources})
 
-set(Networking
-	"GameClient.h"   
-	"GameServer.h"
-	"GameClient.cpp"   
-	"GameServer.cpp"
+set(Physics_Headers
+ "Constraint.h"
+ "OrientationConstraint.h"
+ "PhysicsObject.h"
+ "PhysicsSystem.h"
+ "PositionConstraint.h"
+ "Ray.h"
+ "State.h"
 )
-source_group("Networking" FILES ${Networking})
+source_group("Physics\\Headers" FILES ${Physics_Headers})
+set(Physics_Sources
+ "OrientationConstraint.cpp"
+ "PhysicsObject.cpp"
+ "PhysicsSystem.cpp"
+ "PositionConstraint.cpp"
+)
+source_group("Physics\\Sources" FILES ${Physics_Sources})
 
-set(AI_Behaviour_Tree
+set(Networking_Headers
+ "GameClient.h"
+ "GameServer.h"
+)
+source_group("Networking\\Headers" FILES ${Networking_Headers})
+set(Networking_Sources
+ "GameClient.cpp"
+ "GameServer.cpp"
+)
+source_group("Networking\\Sources" FILES ${Networking_Sources})
+
+set(AI_Behaviour_Tree_Headers
     "BehaviourAction.h"
     "BehaviourNode.h"
     "BehaviourNodeWithChildren.h"
     "BehaviourSelector.h"
-    "BehaviourSelector.cpp"
     "BehaviourSequence.h"
+)
+source_group("AI\\Behaviour Trees\\Headers" FILES ${AI_Behaviour_Tree_Headers})
+set(AI_Behaviour_Tree_Sources
+    "BehaviourSelector.cpp"
     "BehaviourSequence.cpp"
 )
-source_group("AI\\Behaviour Trees" FILES ${AI_Behaviour_Tree})
+source_group("AI\\Behaviour Trees\\Sources" FILES ${AI_Behaviour_Tree_Sources})
 
-set(AI_Pushdown_Automata
+set(AI_Pushdown_Automata_Headers
     "PushdownMachine.h"
-    "PushdownMachine.cpp"
     "PushdownState.h"
+)
+source_group("AI\\Pushdown Automata\\Headers" FILES ${AI_Pushdown_Automata_Headers})
+set(AI_Pushdown_Automata_Sources
+    "PushdownMachine.cpp"
     "PushdownState.cpp"
 )
-source_group("AI\\Pushdown Automata" FILES ${AI_Pushdown_Automata})
+source_group("AI\\Pushdown Automata\\Sources" FILES ${AI_Pushdown_Automata_Sources})
 
-set(AI_State_Machine
+set(AI_State_Machine_Headers
     "State.h"
-    "StateMachine.h"  
-    "StateMachine.cpp"
+    "StateMachine.h"
     "StateMachine.h"
     "StateTransition.h"
 )
-source_group("AI\\State Machine" FILES ${AI_State_Machine})
+source_group("AI\\State Machine\\Headers" FILES ${AI_State_Machine_Headers})
+set(AI_State_Machine_Sources
+    "StateMachine.cpp"
+)
+source_group("AI\\State Machine\\Sources" FILES ${AI_State_Machine_Sources})
 
-set(AI_Pathfinding
+set(AI_Pathfinding_Headers
     "NavigationGrid.h"
-    "NavigationGrid.cpp"  
-    "NavigationMesh.cpp"
     "NavigationMesh.h"
     "NavigationMap.h"
     "NavigationPath.h"
 )
-source_group("AI\\Pathfinding" FILES ${AI_Pathfinding})
+source_group("AI\\Pathfinding\\Headers" FILES ${AI_Pathfinding_Headers})
+set(AI_Pathfinding_Sources
+    "NavigationGrid.cpp"
+    "NavigationMesh.cpp"
+)
+source_group("AI\\Pathfinding\\Sources" FILES ${AI_Pathfinding_Sources})
 
 set(Header_Files
-	"Debug.h"
-	"GameObject.h"
-	"GameWorld.h"
-	"RenderObject.h"
-	"Transform.h"
+ "Debug.h"
+ "GameObject.h"
+ "GameWorld.h"
+ "RenderObject.h"
+ "Transform.h"
 )
-source_group("Header Files" FILES ${Header_Files})
+source_group("Headers" FILES ${Header_Files})
 
 set(Source_Files
-	"Debug.cpp"
-	"GameObject.cpp"
-	"GameWorld.cpp"
-	"RenderObject.cpp"
-	"Transform.cpp"
+ "Debug.cpp"
+ "GameObject.cpp"
+ "GameWorld.cpp"
+ "RenderObject.cpp"
+ "Transform.cpp"
 )
-source_group("Source Files" FILES ${Source_Files})
+source_group("Sources" FILES ${Source_Files})
 
-set(ALL_FILES
+set(ALL_HEADERS
     ${Header_Files}
-    ${Source_Files}
-	${Collision_Detection}
-	${Physics}
-	${Networking}
-    ${AI_Behaviour_Tree}
-    ${AI_Pushdown_Automata}
-    ${AI_State_Machine}
-    ${AI_Pathfinding}
+    ${Collision_Detection_Headers}
+    ${Physics_Headers}
+    ${Networking_Headers}
+    ${AI_Behaviour_Tree_Headers}
+    ${AI_Pushdown_Automata_Headers}
+    ${AI_State_Machine_Headers}
+    ${AI_Pathfinding_Headers}
 )
-
-set_source_files_properties(${ALL_FILES} PROPERTIES LANGUAGE CXX)
-
+set(ALL_SOURCES
+    ${Source_Files}
+    ${Collision_Detection_Sources}
+    ${Physics_Sources}
+    ${Networking_Sources}
+    ${AI_Behaviour_Tree_Sources}
+    ${AI_Pushdown_Automata_Sources}
+    ${AI_State_Machine_Sources}
+    ${AI_Pathfinding_Sources}
+)
 
 ################################################################################
 # Target
 ################################################################################
-add_library(${PROJECT_NAME} STATIC ${ALL_FILES})
+add_library(${PROJECT_NAME} STATIC)
+add_library(CSC8503::Core ALIAS ${PROJECT_NAME})
+
+target_sources(${PROJECT_NAME}
+  PUBLIC
+  FILE_SET HEADERS
+  FILES
+  ${ALL_HEADERS}
+  PRIVATE
+  ${ALL_SOURCES}
+)
+
+target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core)
+
 #use_props(${PROJECT_NAME} "${CMAKE_CONFIGURATION_TYPES}" "${DEFAULT_CXX_PROPS}")
 set(ROOT_NAMESPACE CSC8503CoreClasses)
 
-target_precompile_headers(${PROJECT_NAME} PRIVATE    
-	<fstream>
-    <sstream>
-	<iostream>
-	<iosfwd>
-	
-    <memory>
-	<string>
-	<thread>
-    <filesystem>
-    <functional>
-	<assert.h>  
-	<chrono>	
-  
-    <unordered_set>
-	<set>
-    <vector>
-	<unordered_map>
-    <map> 
-	<stack> 
+target_precompile_headers(${PROJECT_NAME} PRIVATE
+ <fstream>
+ <sstream>
+ <iostream>
+ <iosfwd>
 
-	
-	"../NCLCoreClasses/Vector.h"
-    "../NCLCoreClasses/Quaternion.h"
-    "../NCLCoreClasses/Plane.h"
-    "../NCLCoreClasses/Matrix.h"
+ <memory>
+ <string>
+ <thread>
+ <filesystem>
+ <functional>
+ <assert.h>
+ <chrono>
+
+ <unordered_set>
+ <set>
+ <vector>
+ <unordered_map>
+ <map>
+ <stack>
+
+
+ "../NCLCoreClasses/Vector.h"
+ "../NCLCoreClasses/Quaternion.h"
+ "../NCLCoreClasses/Plane.h"
+ "../NCLCoreClasses/Matrix.h"
 )
-
-include_directories("../NCLCoreClasses/")
-include_directories("./")

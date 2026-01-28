@@ -1,108 +1,137 @@
-set(PROJECT_NAME NCLCoreClasses)
+project(NCLCoreClasses LANGUAGES CXX)
 
 ################################################################################
 # Source groups
 ################################################################################
-set(Asset_Handling
-    "Assets.cpp"
+set(Asset_Handling_Headers
     "Assets.h"
-    "SimpleFont.cpp"
     "SimpleFont.h"
-    "TextureLoader.cpp"
     "TextureLoader.h"
-    "TextureWriter.cpp"
     "TextureWriter.h"
 )
-source_group("Asset Handling" FILES ${Asset_Handling})
+source_group("Asset Handling\\Headers" FILES ${Asset_Handling_Headers})
+
+set(Asset_Handling_Sources
+    "Assets.cpp"
+    "SimpleFont.cpp"
+    "TextureLoader.cpp"
+    "TextureWriter.cpp"
+)
+source_group("Asset Handling\\Sources" FILES ${Asset_Handling_Sources})
 
 set(Header_Files
     "Camera.h"
 )
-source_group("Header Files" FILES ${Header_Files})
+source_group("Headers" FILES ${Header_Files})
 
-set(Maths
-    "Maths.cpp"
+set(Maths_Headers
     "Maths.h"
-
-    "Plane.cpp"
     "Plane.h"
-	"Frustum.cpp"
     "Frustum.h"
-    "Quaternion.cpp"
     "Quaternion.h"
-
-	"Vector.h"
+    "Vector.h"
     "Matrix.h"
 )
-source_group("Maths" FILES ${Maths})
+source_group("Maths\\Headers" FILES ${Maths_Headers})
+set(Maths_Sources
+    "Maths.cpp"
+    "Plane.cpp"
+    "Frustum.cpp"
+    "Quaternion.cpp"
+)
+source_group("Maths" FILES ${Maths_Sources})
 
-set(Rendering
-    "MeshAnimation.cpp"
+set(Rendering_Headers
     "MeshAnimation.h"
-    "Mesh.cpp"
     "Mesh.h"
-
     "Buffer.h"
-	
-	"MshLoader.cpp"
     "MshLoader.h"
-	
-    "MeshMaterial.cpp"
     "MeshMaterial.h"
-    "RendererBase.cpp"
     "RendererBase.h"
-    "Shader.cpp"
     "Shader.h"
-    "Texture.cpp"
     "Texture.h"
 )
-source_group("Rendering" FILES ${Rendering})
+source_group("Rendering\\Headers" FILES ${Rendering_Headers})
+set(Rendering_Sources
+    "MeshAnimation.cpp"
+    "Mesh.cpp"
+    "MshLoader.cpp"
+    "MeshMaterial.cpp"
+    "RendererBase.cpp"
+    "Shader.cpp"
+    "Texture.cpp"
+)
+source_group("Rendering\\Sources" FILES ${Rendering_Sources})
+
 
 set(Source_Files
     "Camera.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})
 
-set(Windowing_and_Input
-    "GameTimer.cpp"
+set(Windowing_and_Input_Headers
     "GameTimer.h"
-    "Keyboard.cpp"
     "Keyboard.h"
-    "Mouse.cpp"
     "Mouse.h"
-    "Window.cpp"
     "Window.h"
-	"Controller.cpp"
     "Controller.h"
-	"KeyboardMouseController.cpp"
     "KeyboardMouseController.h"
 )
-source_group("Windowing and Input" FILES ${Windowing_and_Input})
+source_group("Windowing and Input" FILES ${Windowing_and_Input_Headers})
+set(Windowing_and_Input_Sources
+    "GameTimer.cpp"
+    "Keyboard.cpp"
+    "Mouse.cpp"
+    "Window.cpp"
+    "Controller.cpp"
+    "KeyboardMouseController.cpp"
+)
+source_group("Windowing and Input\\Sources" FILES ${Windowing_and_Input_Sources})
 
-set(Windowing_and_Input__Win32
-    "Win32Keyboard.cpp"
+set(Windowing_and_Input__Win32_Headers
     "Win32Keyboard.h"
-    "Win32Mouse.cpp"
     "Win32Mouse.h"
-    "Win32Window.cpp"
     "Win32Window.h"
 )
-source_group("Windowing and Input\\Win32" FILES ${Windowing_and_Input__Win32})
+source_group("Windowing and Input\\Win32" FILES ${Windowing_and_Input__Win32_Headers})
+set(Windowing_and_Input__Win32_Sources
+    "Win32Keyboard.cpp"
+    "Win32Mouse.cpp"
+    "Win32Window.cpp"
+)
+source_group("Windowing and Input\\Win32" FILES ${Windowing_and_Input__Win32_Sources})
 
-set(ALL_FILES
-    ${Asset_Handling}
+set(ALL_HEADERS
+    ${Asset_Handling_Headers}
     ${Header_Files}
-    ${Maths}
-    ${Rendering}
+    ${Maths_Headers}
+    ${Rendering_Headers}
+    ${Windowing_and_Input_Headers}
+    ${Windowing_and_Input__Win32_Headers}
+)
+set(ALL_SOURCES
+    ${Asset_Handling_Sources}
+    ${Maths_Sources}
+    ${Rendering_Sources}
     ${Source_Files}
-    ${Windowing_and_Input}
-    ${Windowing_and_Input__Win32}
+    ${Windowing_and_Input_Sources}
+    ${Windowing_and_Input__Win32_Sources}
 )
 
 ################################################################################
 # Target
 ################################################################################
-add_library(${PROJECT_NAME} STATIC ${ALL_FILES})
+add_library(${PROJECT_NAME} STATIC)
+add_library(NCL::Core ALIAS ${PROJECT_NAME})
+
+target_sources(${PROJECT_NAME}
+  PUBLIC
+  FILE_SET HEADERS
+  FILES
+  ${ALL_HEADERS}
+  PRIVATE
+  ${ALL_SOURCES}
+)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
     INTERPROCEDURAL_OPTIMIZATION_RELEASE "TRUE"
@@ -118,21 +147,24 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
     <string>
     <iosfwd>
     <set>
-    <map> 
+    <map>
     <chrono>
     <thread>
     <filesystem>
     <functional>
-	<algorithm>
-	<assert.h>  
+ <algorithm>
+ <assert.h>
 )
 
 ################################################################################
 # Compile and link options
 ################################################################################
 if(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE
+  target_compile_options(${PROJECT_NAME} PRIVATE
         ${DEFAULT_CXX_DEBUG_INFORMATION_FORMAT};
         ${DEFAULT_CXX_EXCEPTION_HANDLING};
     )
 endif()
+
+include(spdlog)
+link_spdlog(${PROJECT_NAME} PUBLIC)

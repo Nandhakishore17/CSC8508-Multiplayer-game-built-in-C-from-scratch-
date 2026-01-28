@@ -126,6 +126,10 @@
         "DEBUG_ASSET_ROOT": {
           "type": "STRING",
           "value": "/app0/Assets/"
+        },
+        "PS5": {
+          "type": "BOOL",
+          "value": "ON"
         }
       }
     }

@@ -1,81 +1,94 @@
 #pragma once
+#include "GameTechRendererInterface.h"
+#include "OGLMesh.h"
 #include "OGLRenderer.h"
 #include "OGLShader.h"
 #include "OGLTexture.h"
-#include "OGLMesh.h"
 
 #include "GameWorld.h"
 
+#include <Vector.h>
+#include <string>
+
 namespace NCL {
-	class Maths::Vector3;
-	class Maths::Vector4;
-	namespace CSC8503 {
-		class RenderObject;
 
-		class GameTechRenderer : public OGLRenderer	{
-		public:
-			GameTechRenderer(GameWorld& world);
-			~GameTechRenderer();
+  namespace CSC8503 {
+    class RenderObject;
 
-			Mesh*		LoadMesh(const string& name);
-			Texture*	LoadTexture(const string& name);
-			Shader*		LoadShader(const string& vertex, const string& fragment);
+    class GameTechRenderer : public OGLRenderer,
+                             public GameTechRendererInterface {
+    public:
+      GameTechRenderer(GameWorld& world);
+      ~GameTechRenderer();
 
-		protected:
-			void NewRenderLines();
-			void NewRenderText();
+      Rendering::Mesh* LoadMesh(const std::string& name) final;
+      Rendering::Texture* LoadTexture(const std::string& name) final;
+      Rendering::Shader* LoadShader(const std::string& vertex,
+                                    const std::string& fragment) final;
 
-			void RenderFrame()	override;
+      // TODO: Do this properly, framebuffers will need resizing
+      void setWindowSize(uint32_t width, uint32_t height) {
+        windowWidth = width;
+        windowHeight = height;
+      }
 
-			OGLShader*		defaultShader;
+    protected:
+      void NewRenderLines();
+      void NewRenderText();
 
-			GameWorld&	gameWorld;
+      void RenderFrame() override;
 
-			void BuildObjectList();
-			void SortObjectList();
-			void RenderShadowMap();
-			void RenderCamera(); 
-			void RenderSkybox();
+      OGLShader* defaultShader;
 
-			void LoadSkybox();
+      GameWorld& gameWorld;
 
-			void SetDebugStringBufferSizes(size_t newVertCount);
-			void SetDebugLineBufferSizes(size_t newVertCount);
+      void BuildObjectList();
+      void SortObjectList();
+      void RenderShadowMap();
+      void RenderCamera();
+      void RenderSkybox();
 
-			vector<const RenderObject*> activeObjects;
+      void LoadSkybox();
 
-			OGLShader*  debugShader;
-			OGLShader*  skyboxShader;
-			OGLMesh*	skyboxMesh;
-			GLuint		skyboxTex;
+      void SetDebugStringBufferSizes(size_t newVertCount);
+      void SetDebugLineBufferSizes(size_t newVertCount);
 
-			//shadow mapping things
-			OGLShader*	shadowShader;
-			GLuint		shadowTex;
-			GLuint		shadowFBO;
-			Matrix4     shadowMatrix;
+      vector<const RenderObject*> activeObjects;
 
-			Vector4		lightColour;
-			float		lightRadius;
-			Vector3		lightPosition;
+      uint32_t windowWidth;
+      uint32_t windowHeight;
 
-			//Debug data storage things
-			vector<Vector3> debugLineData;
+      OGLShader* debugShader;
+      OGLShader* skyboxShader;
+      OGLMesh* skyboxMesh;
+      GLuint skyboxTex;
 
-			vector<Vector3> debugTextPos;
-			vector<Vector4> debugTextColours;
-			vector<Vector2> debugTextUVs;
+      // shadow mapping things
+      OGLShader* shadowShader;
+      GLuint shadowTex;
+      GLuint shadowFBO;
+      Matrix4 shadowMatrix;
 
-			GLuint lineVAO;
-			GLuint lineVertVBO;
-			size_t lineCount;
+      Vector4 lightColour;
+      float lightRadius;
+      Vector3 lightPosition;
 
-			GLuint textVAO;
-			GLuint textVertVBO;
-			GLuint textColourVBO;
-			GLuint textTexVBO;
-			size_t textCount;
-		};
-	}
-}
+      // Debug data storage things
+      vector<Vector3> debugLineData;
 
+      vector<Vector3> debugTextPos;
+      vector<Vector4> debugTextColours;
+      vector<Vector2> debugTextUVs;
+
+      GLuint lineVAO;
+      GLuint lineVertVBO;
+      size_t lineCount;
+
+      GLuint textVAO;
+      GLuint textVertVBO;
+      GLuint textColourVBO;
+      GLuint textTexVBO;
+      size_t textCount;
+    };
+  } // namespace CSC8503
+} // namespace NCL

@@ -1,4 +1,4 @@
-set(PROJECT_NAME GLTFLoader)
+project(GLTFLoader LANGUAGES CXX)
 
 ################################################################################
 # Source groups
@@ -15,19 +15,24 @@ set(Source_Files
 )
 source_group("Source Files" FILES ${Source_Files})
 
-set(ALL_FILES
-    ${Header_Files}
-    ${Source_Files}
-)
-
 set(GLTF_LOADER_DIR
-	${CMAKE_CURRENT_SOURCE_DIR}
+ ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 ################################################################################
 # Target
 ################################################################################
-add_library(${PROJECT_NAME} STATIC ${ALL_FILES})
+add_library(${PROJECT_NAME} STATIC)
+add_library(gltf::loader ALIAS ${PROJECT_NAME})
+
+target_sources(${PROJECT_NAME}
+  PUBLIC
+  FILE_SET HEADERS
+  FILES
+  ${Header_Files}
+  PRIVATE
+  ${Source_Files}
+)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
     INTERPROCEDURAL_OPTIMIZATION_RELEASE "TRUE"
@@ -37,7 +42,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 # Compile and link options
 ################################################################################
 if(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE
+  target_compile_options(${PROJECT_NAME} PRIVATE
         ${DEFAULT_CXX_DEBUG_INFORMATION_FORMAT};
         ${DEFAULT_CXX_EXCEPTION_HANDLING};
     )

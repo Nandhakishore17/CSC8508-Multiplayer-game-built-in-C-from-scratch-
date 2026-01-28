@@ -23,6 +23,7 @@ CMakeUserPresets.json
 
 sce_module/
 
+.cache/
 __output/
 **/x64/
 __cmake_systeminformation/

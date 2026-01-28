@@ -1,41 +1,46 @@
-set(PROJECT_NAME PS5Core)
+project(PS5Core LANGUAGES CXX)
 
 ################################################################################
 # Source groups
 ################################################################################
 set(Header_Files
-    "AGCBuffer.h"
-    "AGCMesh.h"
-	"AGCShader.h"
-	"AGCTexture.h"
-	"AGCRenderer.h"
-	"PS5Window.h"
-	"PS5memoryAllocator.h"
-	"PS5Controller.h"
+ "AGCBuffer.h"
+ "AGCMesh.h"
+ "AGCShader.h"
+ "AGCTexture.h"
+ "AGCRenderer.h"
+ "PS5Window.h"
+ "PS5memoryAllocator.h"
+ "PS5Controller.h"
 )
 source_group("Header Files" FILES ${Header_Files})
 
 set(Source_Files
-    "AGCBuffer.cpp"
-    "AGCMesh.cpp"
-	"AGCShader.cpp"
-	"AGCTexture.cpp"
-	"AGCRenderer.cpp"
-	"PS5Window.cpp"
-	"PS5memoryAllocator.cpp"
-	"PS5Controller.cpp"
+ "AGCBuffer.cpp"
+ "AGCMesh.cpp"
+ "AGCShader.cpp"
+ "AGCTexture.cpp"
+ "AGCRenderer.cpp"
+ "PS5Window.cpp"
+ "PS5memoryAllocator.cpp"
+ "PS5Controller.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})
-
-set(ALL_FILES
-    ${Header_Files}
-    ${Source_Files}
-)
 
 ################################################################################
 # Target
 ################################################################################
-add_library(${PROJECT_NAME} STATIC ${ALL_FILES})
+add_library(${PROJECT_NAME} STATIC)
+add_library(PS5::Core ALIAS ${PROJECT_NAME})
+
+target_sources(${PROJECT_NAME}
+  PUBLIC
+  FILE_SET HEADERS
+  FILES
+  ${Header_Files}
+  PRIVATE
+  ${Source_Files}
+)
 
 target_precompile_headers(${PROJECT_NAME} PRIVATE
     <memory>
@@ -48,7 +53,7 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
     <iostream>
     <string>
     <iosfwd>
-    
+
     <Matrix.h>
     <Vector.h>
     <Quaternion.h>
@@ -61,13 +66,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 )
 
 ################################################################################
-# Compile and link options
-################################################################################
-target_include_directories (${PROJECT_NAME} 
-    PUBLIC ${CMAKE_SOURCE_DIR}/NCLCoreClasses
-)	
-
-################################################################################
 # Dependencies
 ################################################################################
-target_link_libraries(${PROJECT_NAME} PUBLIC "${ADDITIONAL_LIBRARY_DEPENDENCIES}")
+target_link_libraries(${PROJECT_NAME} PUBLIC
+  "${ADDITIONAL_LIBRARY_DEPENDENCIES}"
+  NCL::Core
+)
