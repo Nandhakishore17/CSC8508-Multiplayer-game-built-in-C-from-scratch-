@@ -35,6 +35,14 @@ int main() {
   constexpr int WINDOW_WIDTH = 1920;
   constexpr int WINDOW_HEIGHT = 1080;
 
+#ifdef _WIN32
+  Window* window = Window::CreateGameWindow(WindowInitialisation{
+      .width = WINDOW_WIDTH,
+      .height = WINDOW_HEIGHT,
+      .windowTitle = WINDOW_TITLE,
+  });
+#endif
+
   GameWorld world{};
   PhysicsSystem physics{world};
 
@@ -74,14 +82,6 @@ int main() {
   c->MapButton(2, "Down");
 #else
   GameTechRenderer renderer{world};
-#endif
-
-#ifdef _WIN32
-  Window* window = Window::CreateGameWindow(WindowInitialisation{
-      .width = WINDOW_WIDTH,
-      .height = WINDOW_HEIGHT,
-      .windowTitle = WINDOW_TITLE,
-  });
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;

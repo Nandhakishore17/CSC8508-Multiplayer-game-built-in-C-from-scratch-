@@ -9,7 +9,6 @@ set(Header_Files
     "OGLRenderer.h"
     "OGLMesh.h"
     "OGLComputeShader.h"
-    "ogl-logger.hpp"
 )
 source_group("Header Files" FILES ${Header_Files})
 
@@ -19,33 +18,8 @@ set(Source_Files
     "OGLRenderer.cpp"
     "OGLMesh.cpp"
     "OGLComputeShader.cpp"
-    "ogl-logger.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})
-
-set(GLAD
-  KHR/khrplatform.h
-  glad/glad.h
-  glad/glad.c
-  glad/glad_wgl.h
-  glad/glad_wgl.c
-)
-source_group("GLAD" FILES ${GLAD})
-
-add_library(ogl_glad STATIC)
-
-target_sources(ogl_glad
-  PUBLIC
-  FILE_SET HEADERS
-  FILES
-  glad/glad.h
-  glad/glad_wgl.h
-  KHR/khrplatform.h
-  PRIVATE
-  glad/glad.c
-  glad/glad_wgl.c
-)
-set_target_properties(ogl_glad PROPERTIES LINKER_LANGUAGE C)
 
 ################################################################################
 # Target
@@ -83,16 +57,12 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
     <Vector.h>
     <Matrix.h>
     <Quaternion.h>
-
-    "glad/glad.h"
-    "glad/glad_wgl.h"
 )
 
 ################################################################################
 # Dependencies
 ################################################################################
-set(ADDITIONAL_LIBRARY_DEPENDENCIES
-    "opengl32.lib"
-)
+add_subdirectory(gl)
 
-target_link_libraries(${PROJECT_NAME} PUBLIC "${ADDITIONAL_LIBRARY_DEPENDENCIES}" ogl_glad NCL::Core)
+
+target_link_libraries(${PROJECT_NAME} PUBLIC gl::gl)

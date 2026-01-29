@@ -1,4 +1,4 @@
-#include "ogl-logger.hpp"
+#include "gl/ogl-logger.hpp"
 
 #include "createLogger.hpp"
 

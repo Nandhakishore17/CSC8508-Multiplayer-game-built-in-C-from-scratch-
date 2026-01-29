@@ -23,7 +23,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include "glad/glad.h"
 #include "glad/glad_wgl.h"
 
-#include "ogl-logger.hpp"
+#include "gl/ogl-logger.hpp"
 
 PFNWGLSWAPINTERVALEXTPROC wglSwapIntervalEXT = NULL;
 #endif
@@ -178,6 +178,7 @@ void OGLRenderer::BindTextureToShader(const OGLTexture& t,
 
 #ifdef _WIN32
 void OGLRenderer::InitWithWin32(Window& w) {
+  OGL_INFO("Initializing OGL for Windows32");
   Win32Code::Win32Window* realWindow = (Win32Code::Win32Window*)&w;
 
   if (!(deviceContext = GetDC(realWindow->GetHandle()))) {
@@ -260,6 +261,8 @@ void OGLRenderer::InitWithWin32(Window& w) {
   }
   // We do support OGL 4! Let's set it up...
 
+  OGL_INFO("Found OpenGL {}.{}", major, minor);
+
   int attribs[] = {
       WGL_CONTEXT_MAJOR_VERSION_ARB,
       major,
@@ -267,7 +270,7 @@ void OGLRenderer::InitWithWin32(Window& w) {
       minor,
       WGL_CONTEXT_FLAGS_ARB,
       WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB
-#ifdef OPENGL_DEBUGGING
+#ifndef NDEBUG
           | WGL_CONTEXT_DEBUG_BIT_ARB
 #endif // No deprecated stuff!! DIE DIE DIE glBegin!!!!
       ,
@@ -286,8 +289,7 @@ void OGLRenderer::InitWithWin32(Window& w) {
 
   // Check for the context, and try to make it the current rendering context
   if (!renderContext || !wglMakeCurrent(deviceContext, renderContext)) {
-    std::cout << __FUNCTION__ << " Cannot set OpenGL 3 context!"
-              << std::endl; // It's all gone wrong!
+    OGL_CRITICAL("Failed to setup OpenGL context");
     wglDeleteContext(renderContext);
     wglDeleteContext(tempContext);
     return;
@@ -312,6 +314,8 @@ void OGLRenderer::InitWithWin32(Window& w) {
 
   wglSwapIntervalEXT =
       (PFNWGLSWAPINTERVALEXTPROC)wglGetProcAddress("wglSwapIntervalEXT");
+
+  OGL_INFO("Created OGL Renderer for Win32");
 }
 
 void OGLRenderer::DestroyWithWin32() { wglDeleteContext(renderContext); }
