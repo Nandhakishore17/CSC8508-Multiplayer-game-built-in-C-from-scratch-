@@ -82,6 +82,10 @@ int main() {
   c->MapButton(2, "Down");
 #else
   GameTechRenderer renderer{world};
+
+  OGLTexture* fontTex = (OGLTexture*)renderer.LoadTexture("PressStart2P.png");
+
+  Debug::CreateDebugFont("PressStart2P.fnt", *fontTex);
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
