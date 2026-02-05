@@ -7,6 +7,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 */////////////////////////////////////////////////////////////////////////////
 #include "OGLShader.h"
 #include "Assets.h"
+#include "gl/ogl-logger.hpp"
 
 using namespace NCL;
 using namespace NCL::Rendering;
@@ -14,160 +15,113 @@ using namespace NCL::Rendering;
 using std::string;
 
 GLuint shaderTypes[(int)ShaderStages::MAX_SIZE] = {
-	GL_VERTEX_SHADER,
-	GL_FRAGMENT_SHADER,
-	GL_GEOMETRY_SHADER,
-	GL_TESS_CONTROL_SHADER,
-	GL_TESS_EVALUATION_SHADER
-};
+    GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_GEOMETRY_SHADER,
+    GL_TESS_CONTROL_SHADER, GL_TESS_EVALUATION_SHADER};
 
 string shaderNames[(int)ShaderStages::MAX_SIZE] = {
-	"Vertex",
-	"Fragment",
-	"Geometry",
-	"Tess. Control",
-	"Tess. Eval"
-};
+    "Vertex", "Fragment", "Geometry", "Tess. Control", "Tess. Eval"};
 
-OGLShader::OGLShader(const string& vertex, const string& fragment, const string& geometry, const string& domain, const string& hull) :
-	Shader(vertex, fragment, geometry, domain, hull) {
+OGLShader::OGLShader(const string& vertex, const string& fragment,
+                     const string& geometry, const string& domain,
+                     const string& hull)
+    : Shader(vertex, fragment, geometry, domain, hull) {
 
-	for (int i = 0; i < (int)ShaderStages::MAX_SIZE; ++i) {
-		shaderIDs[i]	= 0;
-		shaderValid[i]	= 0;
-	}
-	programID = 0;
-
-	ReloadShader();
-}
-
-OGLShader::~OGLShader()	{
-	DeleteIDs();
+  ReloadShader();
 }
 
 void OGLShader::ReloadShader() {
-	DeleteIDs();
-	programID = glCreateProgram();
-	string fileContents = "";
-	for (int i = 0; i < (int)ShaderStages::MAX_SIZE; ++i) {
-		if (!shaderFiles[i].empty()) {
-			if (Assets::ReadTextFile(Assets::SHADERDIR + shaderFiles[i], fileContents)) {
-				Preprocessor(fileContents);
+  string fileContents = "";
+  std::vector<gl::Shader> shaders;
+  for (int i = 0; i < (int)ShaderStages::MAX_SIZE; ++i) {
+    if (!shaderFiles[i].empty()) {
+      if (Assets::ReadTextFile(Assets::SHADERDIR + shaderFiles[i],
+                               fileContents)) {
+        Preprocessor(fileContents);
 
-				shaderIDs[i] = glCreateShader(shaderTypes[i]);
+        gl::Shader::Type type;
+        switch (i) {
+        case ShaderStages::Vertex:
+          type = gl::Shader::Type::VERTEX;
+          break;
+        case ShaderStages::Fragment:
+          type = gl::Shader::Type::FRAGMENT;
+          break;
+        case ShaderStages::Geometry:
+          type = gl::Shader::Type::GEOMETRY;
+          break;
+        default:
+          OGL_ASSERT(false, "Shader type not supported yet! (Add it to the "
+                            "switch statement)");
+        }
 
-				std::cout << "Reading " << shaderNames[i] << " shader " << shaderFiles[i] << "\n";
+        auto res = gl::Shader::fromSource(fileContents, type);
+        if (!res) {
+          OGL_ERROR("Failed to compile {} shader", shaderNames[i]);
+          return;
+        } else {
+          shaders.push_back(std::move(res.value()));
+        }
+      }
+    }
+  }
 
-				const char* stringData	 = fileContents.c_str();
-				int			stringLength = (int)fileContents.length();
-				glShaderSource(shaderIDs[i], 1, &stringData, &stringLength);
-				glCompileShader(shaderIDs[i]);
-
-				glGetShaderiv(shaderIDs[i], GL_COMPILE_STATUS, &shaderValid[i]);
-		
-				if (shaderValid[i] == GL_TRUE) {					
-					glAttachShader(programID, shaderIDs[i]);
-				}
-				else {
-					std::cout << shaderNames[i] << " shader " << shaderFiles[i] << " has failed!" << "\n";
-				}
-				PrintCompileLog(shaderIDs[i]);
-			}
-		}
-	}	
-	glLinkProgram(programID);
-	glGetProgramiv(programID, GL_LINK_STATUS, &programValid);
-
-	PrintLinkLog(programID);
-
-	if (programValid != GL_TRUE) {
-		std::cout << "This shader has failed!" << "\n";
-	}
-	else {
-		std::cout << "Shader loaded!" << "\n";
-	}
+  auto programRes = gl::Program::create(shaders);
+  if (!programRes) {
+    OGL_ERROR("Failed to link shader program");
+    return;
+  } else {
+    program = std::move(programRes.value());
+  }
 }
 
-void	OGLShader::DeleteIDs() {
-	if (!programID) {
-		return;
-	}
-	for (int i = 0; i < (int)ShaderStages::MAX_SIZE; ++i) {
-		if (shaderIDs[i]) {
-			glDetachShader(programID, shaderIDs[i]);
-			glDeleteShader(shaderIDs[i]);
-		}
-	}
-	glDeleteProgram(programID);
-	programID = 0;
-}
+bool OGLShader::Preprocessor(string& shaderFile) {
+  size_t lineStart = 0;
+  size_t lineEnd = 0;
 
-void	OGLShader::PrintCompileLog(GLuint object) {
-	int logLength = 0;
-	glGetShaderiv(object, GL_INFO_LOG_LENGTH, &logLength);
-	if (logLength) {
-		std::string temp(logLength, ' ');
-		glGetShaderInfoLog(object, logLength, NULL, temp.data());
-		std::cout << "Compile Log:\n" << temp << "\n";
-	}
-}
+  std::set<std::string> includes;
 
-void	OGLShader::PrintLinkLog(GLuint program) {
-	int logLength = 0;
-	glGetProgramiv(program, GL_INFO_LOG_LENGTH, &logLength);
+  while (true) {
+    lineEnd = shaderFile.find('\n', lineStart);
+    if (lineEnd == string::npos) {
+      return true;
+    }
 
-	if (logLength) {
-		std::string temp(logLength, ' ');
-		glGetProgramInfoLog(program, logLength, NULL, temp.data());
-		std::cout << "Link Log:\n" << temp << "\n";
-	}
-}
+    size_t lineLength = lineEnd - lineStart;
 
-bool	OGLShader::Preprocessor(string& shaderFile) {
-	size_t lineStart	= 0;
-	size_t lineEnd		= 0;
+    std::string_view substr =
+        std::string_view(shaderFile).substr(lineStart, lineLength);
 
-	std::set<std::string> includes;
+    size_t hasComment = substr.find("//");
+    size_t hasInclude = substr.find("#include");
 
-	while(true) {
-		lineEnd = shaderFile.find('\n', lineStart);
-		if (lineEnd == string::npos) {
-			return true;
-		}
+    if (hasComment == string::npos && hasInclude != string::npos) {
+      size_t nameStart = substr.find_first_of("\"");
+      size_t nameEnd = substr.find_last_of("\"");
 
-		size_t lineLength = lineEnd - lineStart;
+      std::string filename =
+          std::string(substr.substr(nameStart + 1, nameEnd - nameStart - 1));
 
-		std::string_view substr = std::string_view(shaderFile).substr(lineStart, lineLength);
+      auto search = includes.find(filename);
 
-		size_t hasComment = substr.find("//");
-		size_t hasInclude = substr.find("#include");
-		 
-		if (hasComment== string::npos && hasInclude != string::npos) {
-			size_t nameStart	= substr.find_first_of("\"");
-			size_t nameEnd		= substr.find_last_of("\"");
+      if (search != includes.end()) {
+        OGL_ERROR("Preprocessor failure! Recursive inclusion of file {}",
+                  filename);
+        return false;
+      }
 
-			std::string filename = std::string(substr.substr(nameStart+1, nameEnd - nameStart-1));
+      includes.insert(filename);
 
-			auto search = includes.find(filename);
-
-			if (search != includes.end()) {
-				std::cout << __FUNCTION__ << ": Preprocessor failure! Recursive inclusion of file " << filename << "\n";
-				return false;
-			}
-
-			includes.insert(filename);
-
-			std::string newFile;
-			if (!Assets::ReadTextFile(Assets::SHADERDIR + filename, newFile)) {
-				std::cout << __FUNCTION__ << ": Preprocessor failure! No include file " << filename << " can be found.\n";
-				return false;
-			}
-			else {
-				shaderFile.replace(lineStart, lineLength, newFile);
-				continue; //Don't move on, the replaced file could have additional includes!
-			}	
-		}
-		lineStart = lineEnd+1;
-	}
-	return true;
+      std::string newFile;
+      if (!Assets::ReadTextFile(Assets::SHADERDIR + filename, newFile)) {
+        OGL_ERROR("Preprocessor failure! Can't find file {}", filename);
+        return false;
+      } else {
+        shaderFile.replace(lineStart, lineLength, newFile);
+        continue; // Don't move on, the replaced file could have additional
+                  // includes!
+      }
+    }
+    lineStart = lineEnd + 1;
+  }
+  return true;
 }

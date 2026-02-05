@@ -10,6 +10,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include "glad\glad.h"
 #include <memory>
 #include <string>
+#include "gl/shaders.hpp"
 
 namespace NCL::Rendering {
   using UniqueOGLShader = std::unique_ptr<class OGLShader>;
@@ -20,25 +21,13 @@ namespace NCL::Rendering {
     OGLShader(const std::string& vertex, const std::string& fragment,
               const std::string& geometry = "", const std::string& domain = "",
               const std::string& hull = "");
-    ~OGLShader();
+    ~OGLShader() = default;
 
     void ReloadShader() override;
-
-    bool LoadSuccess() const { return programValid == GL_TRUE; }
-
-    int GetProgramID() const { return programID; }
-
-    static void PrintCompileLog(GLuint object);
-    static void PrintLinkLog(GLuint program);
 
     static bool Preprocessor(std::string& shaderFile);
 
   protected:
-    void DeleteIDs();
-
-    GLuint programID;
-    GLuint shaderIDs[(int)ShaderStages::MAX_SIZE];
-    int shaderValid[(int)ShaderStages::MAX_SIZE];
-    int programValid;
+    gl::Program program;
   };
 } // namespace NCL::Rendering

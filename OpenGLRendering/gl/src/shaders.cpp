@@ -35,17 +35,31 @@ namespace gl {
 
     shaderFile.close();
 
-    Shader shader(type, source);
-    OGL_DEBUG("Compiled shader {}", path);
-
-    return shader;
+    return fromSource(source, type);
   }
 
-  Shader::Shader(Type type, std::string_view source) : m_id(gl::Id()) {
-    m_id = glCreateShader(type);
-    const char* src = source.data();
-    glShaderSource(m_id, 1, &src, nullptr);
-    glCompileShader(m_id);
+  std::optional<Shader> Shader::fromSource(std::string_view str,
+                                           Shader::Type type) {
+    auto id = glCreateShader(type);
+    const char* src = str.data();
+    glShaderSource(id, 1, &src, nullptr);
+    glCompileShader(id);
+    GLint compileSuccess = 0;
+    glGetShaderiv(id, GL_COMPILE_STATUS, &compileSuccess);
+
+    if (compileSuccess == GL_TRUE) {
+      return Shader(type, id);
+    }
+
+    int logLength = 0;
+    glGetShaderiv(id, GL_INFO_LOG_LENGTH, &logLength);
+    if (logLength) {
+      std::string temp(logLength, ' ');
+      glGetShaderInfoLog(id, logLength, nullptr, temp.data());
+      OGL_ERROR("Failed to compile shader: {}", temp);
+    }
+
+    return std::nullopt;
   }
 
   Shader::~Shader() {

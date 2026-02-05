@@ -26,7 +26,7 @@ namespace gl {
       COMPUTE = GL_COMPUTE_SHADER
     };
 
-    Shader(Type type, std::string_view source);
+    Shader(Type type, GLuint id) : m_id(gl::Id(id)) {}
     ~Shader();
 
     Shader(const Shader&) = delete;
@@ -58,6 +58,14 @@ namespace gl {
     /// <param name="type">Shader type</param>
     /// <returns>Shader on successful read</returns>
     static std::optional<Shader> fromFile(std::string_view path, Type type);
+
+    /// <summary>
+    /// Creates a shader from a string.
+    /// </summary>
+    /// <param name="str">Shader source</param>
+    /// <param name="type">Shader type</param>
+    /// <returns>Shader on successful read</returns>
+    static std::optional<Shader> fromSource(std::string_view str, Type type);
   };
 
   /// <summary>
