@@ -104,6 +104,7 @@ set(Header_Files
  "GameWorld.h"
  "RenderObject.h"
  "Transform.h"
+ "scene.hpp"
 )
 source_group("Headers" FILES ${Header_Files})
 
@@ -146,8 +147,6 @@ add_library(CSC8503::Core ALIAS ${PROJECT_NAME})
 target_sources(${PROJECT_NAME}
   PUBLIC
   FILE_SET HEADERS
-  FILES
-  ${ALL_HEADERS}
   PRIVATE
   ${ALL_SOURCES}
 )

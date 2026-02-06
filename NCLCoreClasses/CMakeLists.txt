@@ -20,7 +20,9 @@ set(Asset_Handling_Sources
 source_group("Asset Handling\\Sources" FILES ${Asset_Handling_Sources})
 
 set(Header_Files
+    "bitflag.hpp"
     "Camera.h"
+    "macros.hpp"
 )
 source_group("Headers" FILES ${Header_Files})
 
@@ -127,8 +129,6 @@ add_library(NCL::Core ALIAS ${PROJECT_NAME})
 target_sources(${PROJECT_NAME}
   PUBLIC
   FILE_SET HEADERS
-  FILES
-  ${ALL_HEADERS}
   PRIVATE
   ${ALL_SOURCES}
 )

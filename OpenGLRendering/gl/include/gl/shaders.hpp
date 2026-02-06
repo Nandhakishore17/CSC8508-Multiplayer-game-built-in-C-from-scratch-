@@ -52,14 +52,6 @@ namespace gl {
     const gl::Id& id() const { return m_id; }
 
     /// <summary>
-    /// Creates a shader from a file at the given path.
-    /// </summary>
-    /// <param name="path">Path to read file from</param>
-    /// <param name="type">Shader type</param>
-    /// <returns>Shader on successful read</returns>
-    static std::optional<Shader> fromFile(std::string_view path, Type type);
-
-    /// <summary>
     /// Creates a shader from a string.
     /// </summary>
     /// <param name="str">Shader source</param>
@@ -152,33 +144,5 @@ namespace gl {
     /// Binds the current program.
     /// </summary>
     void bind() const { glUseProgram(m_id); }
-
-    /// <summary>
-    /// Creates shaders from the given file paths and types, then links them
-    /// into a program.
-    /// </summary>
-    /// <param name="paths">List of {file_path, shader_type} for each
-    /// shader.</param> <returns>Program on success, string of the error on
-    /// fail</returns>
-    static NCL::Expected<Program, std::string>
-    fromFiles(std::initializer_list<std::pair<std::string_view, Shader::Type>>
-                  paths) {
-      std::vector<Shader> shaders;
-      shaders.reserve(paths.size());
-      for (const auto& [path, type] : paths) {
-        auto shaderOpt = Shader::fromFile(path, type);
-        if (!shaderOpt.has_value()) {
-          return {std::string("Failed to load shader from ") +
-                  std::string(path)};
-        }
-        shaders.push_back(std::move(shaderOpt.value()));
-      }
-
-      auto programOpt = create(shaders);
-      if (!programOpt.has_value()) {
-        return {"Failed to link program"};
-      }
-      return std::move(programOpt.value());
-    }
   };
 } // namespace gl

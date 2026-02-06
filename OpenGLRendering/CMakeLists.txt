@@ -30,15 +30,9 @@ add_library(CSC8503::OGL ALIAS ${PROJECT_NAME})
 target_sources(${PROJECT_NAME}
   PUBLIC
   FILE_SET HEADERS
-  FILES
-  ${Header_Files}
   PRIVATE
   ${Source_Files}
 )
-
-#use_props(${PROJECT_NAME} "${CMAKE_CONFIGURATION_TYPES}" "${DEFAULT_CXX_PROPS}")
-
-set(ROOT_NAMESPACE OpenGLRendering)
 
 target_precompile_headers(${PROJECT_NAME} PRIVATE
     <chrono>
@@ -65,4 +59,4 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 add_subdirectory(gl)
 
 
-target_link_libraries(${PROJECT_NAME} PUBLIC gl::gl)
+target_link_libraries(${PROJECT_NAME} PUBLIC gl::gl CSC8503::CSC8503)

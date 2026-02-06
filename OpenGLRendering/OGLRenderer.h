@@ -6,6 +6,7 @@ Contact:richgdavison@gmail.com
 License: MIT (see LICENSE file at the top of the source tree)
 */////////////////////////////////////////////////////////////////////////////
 #pragma once
+#include "GameTechRendererInterface.h"
 #include "RendererBase.h"
 
 #ifdef _WIN32
@@ -17,10 +18,11 @@ License: MIT (see LICENSE file at the top of the source tree)
 #endif
 
 #include <Window.h>
+#include <gl/buffer.hpp>
 #include <string>
 
 namespace NCL::Rendering {
-  class Mesh;
+  class MeshData;
   class Shader;
   class Texture;
 
@@ -36,10 +38,10 @@ namespace NCL::Rendering {
     ~OGLDebugScope();
   };
 
-  class OGLRenderer : public RendererBase {
+  class OGLRenderer : public RendererBase,
+                      public CSC8503::GameTechRendererInterface {
   public:
-    friend class OGLRenderer;
-    OGLRenderer(Window& w);
+    OGLRenderer(Window& w, const RendererResourceInfo& info);
     ~OGLRenderer();
 
     void OnWindowResize(int w, int h) override;
@@ -47,20 +49,17 @@ namespace NCL::Rendering {
 
     virtual bool SetVerticalSync(VerticalSyncState s);
 
+    void BeginFrame() final;
+    void Render() final;
+
+    std::vector<Rendering::MeshData>
+    LoadMeshes(const std::vector<std::string>& names) final;
+
+    Rendering::Texture* LoadTexture(const std::string& name) final {}
+    Rendering::Shader* LoadShader(const std::string& vertex,
+                                  const std::string& fragment) final {}
+
   protected:
-    void BeginFrame() override;
-    void RenderFrame() override;
-    void EndFrame() override;
-    void SwapBuffers() override;
-
-    void UseShader(const OGLShader& s);
-    void BindTextureToShader(const OGLTexture& t, const std::string& uniform,
-                             int texUnit) const;
-    void BindMesh(const OGLMesh& m);
-    void BindBufferAsUBO(const OGLBuffer& b, uint32_t slotID);
-    void BindBufferAsSSBO(const OGLBuffer& b, uint32_t slotID);
-
-    void DrawBoundMesh(int subLayer = 0, int numInstances = 1);
 #ifdef _WIN32
     void InitWithWin32(Window& w);
     void DestroyWithWin32();
@@ -68,8 +67,10 @@ namespace NCL::Rendering {
     HGLRC renderContext; // Permanent Rendering Context
 #endif
 
-    const OGLMesh* boundMesh;
-    const OGLShader* activeShader;
+    struct Buffers {
+      gl::Buffer vertices;
+      gl::Buffer indices;
+    };
 
   private:
     bool initState;

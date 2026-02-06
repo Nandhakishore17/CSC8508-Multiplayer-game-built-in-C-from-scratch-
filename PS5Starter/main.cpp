@@ -11,7 +11,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #elif defined(USEVULKAN)
 #include "GameTechVulkanRenderer.h"
 #else
-#include "GameTechRenderer.h"
+#include "OGLRenderer.h"
 #endif
 
 #ifndef _PS5
@@ -45,6 +45,10 @@ int main() {
 
   GameWorld world{};
   PhysicsSystem physics{world};
+
+  NCL::Rendering::RendererResourceInfo rendererInfo{
+
+  };
 
 #ifdef USEVULKAN
   GameTechVulkanRenderer renderer{world};
@@ -81,7 +85,7 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-  GameTechRenderer renderer{world};
+  OGLRenderer renderer{window, rendererInfo};
 
   OGLTexture* fontTex = (OGLTexture*)renderer.LoadTexture("PressStart2P.png");
 
@@ -94,8 +98,8 @@ int main() {
 
   while (window->UpdateWindow()) {
     float dt = window->GetTimer().GetTimeDeltaSeconds();
+    renderer.BeginFrame();
     g.UpdateGame(dt);
-    renderer.Update(dt);
     renderer.Render();
     Debug::UpdateRenderables(dt);
   }

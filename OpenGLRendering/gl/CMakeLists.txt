@@ -6,16 +6,7 @@ add_library(glad STATIC)
 set_target_properties(glad PROPERTIES LINKER_LANGUAGE C)
 
 add_library(${PROJECT_NAME})
-add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
-
-
-message(STATUS "Module path: ${CMAKE_MODULE_PATH}")
-
-option(SHADERS_IN_RUNTIME_DIR "Whether the shaders are located in the runtime dir" FALSE)
-
-if(SHADERS_IN_RUNTIME_DIR)
-  target_compile_definitions(${PROJECT_NAME} PUBLIC SHADERS_IN_RUNTIME_DIR)
-endif()
+add_library(gl::gl ALIAS ${PROJECT_NAME})
 
 include(spdlog)
 link_spdlog(${PROJECT_NAME} PUBLIC)

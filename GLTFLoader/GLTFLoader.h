@@ -1,125 +1,135 @@
 #pragma once
-#include <vector>
-#include <map>
-#include <string>
 #include <functional>
 #include <iostream>
+#include <map>
+#include <string>
+#include <vector>
 
 #include "../NCLCoreClasses/Assets.h"
+#include "../NCLCoreClasses/Matrix.h"
 #include "../NCLCoreClasses/Mesh.h"
 #include "../NCLCoreClasses/MeshAnimation.h"
 #include "../NCLCoreClasses/Texture.h"
-#include "../NCLCoreClasses/Matrix.h"
 
-#include "../NCLCoreClasses/Vector.h"
 #include "../NCLCoreClasses/Matrix.h"
+#include "../NCLCoreClasses/Vector.h"
 
 namespace tinygltf {
-	class Model;
+  class Model;
 }
 
 namespace NCL::Assets {
-	const std::string GLTFDIR(ASSETROOT + "GLTF/");
+  const std::string GLTFDIR(ASSETROOT + "GLTF/");
 }
 
 namespace NCL::Rendering {
-	class MeshAnimation;
-	class Texture;
+  class MeshAnimation;
+  class Texture;
 
-	enum GLTFAlphaMode {
-		Opaque,
-		Mask,
-		Cutoff
-	};
+  enum GLTFAlphaMode { Opaque, Mask, Cutoff };
 
-	struct GLTFMaterialLayer {
-		SharedTexture albedo;
-		SharedTexture bump;
-		SharedTexture occlusion;
-		SharedTexture emission;
-		SharedTexture metallic;
+  struct GLTFMaterialLayer {
+    SharedTexture albedo;
+    SharedTexture bump;
+    SharedTexture occlusion;
+    SharedTexture emission;
+    SharedTexture metallic;
 
-		Vector4 albedoColour	= Vector4(1, 1, 1, 1);
-		Vector3 emissionColour	= Vector3(0, 0, 0);
-		float	metallicFactor	= 0.0f;
-		float	roughnessFactor = 1.0f;
-		float	alphaCutoff		= 0.5f;
-		bool	doubleSided		= false;
+    Vector4 albedoColour = Vector4(1, 1, 1, 1);
+    Vector3 emissionColour = Vector3(0, 0, 0);
+    float metallicFactor = 0.0f;
+    float roughnessFactor = 1.0f;
+    float alphaCutoff = 0.5f;
+    bool doubleSided = false;
 
-		GLTFAlphaMode alphaMode = GLTFAlphaMode::Opaque;
-		std::string name = "Unnamed Material Layer";
-	};
+    GLTFAlphaMode alphaMode = GLTFAlphaMode::Opaque;
+    std::string name = "Unnamed Material Layer";
+  };
 
-	struct GLTFMaterial {
-		std::vector< GLTFMaterialLayer > allLayers;
-	};		
+  struct GLTFMaterial {
+    std::vector<GLTFMaterialLayer> allLayers;
+  };
 
-	struct GLTFNode {
-		std::string name;
-		uint32_t nodeID = 0;
+  struct GLTFNode {
+    std::string name;
+    uint32_t nodeID = 0;
 
-		Mesh* mesh = nullptr;
-		GLTFMaterial* material = nullptr;
+    MeshData* mesh = nullptr;
+    GLTFMaterial* material = nullptr;
 
-		Matrix4 localMatrix;
-		Matrix4 worldMatrix;
+    Matrix4 localMatrix;
+    Matrix4 worldMatrix;
 
-		int32_t parent = -1;
-		std::vector<int32_t> children;
-	};	
+    int32_t parent = -1;
+    std::vector<int32_t> children;
+  };
 
-	struct GLTFScene {
-		std::vector<SharedMesh>			meshes;		
-		std::vector<SharedMeshAnim>		animations;
-		std::vector<SharedTexture>		textures;
+  struct GLTFScene {
+    std::vector<SharedMesh> meshes;
+    std::vector<SharedMeshAnim> animations;
+    std::vector<SharedTexture> textures;
 
-		std::vector<GLTFMaterial>		materials;
-		std::vector<GLTFMaterialLayer>	materialLayers;
+    std::vector<GLTFMaterial> materials;
+    std::vector<GLTFMaterialLayer> materialLayers;
 
-		std::vector<GLTFNode>			sceneNodes;
-	};
+    std::vector<GLTFNode> sceneNodes;
+  };
 
-	class GLTFLoader	{
-	public:
-		typedef std::function<NCL::Rendering::SharedMesh (void)>				MeshConstructionFunction;
-		typedef std::function<NCL::Rendering::SharedTexture (std::string&)>		TextureConstructionFunction;
+  class GLTFLoader {
+  public:
+    typedef std::function<NCL::Rendering::SharedMesh(void)>
+        MeshConstructionFunction;
+    typedef std::function<NCL::Rendering::SharedTexture(std::string&)>
+        TextureConstructionFunction;
 
-		static bool Load(const std::string& filename, GLTFScene& intoScene);
-		static void SetMeshConstructionFunction(MeshConstructionFunction func);
-		static void SetTextureConstructionFunction(TextureConstructionFunction func);
+    static bool Load(const std::string& filename, GLTFScene& intoScene);
+    static void SetMeshConstructionFunction(MeshConstructionFunction func);
+    static void
+    SetTextureConstructionFunction(TextureConstructionFunction func);
 
-	protected:		
-		GLTFLoader()  = delete;
-		~GLTFLoader() = delete;
+  protected:
+    GLTFLoader() = delete;
+    ~GLTFLoader() = delete;
 
-		struct GLTFSkin {
-			std::vector<std::string>	localJointNames;
-			std::map<int, int>			sceneToLocalLookup;
-			std::map<int, int>			localToSceneLookup;
-			std::vector<Maths::Matrix4>	worldBindPose;
-			std::vector<Maths::Matrix4> worldInverseBindPose;
-			Maths::Matrix4				globalTransformInverse;
-		};
+    struct GLTFSkin {
+      std::vector<std::string> localJointNames;
+      std::map<int, int> sceneToLocalLookup;
+      std::map<int, int> localToSceneLookup;
+      std::vector<Maths::Matrix4> worldBindPose;
+      std::vector<Maths::Matrix4> worldInverseBindPose;
+      Maths::Matrix4 globalTransformInverse;
+    };
 
-		struct BaseState {
-			uint32_t firstNode;
-			uint32_t firstMesh;
-			uint32_t firstTex;
-			uint32_t firstMat;
-			uint32_t firstAnim;
-			uint32_t firstMatLayer;
-		};
+    struct BaseState {
+      uint32_t firstNode;
+      uint32_t firstMesh;
+      uint32_t firstTex;
+      uint32_t firstMat;
+      uint32_t firstAnim;
+      uint32_t firstMatLayer;
+    };
 
-		static void LoadImages(tinygltf::Model& m, GLTFScene& scene, BaseState state, const std::string& rootFile, TextureConstructionFunction texFunc);
-		static void LoadMaterials(tinygltf::Model& m, GLTFScene& scene, BaseState state);
-		static void LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene, BaseState state);
-		static void LoadVertexData(tinygltf::Model& m, GLTFScene& scene, BaseState state, GLTFLoader::MeshConstructionFunction meshConstructor);
-		static void LoadSkinningData(tinygltf::Model& model, GLTFScene& scene, int32_t nodeID, int32_t skinID, BaseState state);
-		static void LoadAnimationData(tinygltf::Model& m, GLTFScene& scene, BaseState state, Mesh& mesh, GLTFSkin& skin);
+    static void LoadImages(tinygltf::Model& m, GLTFScene& scene,
+                           BaseState state, const std::string& rootFile,
+                           TextureConstructionFunction texFunc);
+    static void LoadMaterials(tinygltf::Model& m, GLTFScene& scene,
+                              BaseState state);
+    static void LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
+                                  BaseState state);
+    static void
+    LoadVertexData(tinygltf::Model& m, GLTFScene& scene, BaseState state,
+                   GLTFLoader::MeshConstructionFunction meshConstructor);
+    static void LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
+                                 int32_t nodeID, int32_t skinID,
+                                 BaseState state);
+    static void LoadAnimationData(tinygltf::Model& m, GLTFScene& scene,
+                                  BaseState state, MeshData& mesh,
+                                  GLTFSkin& skin);
 
-		static void AssignNodeMeshes(tinygltf::Model& m, GLTFScene& scene, BaseState state);
+    static void AssignNodeMeshes(tinygltf::Model& m, GLTFScene& scene,
+                                 BaseState state);
 
-		static MeshConstructionFunction meshFunc;
-		static TextureConstructionFunction texFunc;
-	};
-}
+    static MeshConstructionFunction meshFunc;
+    static TextureConstructionFunction texFunc;
+  };
+} // namespace NCL::Rendering

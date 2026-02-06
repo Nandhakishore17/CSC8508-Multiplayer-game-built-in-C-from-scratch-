@@ -1,15 +1,21 @@
 #pragma once
 
+#include "Mesh.h"
+
 namespace NCL::Rendering {
-  class Mesh;
   class Texture;
   class Shader;
 } // namespace NCL::Rendering
 
 namespace NCL::CSC8503 {
+
   class GameTechRendererInterface {
   public:
-    virtual Rendering::Mesh* LoadMesh(const std::string& name) = 0;
+    Rendering::MeshData LoadMesh(const std::string& name) {
+      return LoadMeshes({name})[0];
+    }
+    virtual std::vector<Rendering::MeshData>
+    LoadMeshes(const std::vector<std::string>& names) = 0;
     virtual Rendering::Texture* LoadTexture(const std::string& name) = 0;
     virtual Rendering::Shader* LoadShader(const std::string& vertex,
                                           const std::string& fragment) = 0;

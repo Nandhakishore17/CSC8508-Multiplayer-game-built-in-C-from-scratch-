@@ -14,6 +14,8 @@ using namespace NCL::Rendering;
 
 using std::string;
 
+GLuint OGLShader::activeProgram = 0;
+
 GLuint shaderTypes[(int)ShaderStages::MAX_SIZE] = {
     GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_GEOMETRY_SHADER,
     GL_TESS_CONTROL_SHADER, GL_TESS_EVALUATION_SHADER};

@@ -75,8 +75,7 @@ endif()
 
 target_link_libraries(${PROJECT_NAME}
   PRIVATE
-  gltf::loader
-  CSC8503::CSC8503
+    CSC8503::CSC8503
 )
 
 if(PS5)
@@ -143,6 +142,11 @@ if(PS5)
     SceAgcGpuAddress_debug_nosubmission
     ScePad_stub_weak
     SceUserService_stub_weak
+  )
+else()
+  target_link_libraries(${PROJECT_NAME}
+    PRIVATE
+      CSC8503::OGL
   )
 endif()
 

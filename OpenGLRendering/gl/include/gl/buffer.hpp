@@ -1,6 +1,6 @@
 #pragma once
 
-#include <gl/bitflag.hpp>
+#include "bitflag.hpp"
 #include <gl/id.hpp>
 #include <glad/glad.h>
 #include <limits>
@@ -265,7 +265,7 @@ namespace gl {
     /// 0.</param> <param name="length">Size of the buffer to map. Defaults to
     /// max.</param> <returns></returns>
     gl::Mapping map(MappingBitFlag flags, GLuint offset = 0,
-                    GLuint length = std::numeric_limits<GLuint>::max());
+                    GLuint length = ~0u);
     /// <summary>
     /// Unmaps the buffer.
     /// </summary>

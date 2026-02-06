@@ -13,8 +13,6 @@ set(Header_Files
 
 set(All_Header_Files
   ${Header_Files}
-  "GameTechRenderer.h"
-  "GameTechVulkanRenderer.h"
 )
 source_group("Headers" FILES ${All_Header_Files})
 
@@ -27,20 +25,8 @@ set(Source_Files
 )
 set(All_Source_Files
   ${Source_Files}
-  "GameTechRenderer.cpp"
-  "GameTechVulkanRenderer.cpp"
 )
 source_group("Sources" FILES ${All_Source_Files})
-
-if(PS5)
-  # No-Op
-elseif(USEVULKAN)
-  list(APPEND Header_Files "GameTechVulkanRenderer.h")
-  list(APPEND Source_Files "GameTechVulkanRenderer.cpp")
-else()
-  list(APPEND Header_Files "GameTechRenderer.h")
-  list(APPEND Source_Files "GameTechRenderer.cpp")
-endif()
 
 ################################################################################
 # Target
@@ -96,12 +82,4 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 # Dependencies
 ################################################################################
 
-target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core)
-
-if(PS5)
-  target_link_libraries(${PROJECT_NAME} PUBLIC PS5::Core)
-elseif(USEVULKAN)
-  target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Vulkan)
-else()
-  target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::OGL)
-endif()
+target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core gltf::loader)

@@ -7,10 +7,10 @@ License: MIT (see LICENSE file at the top of the source tree)
 */////////////////////////////////////////////////////////////////////////////
 #pragma once
 #include "Shader.h"
+#include "gl/shaders.hpp"
 #include "glad\glad.h"
 #include <memory>
 #include <string>
-#include "gl/shaders.hpp"
 
 namespace NCL::Rendering {
   using UniqueOGLShader = std::unique_ptr<class OGLShader>;
@@ -29,5 +29,7 @@ namespace NCL::Rendering {
 
   protected:
     gl::Program program;
+
+    static GLuint activeProgram;
   };
 } // namespace NCL::Rendering

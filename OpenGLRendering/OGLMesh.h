@@ -15,7 +15,7 @@ namespace NCL::Rendering {
   using UniqueOGLMesh = std::unique_ptr<class OGLMesh>;
   using SharedOGLMesh = std::shared_ptr<class OGLMesh>;
 
-  class OGLMesh : public Mesh {
+  class OGLMesh : public MeshData {
   public:
     friend class OGLRenderer;
     OGLMesh();

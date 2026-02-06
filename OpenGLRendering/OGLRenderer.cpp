@@ -6,13 +6,7 @@ Contact:richgdavison@gmail.com
 License: MIT (see LICENSE file at the top of the source tree)
 */////////////////////////////////////////////////////////////////////////////
 #include "OGLRenderer.h"
-#include "OGLBuffer.h"
-#include "OGLMesh.h"
-#include "OGLShader.h"
-#include "OGLTexture.h"
-
-#include "SimpleFont.h"
-#include "TextureLoader.h"
+#include "MshLoader.h"
 
 #include "Mesh.h"
 
@@ -33,6 +27,23 @@ using namespace NCL::Rendering;
 
 using std::string;
 
+std::vector<Rendering::MeshData>
+OGLRenderer::LoadMeshes(const std::vector<std::string>& names) {
+  std::vector<MeshData> meshes;
+
+  size_t meshVerticesSize = 0;
+  size_t meshIndicesSize = 0;
+  for (const auto& name : names) {
+    MeshData m;
+    OGL_ASSERT(MshLoader::LoadMesh(name, m), "Failed to load mesh {}", name);
+
+    meshVerticesSize += m.GetVertexCount() * sizeof(MeshData::SkinnedVertex);
+    meshIndicesSize += m.GetIndexCount() * sizeof(unsigned int);
+
+    meshes.emplace_back(std::move(m));
+  }
+}
+
 #ifdef OPENGL_DEBUGGING
 static void APIENTRY DebugCallback(GLenum source, GLenum type, GLuint id,
                                    GLenum severity, GLsizei length,
@@ -40,13 +51,12 @@ static void APIENTRY DebugCallback(GLenum source, GLenum type, GLuint id,
                                    const void* userParam);
 #endif;
 
-OGLRenderer::OGLRenderer(Window& w) : RendererBase(w) {
+OGLRenderer::OGLRenderer(Window& w, const RendererResourceInfo& info)
+    : RendererBase(w) {
   initState = false;
 #ifdef _WIN32
   InitWithWin32(w);
 #endif
-  boundMesh = nullptr;
-  activeShader = nullptr;
 
   windowSize = w.GetScreenSize();
 }
@@ -61,119 +71,6 @@ void OGLRenderer::OnWindowResize(int w, int h) {
   windowSize = Vector2i(w, h);
 
   glViewport(0, 0, windowSize.x, windowSize.y);
-}
-
-void OGLRenderer::BeginFrame() {
-  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-
-  glBindVertexArray(0);
-  glUseProgram(0);
-}
-
-void OGLRenderer::RenderFrame() {}
-
-void OGLRenderer::EndFrame() {}
-
-void OGLRenderer::SwapBuffers() { ::SwapBuffers(deviceContext); }
-
-void OGLRenderer::BindBufferAsUBO(const OGLBuffer& b, GLuint slotID) {
-  glBindBufferBase(GL_UNIFORM_BUFFER, slotID, b.gpuID);
-}
-
-void OGLRenderer::BindBufferAsSSBO(const OGLBuffer& b, GLuint slotID) {
-  glBindBufferBase(GL_SHADER_STORAGE_BUFFER, slotID, b.gpuID);
-}
-
-void OGLRenderer::UseShader(const OGLShader& oglShader) {
-  if (!oglShader.LoadSuccess()) {
-    std::cout << __FUNCTION__ << ": shader has failed to load correctly!\n";
-    activeShader = nullptr;
-    return;
-  }
-  glUseProgram(oglShader.GetProgramID());
-  activeShader = &oglShader;
-}
-
-void OGLRenderer::BindMesh(const OGLMesh& m) {
-  if (m.GetVAO() == 0) {
-    std::cout << __FUNCTION__ << ": Mesh has not been uploaded!\n";
-  }
-  glBindVertexArray(m.GetVAO());
-  boundMesh = &m;
-}
-
-void OGLRenderer::DrawBoundMesh(int subLayer, int numInstances) {
-  if (!boundMesh) {
-    std::cout << __FUNCTION__ << " has been called without a bound mesh!\n";
-    return;
-  }
-  if (!activeShader) {
-    std::cout << __FUNCTION__ << " has been called without a bound shader!\n";
-    return;
-  }
-  GLuint mode = 0;
-  int count = 0;
-  int offset = 0;
-
-  if (boundMesh->GetSubMeshCount() == 0) {
-    if (boundMesh->GetIndexCount() > 0) {
-      count = boundMesh->GetIndexCount();
-    } else {
-      count = boundMesh->GetVertexCount();
-    }
-  } else {
-    const SubMesh* m = boundMesh->GetSubMesh(subLayer);
-    offset = m->start;
-    count = m->count;
-  }
-
-  // Ordered the same as the GeometryPrimitive enum in Mesh
-  static GLenum primitiveLookup[] = {GL_POINTS,         GL_LINES,
-                                     GL_TRIANGLES,      GL_TRIANGLE_FAN,
-                                     GL_TRIANGLE_STRIP, GL_PATCHES};
-
-  mode = primitiveLookup[boundMesh->GetPrimitiveType()];
-
-  if (numInstances > 1) {
-    if (boundMesh->GetIndexCount() > 0) {
-      glDrawElementsInstanced(mode, count, GL_UNSIGNED_INT,
-                              (const GLvoid*)(offset * sizeof(unsigned int)),
-                              numInstances);
-    } else {
-      glDrawArraysInstanced(mode, 0, count, numInstances);
-    }
-  } else {
-    if (boundMesh->GetIndexCount() > 0) {
-      glDrawElements(mode, count, GL_UNSIGNED_INT,
-                     (const GLvoid*)(offset * sizeof(unsigned int)));
-    } else {
-      glDrawArrays(mode, 0, count);
-    }
-  }
-}
-
-void OGLRenderer::BindTextureToShader(const OGLTexture& t,
-                                      const std::string& uniform,
-                                      int texUnit) const {
-  GLint texID = t.GetObjectID();
-
-  if (!activeShader) {
-    std::cout << __FUNCTION__ << " has been called without a bound shader!\n";
-    return; // Debug message time!
-  }
-
-  GLuint slot =
-      glGetUniformLocation(activeShader->GetProgramID(), uniform.c_str());
-
-  if (slot < 0) {
-
-    return;
-  }
-
-  glActiveTexture(GL_TEXTURE0 + texUnit);
-  glBindTexture(GL_TEXTURE_2D, texID);
-
-  glUniform1i(slot, texUnit);
 }
 
 #ifdef _WIN32

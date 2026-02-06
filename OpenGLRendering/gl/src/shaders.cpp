@@ -4,40 +4,6 @@
 #include <gl/shaders.hpp>
 
 namespace gl {
-  std::optional<Shader> Shader::fromFile(std::string_view path,
-                                         Shader::Type type) {
-    constexpr std::size_t readSize = 4096;
-
-    // For if the shaders are copied to the runtime directory by the build
-    // system
-#ifdef SHADERS_IN_RUNTIME_DIR
-    std::string pathStr("./shaders/");
-    pathStr.append(path);
-
-    auto absPath = std::filesystem::absolute(pathStr);
-#else
-    std::filesystem::path absPath = path;
-#endif
-
-    std::ifstream shaderFile(absPath);
-
-    if (!shaderFile.is_open()) {
-      OGL_ERROR("Failed to open shader file: {}", absPath.string());
-      return std::nullopt;
-    }
-
-    std::string source{};
-    std::string buffer(readSize, '\0');
-    while (shaderFile.read(&buffer[0], readSize)) {
-      source.append(buffer, 0, shaderFile.gcount());
-    }
-    source.append(buffer, 0, shaderFile.gcount());
-
-    shaderFile.close();
-
-    return fromSource(source, type);
-  }
-
   std::optional<Shader> Shader::fromSource(std::string_view str,
                                            Shader::Type type) {
     auto id = glCreateShader(type);
