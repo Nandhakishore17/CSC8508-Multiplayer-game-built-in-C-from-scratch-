@@ -152,7 +152,9 @@ target_sources(${PROJECT_NAME}
   ${ALL_SOURCES}
 )
 
-target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core)
+target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core Jolt)
+
+target_include_directories(${PROJECT_NAME} PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
 
 #use_props(${PROJECT_NAME} "${CMAKE_CONFIGURATION_TYPES}" "${DEFAULT_CXX_PROPS}")
 set(ROOT_NAMESPACE CSC8503CoreClasses)
