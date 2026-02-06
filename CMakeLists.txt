@@ -69,6 +69,8 @@ include (Jolt)
 add_subdirectory(NCLCoreClasses)
 add_subdirectory(GLTFLoader)
 
+add_subdirectory(ecs)
+
 add_subdirectory(CSC8503CoreClasses)
 
 if(PS5)

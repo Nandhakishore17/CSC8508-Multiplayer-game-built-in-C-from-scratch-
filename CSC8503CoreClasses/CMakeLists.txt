@@ -152,7 +152,7 @@ target_sources(${PROJECT_NAME}
   ${ALL_SOURCES}
 )
 
-target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core Jolt)
+target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt)
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
 
