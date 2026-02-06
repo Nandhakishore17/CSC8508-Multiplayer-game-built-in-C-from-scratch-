@@ -73,17 +73,17 @@ namespace NCL {
 
       GameObject* selectionObject = nullptr;
 
-      MeshData* capsuleMesh = nullptr;
-      MeshData* cubeMesh = nullptr;
-      MeshData* sphereMesh = nullptr;
+      Mesh capsuleMesh{};
+      Mesh cubeMesh{};
+      Mesh sphereMesh{};
 
       Texture* basicTex = nullptr;
       Shader* basicShader = nullptr;
 
       // Coursework Meshes
-      MeshData* charMesh = nullptr;
-      MeshData* enemyMesh = nullptr;
-      MeshData* bonusMesh = nullptr;
+      Mesh charMesh{};
+      Mesh enemyMesh{};
+      Mesh bonusMesh{};
 
       MeshAnimation* enemyAnim = nullptr;
 

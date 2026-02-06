@@ -3,15 +3,13 @@
 #include "scene.hpp"
 
 namespace NCL::Rendering {
-  void OGLRenderer::BeginFrame() {
+  void Renderer::BeginFrame() {
     // TODO: Start IMGUI frame here
   }
 
-  void OGLRenderer::Render() {
-    if (!activeScene)
-      return;
+  void Renderer::Render() {
 
-    activeScene->view<components::Transform>().each(
+    activeScene.view<components::Transform>().each(
         [](components::Transform& transform) {
           transform.recalculateGlobalTransform();
         });

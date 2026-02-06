@@ -46,8 +46,6 @@ namespace NCL::Rendering {
     static bool LoadMesh(const std::string& filename,
                          MeshData& destinationMesh);
 
-    static bool SaveMesh(const std::string& filename, MeshData& sourceMesh);
-
   protected:
     static void* ReadVertexData(GeometryChunkData dataType,
                                 GeometryChunkTypes chunkType, int numVertices);

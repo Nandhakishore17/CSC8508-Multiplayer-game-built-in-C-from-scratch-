@@ -7,7 +7,6 @@ set(Header_Files
     "OGLTexture.h"
     "OGLShader.h"
     "OGLRenderer.h"
-    "OGLMesh.h"
     "OGLComputeShader.h"
 )
 source_group("Header Files" FILES ${Header_Files})
@@ -16,7 +15,7 @@ set(Source_Files
     "OGLTexture.cpp"
     "OGLShader.cpp"
     "OGLRenderer.cpp"
-    "OGLMesh.cpp"
+    "OGLRendering.cpp"
     "OGLComputeShader.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})

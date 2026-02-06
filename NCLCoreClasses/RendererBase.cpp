@@ -3,11 +3,5 @@
 using namespace NCL;
 using namespace Rendering;
 
-RendererBase::RendererBase(Window& window) : hostWindow(window)	{
-
-}
-
-
-RendererBase::~RendererBase()
-{
-}
+RendererBase::RendererBase(Window& window, NCL::Scene& scene)
+    : hostWindow(window), activeScene(scene) {}

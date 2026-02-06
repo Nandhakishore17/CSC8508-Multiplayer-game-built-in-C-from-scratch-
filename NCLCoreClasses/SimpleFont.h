@@ -10,51 +10,56 @@ https://research.ncl.ac.uk/game/
 #include "Vector.h"
 
 namespace NCL {
-	namespace Rendering {
-		class Texture;
+  namespace Rendering {
+    class Texture;
 
-		class SimpleFont	{
-		public:
-			SimpleFont(const std::string&fontName, Texture& tex);
-			~SimpleFont();
+    class SimpleFont {
+    public:
+      SimpleFont(const std::string& fontName, const Texture& tex);
+      ~SimpleFont();
 
-			struct InterleavedTextVertex {
-				NCL::Maths::Vector2 pos;
-				NCL::Maths::Vector2 texCoord;
-				NCL::Maths::Vector4 colour;
-			};
+      struct InterleavedTextVertex {
+        NCL::Maths::Vector2 pos;
+        NCL::Maths::Vector2 texCoord;
+        NCL::Maths::Vector4 colour;
+      };
 
-			int  GetVertexCountForString(const std::string& text);
-			void BuildVerticesForString(const std::string& text, const Maths::Vector2& startPos, const Maths::Vector4& colour, float size, std::vector<Maths::Vector3>& positions, std::vector<Maths::Vector2>& texCoords, std::vector<Maths::Vector4>& colours);
-			void BuildInterleavedVerticesForString(const std::string& text, const Maths::Vector2& startPos, const Maths::Vector4& colour, float size, std::vector<InterleavedTextVertex>& vertices);
-			
-			const Texture* GetTexture() const {
-				return &texture;
-			}
+      int GetVertexCountForString(const std::string& text);
+      void BuildVerticesForString(const std::string& text,
+                                  const Maths::Vector2& startPos,
+                                  const Maths::Vector4& colour, float size,
+                                  std::vector<Maths::Vector3>& positions,
+                                  std::vector<Maths::Vector2>& texCoords,
+                                  std::vector<Maths::Vector4>& colours);
+      void BuildInterleavedVerticesForString(
+          const std::string& text, const Maths::Vector2& startPos,
+          const Maths::Vector4& colour, float size,
+          std::vector<InterleavedTextVertex>& vertices);
 
-		protected:
-			//matches stbtt_bakedchar
-			struct FontChar {
-				unsigned short x0;
-				unsigned short y0;
-				unsigned short x1;
-				unsigned short y1;
-				float xOff;
-				float yOff;
-				float xAdvance;
-			};
+      const Texture* GetTexture() const { return &texture; }
 
-			FontChar*	allCharData;
-			Texture&	texture;
+    protected:
+      // matches stbtt_bakedchar
+      struct FontChar {
+        unsigned short x0;
+        unsigned short y0;
+        unsigned short x1;
+        unsigned short y1;
+        float xOff;
+        float yOff;
+        float xAdvance;
+      };
 
-			int startChar;
-			int numChars;
+      FontChar* allCharData;
+      const Texture& texture;
 
-			float texWidth;
-			float texHeight;
-			float texWidthRecip;
-			float texHeightRecip;
-		};
-	}
-}
+      int startChar;
+      int numChars;
 
+      float texWidth;
+      float texHeight;
+      float texWidthRecip;
+      float texHeightRecip;
+    };
+  } // namespace Rendering
+} // namespace NCL

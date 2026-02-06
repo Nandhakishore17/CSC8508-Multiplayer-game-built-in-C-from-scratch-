@@ -24,11 +24,10 @@ namespace NCL::Rendering {
   public:
     friend class NCL::Window;
 
-    RendererBase(Window& w);
-    virtual ~RendererBase();
+    RendererBase(Window& w, NCL::Scene& scene);
+    virtual ~RendererBase() = default;
 
-    NCL::Scene* getScene() const { return activeScene; }
-    void setScene(NCL::Scene& scene) { activeScene = &scene; }
+    [[nodiscard]] NCL::Scene& getScene() const { return activeScene; }
 
     virtual bool HasInitialised() const { return true; }
 
@@ -44,6 +43,6 @@ namespace NCL::Rendering {
     Window& hostWindow;
     Vector2i windowSize;
 
-    NCL::Scene* activeScene;
+    NCL::Scene& activeScene;
   };
 } // namespace NCL::Rendering

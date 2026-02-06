@@ -45,6 +45,21 @@ void GLTFLoader::SetTextureConstructionFunction(
   GLTFLoader::texFunc = func;
 }
 
+template <typename T, typename F>
+  requires std::is_invocable_v<F, uint32_t, const T&>
+void iterateAcessor(const tinygltf::Accessor& accessor,
+                    const tinygltf::Model& model, F func) {
+  const tinygltf::BufferView& v = model.bufferViews[accessor.bufferView];
+  const tinygltf::Buffer& b = model.buffers[v.buffer];
+  const unsigned char* data = &(b.data[v.byteOffset + accessor.byteOffset]);
+  uint32_t stride = accessor.ByteStride(v);
+
+  for (size_t i = 0; i < accessor.count; ++i) {
+    const T* aData = (const T*)(data + (stride * i));
+    func(i, *aData);
+  }
+}
+
 template <class toType, class fromType>
 void ReadDataInternal(toType* destination, const Accessor& accessor,
                       const Model& model, int firstElement, int elementCount) {
@@ -291,52 +306,40 @@ void GLTFLoader::LoadMaterials(tinygltf::Model& m, GLTFScene& scene,
 void GLTFLoader::LoadVertexData(
     tinygltf::Model& model, GLTFScene& scene, BaseState state,
     GLTFLoader::MeshConstructionFunction meshConstructor) {
+  std::vector<MeshData::SkinnedVertex> vertices;
+  std::vector<unsigned int> indices;
+  std::vector<SubMesh> subMeshes;
+
   for (const auto& m : model.meshes) {
-    SharedMesh mesh = SharedMesh(meshConstructor());
+    auto mesh = meshConstructor();
 
     if (m.primitives.empty()) {
       continue;
     }
 
-    GLTFMaterial material;
-    material.allLayers.reserve(m.primitives.size());
-
-    size_t totalVertexCount = 0;
+    subMeshes.clear();
+    vertices.clear();
+    indices.clear();
 
     bool hasAttribute[VertexAttribute::MAX_ATTRIBUTES] = {false};
 
+    GLTFMaterial material;
+    material.allLayers.reserve(m.primitives.size());
+
     for (const auto& p : m.primitives) {
-      for (int i = 0; i < VertexAttribute::MAX_ATTRIBUTES; ++i) {
-        hasAttribute[i] |=
-            p.attributes.find(GLTFAttributeTags[i]) != p.attributes.end();
+
+      subMeshes.push_back(SubMesh{
+          .start = (int)indices.size(),
+          .count = static_cast<int>(model.accessors[p.indices].count),
+      });
+
+      if (p.material >= 0) {
+        material.allLayers.push_back(
+            scene.materialLayers[state.firstMatLayer + p.material]);
       }
 
-      auto hasVerts =
-          p.attributes.find(GLTFAttributeTags[VertexAttribute::Positions]);
+      auto firstVertex = vertices.size();
 
-      if (hasVerts != p.attributes.end()) {
-        totalVertexCount += model.accessors[hasVerts->second].count;
-      }
-    }
-    std::vector<Vector3> vPositions(totalVertexCount);
-    std::vector<Vector3> vNormals(
-        hasAttribute[VertexAttribute::Normals] ? totalVertexCount : 0);
-    std::vector<Vector4> vTangents(
-        hasAttribute[VertexAttribute::Tangents] ? totalVertexCount : 0);
-    std::vector<Vector2> vTexCoords(
-        hasAttribute[VertexAttribute::TextureCoords] ? totalVertexCount : 0);
-
-    std::vector<Vector4> vJointWeights(
-        hasAttribute[VertexAttribute::JointWeights] ? totalVertexCount : 0);
-    std::vector<Vector4i> vJointIndices(
-        hasAttribute[VertexAttribute::JointIndices] ? totalVertexCount : 0);
-
-    std::vector<unsigned int> vIndices;
-
-    size_t vArrayPos = 0;
-
-    // now load up the actual vertex data
-    for (const auto& p : m.primitives) {
       std::map<std::string, int>::const_iterator
           vPrims[VertexAttribute::MAX_ATTRIBUTES];
 
@@ -344,71 +347,74 @@ void GLTFLoader::LoadVertexData(
         vPrims[i] = p.attributes.find(GLTFAttributeTags[i]);
       }
 
-      size_t baseVertex = vArrayPos;
-      size_t firstIndex = vIndices.size();
+      if (vPrims[VertexAttribute::Positions] != p.attributes.end()) {
+        Accessor& a =
+            model.accessors[vPrims[VertexAttribute::Positions]->second];
 
-      if (vPrims[VertexAttribute::JointWeights] != p.attributes.end()) {
-        Accessor& a =
-            model.accessors[vPrims[VertexAttribute::JointWeights]->second];
-        CopyVectorData<Vector4, float>(vJointWeights, vArrayPos, a, model);
-      }
-      if (vPrims[VertexAttribute::JointIndices] != p.attributes.end()) {
-        Accessor& a =
-            model.accessors[vPrims[VertexAttribute::JointIndices]->second];
-        CopyVectorData<Vector4i, unsigned int>(vJointIndices, vArrayPos, a,
-                                               model);
-      }
-      if (vPrims[VertexAttribute::Normals] != p.attributes.end()) {
-        Accessor& a = model.accessors[vPrims[VertexAttribute::Normals]->second];
-        CopyVectorData<Vector3, float>(vNormals, vArrayPos, a, model);
-      }
-      if (vPrims[VertexAttribute::Tangents] != p.attributes.end()) {
-        Accessor& a =
-            model.accessors[vPrims[VertexAttribute::Tangents]->second];
-        CopyVectorData<Vector4, float>(vTangents, vArrayPos, a, model);
+        vertices.resize(firstVertex + a.count);
+
+        iterateAcessor<Vector3>(
+            a, model, [&](uint32_t index, const Vector3& position) {
+              vertices[firstVertex + index].position = position;
+            });
       }
       if (vPrims[VertexAttribute::TextureCoords] != p.attributes.end()) {
         Accessor& a =
             model.accessors[vPrims[VertexAttribute::TextureCoords]->second];
-        CopyVectorData<Vector2, float>(vTexCoords, vArrayPos, a, model);
+        iterateAcessor<Vector2>(a, model,
+                                [&](uint32_t index, const Vector2& uv) {
+                                  vertices[firstVertex + index].u = uv.x;
+                                  vertices[firstVertex + index].v = uv.y;
+                                });
       }
-      if (vPrims[VertexAttribute::Positions] != p.attributes.end()) {
+      if (vPrims[VertexAttribute::Normals] != p.attributes.end()) {
+        Accessor& a = model.accessors[vPrims[VertexAttribute::Normals]->second];
+        iterateAcessor<Vector3>(a, model,
+                                [&](uint32_t index, const Vector3& normal) {
+                                  vertices[firstVertex + index].normal = normal;
+                                });
+      }
+      if (vPrims[VertexAttribute::Tangents] != p.attributes.end()) {
         Accessor& a =
-            model.accessors[vPrims[VertexAttribute::Positions]->second];
-        CopyVectorData<Vector3, float>(vPositions, vArrayPos, a, model);
-        vArrayPos += a.count;
+            model.accessors[vPrims[VertexAttribute::Tangents]->second];
+        iterateAcessor<Vector4>(
+            a, model, [&](uint32_t index, const Vector4& tangent) {
+              vertices[firstVertex + index].tangent = tangent;
+            });
+      }
+
+      if (vPrims[VertexAttribute::JointWeights] != p.attributes.end()) {
+        Accessor& a =
+            model.accessors[vPrims[VertexAttribute::JointWeights]->second];
+        iterateAcessor<Vector4>(
+            a, model, [&](uint32_t index, const Vector4& weights) {
+              vertices[firstVertex + index].skinWeight = weights;
+            });
+      }
+      if (vPrims[VertexAttribute::JointIndices] != p.attributes.end()) {
+        Accessor& a =
+            model.accessors[vPrims[VertexAttribute::JointIndices]->second];
+        iterateAcessor<Vector4i>(
+            a, model, [&](uint32_t index, const Vector4i& joints) {
+              vertices[firstVertex + index].skinIndex = joints;
+            });
       }
 
       if (p.indices >= 0) {
         Accessor& a = model.accessors[p.indices];
 
-        size_t start = vIndices.size();
-        vIndices.resize(start + a.count);
+        size_t start = indices.size();
+        indices.resize(start + a.count);
 
-        CopyVectorData<unsigned int, unsigned int>(vIndices, start, a, model);
+        CopyVectorData<unsigned int, unsigned int>(indices, start, a, model);
       }
-
-      GLTFMaterialLayer matLayer;
-
-      if (p.material >= 0) { // fcan ever be false?
-        matLayer = scene.materialLayers[state.firstMatLayer + p.material];
-      }
-      material.allLayers.push_back(matLayer);
-
-      mesh->AddSubMesh((int)firstIndex, (int)(vIndices.size() - firstIndex),
-                       (int)baseVertex);
     }
-    mesh->SetVertexPositions(vPositions);
-    mesh->SetVertexIndices(vIndices);
-    mesh->SetVertexNormals(vNormals);
-    mesh->SetVertexTangents(vTangents);
-    mesh->SetVertexTextureCoords(vTexCoords);
 
-    mesh->SetVertexSkinIndices(vJointIndices);
-    mesh->SetVertexSkinWeights(vJointWeights);
+    mesh.SetVertices(vertices);
+    mesh.SetIndices(indices);
 
-    scene.meshes.push_back(mesh);
-    scene.materials.push_back(material);
+    scene.meshes.push_back(std::move(mesh));
+    scene.materials.push_back(std::move(material));
   }
 }
 
@@ -419,8 +425,10 @@ void GLTFLoader::AssignNodeMeshes(tinygltf::Model& model, GLTFScene& scene,
     auto& fileNode = model.nodes[i];
 
     if (fileNode.mesh >= 0) {
-      sceneNode.mesh = scene.meshes[state.firstMesh + fileNode.mesh].get();
+      sceneNode.mesh = state.firstMesh + fileNode.mesh;
+      sceneNode.material = state.firstMat + fileNode.mesh;
     }
+
     if (fileNode.skin >= 0) {
       auto& skin = model.skins[fileNode.skin];
 
@@ -510,7 +518,7 @@ void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
   auto& sceneNode = scene.sceneNodes[state.firstNode + meshNode];
 
   assert(sceneNode.mesh);
-  MeshData& mesh = *sceneNode.mesh;
+  MeshData& mesh = scene.meshes[sceneNode.mesh];
 
   // for (auto& skin : model.skins) {
   GLTFSkin skinData;

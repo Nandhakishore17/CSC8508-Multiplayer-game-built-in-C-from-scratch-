@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bitflag.hpp"
+#include "gl/ogl-logger.hpp"
 #include <gl/id.hpp>
 #include <glad/glad.h>
 #include <limits>
@@ -9,9 +10,9 @@ namespace gl {
   class Buffer;
 
   class Mapping {
-    gl::Buffer* buffer;
-    void* ptr;
-    GLuint size;
+    gl::Buffer* buffer = nullptr;
+    void* ptr = nullptr;
+    GLuint size = 0;
     GLuint offset = 0;
 
   public:
@@ -95,7 +96,9 @@ namespace gl {
   protected:
     gl::Id m_id = gl::Id(0);
     GLuint m_size = 0;
-    // Topmost bit is set when persistently mapped
+
+    // Weird overload for an uninit buffer
+    explicit Buffer(double) {}
 
   public:
     constexpr inline static GLuint roundToAlignment(GLuint size,
@@ -105,10 +108,13 @@ namespace gl {
         throw std::invalid_argument("Alignment cannot be zero");
 #endif
 
-      GLuint remainder = size % alignment;
-      if (remainder == 0)
-        return size;
-      return size + (alignment - remainder);
+      return (size + alignment - 1) & ~(alignment - 1);
+    }
+
+    inline static Buffer uninitialized() { return Buffer(0.0); }
+    void init() {
+      OGL_ASSERT(m_id == 0, "Attempted to initialize a buffer more than once");
+      glCreateBuffers(1, m_id);
     }
 
     inline GLuint size() const { return m_size; }
@@ -157,8 +163,7 @@ namespace gl {
     inline Buffer(GLuint size, const void* data = nullptr,
                   UsageBitFlag usage = Usage::DEFAULT)
         : Buffer() {
-      m_size = size;
-      glNamedBufferStorage(m_id, size, data, usage);
+      storage(size, data, usage);
     }
 
     /// <summary>
@@ -217,14 +222,14 @@ namespace gl {
     }
 
     /// <summary>
-    /// Initialize the buffer with given size, data and usage flags.
+    /// Give the buffer storage with given size, data and usage flags.
     /// MUST only be called ONCE per buffer.
     /// </summary>
     /// <param name="size">Size of the buffer</param>
     /// <param name="data">Pointer to data to write if not nullptr.</param>
     /// <param name="usage">Buffer usage flags.</param>
-    void init(GLuint size, const void* data = nullptr,
-              UsageBitFlag usage = Usage::DEFAULT);
+    void storage(GLuint size, const void* data = nullptr,
+                 UsageBitFlag usage = Usage::DEFAULT);
 
     Buffer(const Buffer&) = delete;
     Buffer& operator=(const Buffer&) = delete;

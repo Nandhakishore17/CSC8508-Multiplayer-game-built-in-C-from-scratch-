@@ -7,22 +7,15 @@ License: MIT (see LICENSE file at the top of the source tree)
 */////////////////////////////////////////////////////////////////////////////
 #pragma once
 
-#include "glad\glad.h"
+#include "gl/shaders.hpp"
 #include <Vector.h>
-#include <memory>
 #include <string>
 
 namespace NCL::Rendering {
 
-  using UniqueOGLComputeShader = std::unique_ptr<class OGLComputeShader>;
-  using SharedOGLComputeShader = std::shared_ptr<class OGLComputeShader>;
-
   class OGLComputeShader {
   public:
     OGLComputeShader(const std::string& s);
-    ~OGLComputeShader();
-
-    GLuint GetProgramID() const { return programID; }
 
     void Bind() const;
     void Unbind();
@@ -31,12 +24,12 @@ namespace NCL::Rendering {
     // number of threads within a group is determined shader side
     void Execute(unsigned int x, unsigned int y = 1, unsigned int z = 1) const;
 
-    Maths::Vector3i GetThreadGroupSize() const { return threadsInGroup; }
+    [[nodiscard]] Maths::Vector3i GetThreadGroupSize() const {
+      return threadsInGroup;
+    }
 
   protected:
-    GLuint shaderID;
-    GLuint programID;
-    int programValid;
+    gl::Program program;
     Maths::Vector3i threadsInGroup;
   };
 } // namespace NCL::Rendering

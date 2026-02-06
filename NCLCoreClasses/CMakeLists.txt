@@ -68,6 +68,7 @@ source_group("Rendering\\Sources" FILES ${Rendering_Sources})
 
 set(Source_Files
     "Camera.cpp"
+    "ncl-logger.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})
 

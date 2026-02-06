@@ -14,8 +14,6 @@ MeshData::MeshData() {
   assetID = 0;
 }
 
-MeshData::~MeshData() {}
-
 bool MeshData::HasTriangle(unsigned int i) const {
   int triCount = 0;
   if (GetIndexCount() > 0) {
@@ -51,9 +49,11 @@ bool MeshData::GetTriangle(unsigned int i, Vector3& va, Vector3& vb,
   if (!hasTri) {
     return false;
   }
-  va = positions[a];
-  vb = positions[b];
-  vc = positions[c];
+
+  va = vertices[a].position;
+  vb = vertices[b].position;
+  vc = vertices[c].position;
+
   return true;
 }
 
@@ -79,40 +79,6 @@ int MeshData::GetIndexForJoint(const std::string& name) const {
     }
   }
   return -1;
-}
-
-void MeshData::SetVertexPositions(const std::vector<Vector3>& newVerts) {
-  positions = newVerts;
-}
-
-void MeshData::SetVertexTextureCoords(const std::vector<Vector2>& newTex) {
-  texCoords = newTex;
-}
-
-void MeshData::SetVertexColours(const std::vector<Vector4>& newColours) {
-  colours = newColours;
-}
-
-void MeshData::SetVertexNormals(const std::vector<Vector3>& newNorms) {
-  normals = newNorms;
-}
-
-void MeshData::SetVertexTangents(const std::vector<Vector4>& newTans) {
-  tangents = newTans;
-}
-
-void MeshData::SetVertexIndices(const std::vector<unsigned int>& newIndices) {
-  indices = newIndices;
-}
-
-void MeshData::SetVertexSkinWeights(
-    const std::vector<Vector4>& newSkinWeights) {
-  skinWeights = newSkinWeights;
-}
-
-void MeshData::SetVertexSkinIndices(
-    const std::vector<Vector4i>& newSkinIndices) {
-  skinIndices = newSkinIndices;
 }
 
 void MeshData::SetDebugName(const std::string& newName) { debugName = newName; }
@@ -147,49 +113,4 @@ void MeshData::CalculateInverseBindPose() {
   for (int i = 0; i < bindPose.size(); ++i) {
     inverseBindPose[i] = Matrix::Inverse(bindPose[i]);
   }
-}
-
-bool MeshData::ValidateMeshData() {
-  if (GetPositionData().empty()) {
-    std::cout << __FUNCTION__ << " mesh " << debugName
-              << " does not have any vertex positions!\n";
-    return false;
-  }
-  if (!GetTextureCoordData().empty() &&
-      GetTextureCoordData().size() != GetVertexCount()) {
-    std::cout << __FUNCTION__ << " mesh " << debugName
-              << " has an incorrect texture coordinate attribute count!\n";
-    return false;
-  }
-  if (!GetColourData().empty() && GetColourData().size() != GetVertexCount()) {
-    std::cout << __FUNCTION__ << " mesh " << debugName
-              << " has an incorrect colour attribute count!\n";
-    return false;
-  }
-  if (!GetNormalData().empty() && GetNormalData().size() != GetVertexCount()) {
-    std::cout << __FUNCTION__ << " mesh " << debugName
-              << " has an incorrect normal attribute count!\n";
-    return false;
-  }
-  if (!GetTangentData().empty() &&
-      GetTangentData().size() != GetVertexCount()) {
-    std::cout << __FUNCTION__ << " mesh " << debugName
-              << " has an incorrect tangent attribute count!\n";
-    return false;
-  }
-
-  if (!GetSkinWeightData().empty() &&
-      GetSkinWeightData().size() != GetVertexCount()) {
-    std::cout << __FUNCTION__ << " mesh " << debugName
-              << " has an incorrect skin weight attribute count!\n";
-    return false;
-  }
-
-  if (!GetSkinIndexData().empty() &&
-      GetSkinIndexData().size() != GetVertexCount()) {
-    std::cout << __FUNCTION__ << " mesh " << debugName
-              << " has an incorrect skin index attribute count!\n";
-    return false;
-  }
-  return true;
 }

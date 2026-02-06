@@ -6,54 +6,35 @@ Contact:richgdavison@gmail.com
 License: MIT (see LICENSE file at the top of the source tree)
 */////////////////////////////////////////////////////////////////////////////
 #include "OGLComputeShader.h"
-#include "OGLShader.h"
 #include "Assets.h"
+#include "gl/ogl-logger.hpp"
 
 using namespace NCL;
 using namespace Rendering;
 using std::string;
 
-OGLComputeShader::OGLComputeShader(const std::string& s)	{
-	string fileContents = "";
-	Assets::ReadTextFile(Assets::SHADERDIR + s, fileContents);
+OGLComputeShader::OGLComputeShader(const std::string& s) {
+  string fileContents = "";
+  Assets::ReadTextFile(Assets::SHADERDIR + s, fileContents);
 
-	programID	= glCreateProgram();
-	shaderID	= glCreateShader(GL_COMPUTE_SHADER);
+  auto res = gl::Shader::fromSource(fileContents, gl::Shader::COMPUTE);
+  OGL_ASSERT(res.has_value(), "Failed to load compute shader {}", s);
 
-	const char* stringData		= fileContents.c_str();
-	int			stringLength	= (int)fileContents.length();
-	glShaderSource(shaderID, 1, &stringData, &stringLength);
-	glCompileShader(shaderID);
-	glAttachShader(programID, shaderID);
+  auto programRes = gl::Program::create(*res);
+  OGL_ASSERT(programRes.has_value(), "Failed to link compute shader {}", s);
 
-	glLinkProgram(programID);
-	glGetProgramiv(programID, GL_LINK_STATUS, &programValid);
+  glGetProgramiv(programRes->id(), GL_COMPUTE_WORK_GROUP_SIZE,
+                 &threadsInGroup.x);
 
-	std::cout << "Loading compute shader " << s << "\n";
-	if (programValid != GL_TRUE) {
-		std::cout << "Compute shader has failed!\n";
-	}
-	else {
-		std::cout << "Compute shader loaded!\n";		
-		glGetProgramiv(programID, GL_COMPUTE_WORK_GROUP_SIZE, (int*) & threadsInGroup);
-	}
-	OGLShader::PrintCompileLog(shaderID);
+  program = std::move(*programRes);
 };
 
-OGLComputeShader::~OGLComputeShader()	{
-	glDetachShader(programID, shaderID);
-	glDeleteShader(shaderID);
-	glDeleteProgram(programID);
+void OGLComputeShader::Execute(unsigned int x, unsigned int y,
+                               unsigned int z) const {
+  program.bind();
+  glDispatchCompute(x, y, z);
 }
 
-void OGLComputeShader::Execute(unsigned int x, unsigned int y, unsigned int z) const {
-	glDispatchCompute(x, y, z);
-}
+void OGLComputeShader::Bind() const { program.bind(); }
 
-void OGLComputeShader::Bind() const {
-	glUseProgram(programID);
-}
-
-void OGLComputeShader::Unbind() {
-	glUseProgram(0);
-}
+void OGLComputeShader::Unbind() { glUseProgram(0); }

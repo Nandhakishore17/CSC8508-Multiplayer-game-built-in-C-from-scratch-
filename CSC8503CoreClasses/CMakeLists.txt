@@ -114,6 +114,7 @@ set(Source_Files
  "GameWorld.cpp"
  "RenderObject.cpp"
  "Transform.cpp"
+ "components/transform.cpp"
 )
 source_group("Sources" FILES ${Source_Files})
 

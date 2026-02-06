@@ -50,7 +50,6 @@ namespace NCL::Rendering {
   struct SubMesh {
     int start = 0;
     int count = 0;
-    int base = 0;
   };
 
   class MeshData {
@@ -139,7 +138,6 @@ namespace NCL::Rendering {
     void AddSubMesh(int startIndex, int indexCount, int baseVertex,
                     const std::string& newName = "") {
       SubMesh m;
-      m.base = baseVertex;
       m.count = indexCount;
       m.start = startIndex;
 
@@ -153,6 +151,13 @@ namespace NCL::Rendering {
     const std::vector<Matrix4>& GetInverseBindPose() const {
       return inverseBindPose;
     }
+
+    void SetVertices(std::vector<SkinnedVertex> verts) {
+      vertices = std::move(verts);
+    }
+
+    void SetIndices(std::vector<uint32_t> ind) { indices = std::move(ind); }
+
     void SetSubMeshes(const std::vector<SubMesh>& meshes);
     void SetSubMeshNames(const std::vector<std::string>& newnames);
 
@@ -168,13 +173,6 @@ namespace NCL::Rendering {
     bool GetNormalForTri(unsigned int i, Vector3& n) const;
     bool HasTriangle(unsigned int i) const;
 
-    const std::vector<Vector4>& GetSkinWeightData() const {
-      return skinWeights;
-    }
-    const std::vector<Vector4i>& GetSkinIndexData() const {
-      return skinIndices;
-    }
-
     const std::vector<int>& GetJointParents() const { return jointParents; }
 
     const std::vector<std::string>& GetJointNames() const { return jointNames; }
@@ -183,18 +181,12 @@ namespace NCL::Rendering {
       return subMeshNames;
     }
 
+    const std::vector<SubMesh>& GetSubMeshes() const { return subMeshes; }
+
+    const std::vector<MeshData::SkinnedVertex>& GetVertexData() const {
+      return vertices;
+    }
     const std::vector<unsigned int>& GetIndexData() const { return indices; }
-
-    void SetVertexPositions(const std::vector<Vector3>& newVerts);
-    void SetVertexTextureCoords(const std::vector<Vector2>& newTex);
-
-    void SetVertexColours(const std::vector<Vector4>& newColours);
-    void SetVertexNormals(const std::vector<Vector3>& newNorms);
-    void SetVertexTangents(const std::vector<Vector4>& newTans);
-    void SetVertexIndices(const std::vector<unsigned int>& newIndices);
-
-    void SetVertexSkinWeights(const std::vector<Vector4>& newSkinWeights);
-    void SetVertexSkinIndices(const std::vector<Vector4i>& newSkinIndices);
 
     void SetDebugName(const std::string& debugName);
 
@@ -214,15 +206,17 @@ namespace NCL::Rendering {
     std::vector<SubMesh> subMeshes;
     std::vector<std::string> subMeshNames;
 
-    std::vector<Vector4> skinWeights; // Allows us to have 4 weight skinning
-    std::vector<Vector4i> skinIndices;
     std::vector<std::string> jointNames;
     std::vector<int> jointParents;
     std::vector<Matrix4> bindPose;
     std::vector<Matrix4> inverseBindPose;
   };
 
-  using UniqueMesh = std::unique_ptr<MeshData>;
-  using SharedMesh = std::shared_ptr<MeshData>;
+  struct Mesh {
+    uint32_t firstVertex;
+    uint32_t firstIndex;
+
+    std::vector<SubMesh> subMeshes{};
+  };
 
 }; // namespace NCL::Rendering

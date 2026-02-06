@@ -15,11 +15,11 @@ namespace NCL::Rendering {
   using UniqueOGLTexture = std::unique_ptr<class OGLTexture>;
   using SharedOGLTexture = std::shared_ptr<class OGLTexture>;
 
-  class OGLTexture : public Texture {
+  class OGLTexture : public NCL::Rendering::Texture {
   public:
     OGLTexture();
     OGLTexture(GLuint texToOwn);
-    ~OGLTexture();
+    ~OGLTexture() final;
 
     static UniqueOGLTexture TextureFromData(char* data, uint32_t width,
                                             uint32_t height, uint32_t channels);

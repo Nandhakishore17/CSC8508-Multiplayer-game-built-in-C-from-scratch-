@@ -10,10 +10,13 @@ License: MIT (see LICENSE file at the top of the source tree)
 
 #include "Mesh.h"
 
+#ifndef NDEBUG
+#include <filesystem>
+#endif
+
 #ifdef _WIN32
 #include "Win32Window.h"
 
-#include "KHR/khrplatform.h"
 #include "glad/glad.h"
 #include "glad/glad_wgl.h"
 
@@ -27,21 +30,95 @@ using namespace NCL::Rendering;
 
 using std::string;
 
-std::vector<Rendering::MeshData>
-OGLRenderer::LoadMeshes(const std::vector<std::string>& names) {
-  std::vector<MeshData> meshes;
+std::vector<Rendering::Mesh>
+Renderer::LoadMeshes(const std::vector<std::string>& names) {
+  std::vector<MeshData> meshData;
 
-  size_t meshVerticesSize = 0;
-  size_t meshIndicesSize = 0;
+  GLuint meshVerticesSize = 0;
+  GLuint meshIndicesSize = 0;
   for (const auto& name : names) {
+#ifndef NDEBUG
+    std::filesystem::path path = name;
+
+    auto ext = path.extension().string();
+
+    OGL_ASSERT(ext != ".gltf" && ext != ".glb",
+               "GLTF loading uses a different function, please use "
+               "Renderer::LoadGltf for GLTF files! Failed to load mesh {}",
+               name);
+
+    OGL_ASSERT(ext == ".msh", "Unknown file extension {}. Failed to load {}",
+               ext, name);
+#endif
+
     MeshData m;
     OGL_ASSERT(MshLoader::LoadMesh(name, m), "Failed to load mesh {}", name);
 
     meshVerticesSize += m.GetVertexCount() * sizeof(MeshData::SkinnedVertex);
     meshIndicesSize += m.GetIndexCount() * sizeof(unsigned int);
 
-    meshes.emplace_back(std::move(m));
+    meshData.emplace_back(std::move(m));
   }
+
+  if (meshVerticesSize == 0 || meshIndicesSize == 0) {
+    OGL_ERROR("No valid meshes to load!");
+    return {};
+  }
+
+  GLuint requiredVertexBufferSize = meshVerticesSize + buffers.vertexEnd;
+  GLuint requiredIndexBufferSize = meshIndicesSize + buffers.indexEnd;
+
+  if (buffers.vertices.size() < requiredVertexBufferSize) {
+    gl::Buffer newVertexBuffer{requiredVertexBufferSize};
+    buffers.vertices.copyTo(newVertexBuffer, 0, 0, buffers.vertexEnd);
+    buffers.vertices = std::move(newVertexBuffer);
+  }
+
+  if (buffers.indices.size() < requiredIndexBufferSize) {
+    gl::Buffer newIndexBuffer{requiredIndexBufferSize};
+    buffers.indices.copyTo(newIndexBuffer, 0, 0, buffers.indexEnd);
+    buffers.indices = std::move(newIndexBuffer);
+  }
+
+  std::vector<Mesh> meshes;
+  meshes.reserve(meshData.size());
+
+  gl::Buffer stagingBuffer{meshVerticesSize + meshIndicesSize, nullptr,
+                           gl::Buffer::Usage::WRITE};
+  {
+    auto mapping = stagingBuffer.map(gl::Buffer::Mapping::WRITE);
+    gl::MappingRef vertexMapping{mapping};
+    gl::MappingRef indexMapping{mapping, meshVerticesSize};
+    for (const auto& mesh : meshData) {
+      auto& vertices = mesh.GetVertexData();
+      GLuint vSize = vertices.size() * sizeof(MeshData::SkinnedVertex);
+      vertexMapping.write(vertices.data(), vSize);
+
+      auto& indices = mesh.GetIndexData();
+      GLuint iSize = indices.size() * sizeof(unsigned int);
+      indexMapping.write(indices.data(), iSize);
+
+      auto submeshes = mesh.GetSubMeshes();
+      if (submeshes.empty()) {
+        submeshes.emplace_back(0, indices.size());
+      }
+
+      meshes.emplace_back(vertexMapping.getOffset() /
+                              sizeof(MeshData::SkinnedVertex),
+                          indexMapping.getOffset() / sizeof(unsigned int),
+                          std::move(submeshes));
+
+      vertexMapping += vSize;
+      indexMapping += iSize;
+    }
+  }
+
+  stagingBuffer.copyTo(buffers.vertices, 0, buffers.vertexEnd,
+                       meshVerticesSize);
+  stagingBuffer.copyTo(buffers.indices, meshVerticesSize, buffers.indexEnd,
+                       meshIndicesSize);
+
+  return meshes;
 }
 
 #ifdef OPENGL_DEBUGGING
@@ -51,30 +128,37 @@ static void APIENTRY DebugCallback(GLenum source, GLenum type, GLuint id,
                                    const void* userParam);
 #endif;
 
-OGLRenderer::OGLRenderer(Window& w, const RendererResourceInfo& info)
-    : RendererBase(w) {
+Renderer::Renderer(Window& w, NCL::Scene& scene,
+                   const RendererResourceInfo& info)
+    : RendererBase(w, scene) {
   initState = false;
 #ifdef _WIN32
   InitWithWin32(w);
 #endif
 
   windowSize = w.GetScreenSize();
+
+  buffers.vertices.init();
+  buffers.indices.init();
+
+  buffers.vertices.storage(sizeof(MeshData::SkinnedVertex) * 1'000);
+  buffers.indices.storage(sizeof(unsigned int) * 3'000);
 }
 
-OGLRenderer::~OGLRenderer() {
+Renderer::~Renderer() {
 #ifdef _WIN32
   DestroyWithWin32();
 #endif
 }
 
-void OGLRenderer::OnWindowResize(int w, int h) {
+void Renderer::OnWindowResize(int w, int h) {
   windowSize = Vector2i(w, h);
 
   glViewport(0, 0, windowSize.x, windowSize.y);
 }
 
 #ifdef _WIN32
-void OGLRenderer::InitWithWin32(Window& w) {
+void Renderer::InitWithWin32(Window& w) {
   OGL_INFO("Initializing OGL for Windows32");
   Win32Code::Win32Window* realWindow = (Win32Code::Win32Window*)&w;
 
@@ -92,8 +176,8 @@ void OGLRenderer::InitWithWin32(Window& w) {
   pfd.nVersion = 1;
   pfd.dwFlags =
       PFD_DOUBLEBUFFER | PFD_SUPPORT_OPENGL |
-      PFD_DRAW_TO_WINDOW; // It must be double buffered, it must support OGL(!),
-                          // and it must allow us to draw to it...
+      PFD_DRAW_TO_WINDOW; // It must be double buffered, it must support
+                          // OGL(!), and it must allow us to draw to it...
   pfd.iPixelType =
       PFD_TYPE_RGBA;    // We want our front / back buffer to have 4 channels!
   pfd.cColorBits = 32;  // 4 channels of 8 bits each!
@@ -137,12 +221,10 @@ void OGLRenderer::InitWithWin32(Window& w) {
   // Now we have a temporary context, we can find out if we support OGL 4.x
   char* ver =
       (char*)glGetString(GL_VERSION); // ver must equal "4.1.0" (or greater!)
-  int major =
-      ver[0] -
-      '0'; // casts the 'correct' major version integer from our version string
-  int minor =
-      ver[2] -
-      '0'; // casts the 'correct' minor version integer from our version string
+  int major = ver[0] - '0'; // casts the 'correct' major version integer from
+                            // our version string
+  int minor = ver[2] - '0'; // casts the 'correct' minor version integer from
+                            // our version string
 
   if (major < 4) { // Graphics hardware does not support OGL 4! Erk...
     OGL_CRITICAL("Device does not support OpenGL 4.x!");
@@ -177,8 +259,9 @@ void OGLRenderer::InitWithWin32(Window& w) {
   };
 
   // Everywhere else in the Renderers, we use function pointers provided by
-  // GLEW...but we can't initialise GLEW yet! So we have to use the 'Wiggle' API
-  // to get a pointer to the function that will create our OpenGL 3.2 context...
+  // GLEW...but we can't initialise GLEW yet! So we have to use the 'Wiggle'
+  // API to get a pointer to the function that will create our OpenGL 3.2
+  // context...
   PFNWGLCREATECONTEXTATTRIBSARBPROC wglCreateContextAttribsARB =
       (PFNWGLCREATECONTEXTATTRIBSARBPROC)wglGetProcAddress(
           "wglCreateContextAttribsARB");
@@ -215,9 +298,9 @@ void OGLRenderer::InitWithWin32(Window& w) {
   OGL_INFO("Created OGL Renderer for Win32");
 }
 
-void OGLRenderer::DestroyWithWin32() { wglDeleteContext(renderContext); }
+void Renderer::DestroyWithWin32() { wglDeleteContext(renderContext); }
 
-bool OGLRenderer::SetVerticalSync(VerticalSyncState s) {
+bool Renderer::SetVerticalSync(VerticalSyncState s) {
   if (!wglSwapIntervalEXT) {
     return false;
   }

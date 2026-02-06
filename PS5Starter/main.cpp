@@ -1,4 +1,5 @@
 #include "Window.h"
+#include "scene.hpp"
 #ifdef _PS5
 #include "GameTechAGCRenderer.h"
 #include "PS5Window.h"
@@ -46,6 +47,8 @@ int main() {
   GameWorld world{};
   PhysicsSystem physics{world};
 
+  NCL::Scene scene{};
+
   NCL::Rendering::RendererResourceInfo rendererInfo{
 
   };
@@ -85,11 +88,7 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-  OGLRenderer renderer{window, rendererInfo};
-
-  OGLTexture* fontTex = (OGLTexture*)renderer.LoadTexture("PressStart2P.png");
-
-  Debug::CreateDebugFont("PressStart2P.fnt", *fontTex);
+  Renderer renderer{*window, scene, rendererInfo};
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;

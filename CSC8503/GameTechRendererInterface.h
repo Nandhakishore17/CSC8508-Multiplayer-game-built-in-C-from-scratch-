@@ -11,10 +11,11 @@ namespace NCL::CSC8503 {
 
   class GameTechRendererInterface {
   public:
-    Rendering::MeshData LoadMesh(const std::string& name) {
+    Rendering::Mesh LoadMesh(const std::string& name) {
       return LoadMeshes({name})[0];
     }
-    virtual std::vector<Rendering::MeshData>
+
+    virtual std::vector<Rendering::Mesh>
     LoadMeshes(const std::vector<std::string>& names) = 0;
     virtual Rendering::Texture* LoadTexture(const std::string& name) = 0;
     virtual Rendering::Shader* LoadShader(const std::string& vertex,

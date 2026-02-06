@@ -60,12 +60,6 @@ void TutorialGame::InitialiseAssets() {
 }
 
 TutorialGame::~TutorialGame() {
-  delete cubeMesh;
-  delete sphereMesh;
-  delete charMesh;
-  delete enemyMesh;
-  delete bonusMesh;
-
   delete basicTex;
   delete basicShader;
 }
@@ -274,8 +268,6 @@ GameObject* TutorialGame::AddFloorToWorld(const Vector3& position) {
   floor->SetBoundingVolume((CollisionVolume*)volume);
   floor->GetTransform().SetScale(floorSize * 2.0f).SetPosition(position);
 
-  floor->SetRenderObject(new RenderObject(&floor->GetTransform(), cubeMesh,
-                                          basicTex, basicShader));
   floor->SetPhysicsObject(
       new PhysicsObject(&floor->GetTransform(), floor->GetBoundingVolume()));
 
@@ -305,8 +297,6 @@ GameObject* TutorialGame::AddSphereToWorld(const Vector3& position,
 
   sphere->GetTransform().SetScale(sphereSize).SetPosition(position);
 
-  sphere->SetRenderObject(new RenderObject(&sphere->GetTransform(), sphereMesh,
-                                           basicTex, basicShader));
   sphere->SetPhysicsObject(
       new PhysicsObject(&sphere->GetTransform(), sphere->GetBoundingVolume()));
 
@@ -328,8 +318,6 @@ GameObject* TutorialGame::AddCubeToWorld(const Vector3& position,
 
   cube->GetTransform().SetPosition(position).SetScale(dimensions * 2.0f);
 
-  cube->SetRenderObject(
-      new RenderObject(&cube->GetTransform(), cubeMesh, basicTex, basicShader));
   cube->SetPhysicsObject(
       new PhysicsObject(&cube->GetTransform(), cube->GetBoundingVolume()));
 
@@ -354,8 +342,6 @@ GameObject* TutorialGame::AddPlayerToWorld(const Vector3& position) {
       .SetScale(Vector3(meshSize, meshSize, meshSize))
       .SetPosition(position);
 
-  character->SetRenderObject(new RenderObject(&character->GetTransform(),
-                                              charMesh, nullptr, basicShader));
   character->SetPhysicsObject(new PhysicsObject(
       &character->GetTransform(), character->GetBoundingVolume()));
 
@@ -380,8 +366,6 @@ GameObject* TutorialGame::AddEnemyToWorld(const Vector3& position) {
       .SetScale(Vector3(meshSize, meshSize, meshSize))
       .SetPosition(position);
 
-  character->SetRenderObject(new RenderObject(&character->GetTransform(),
-                                              enemyMesh, nullptr, basicShader));
   character->SetPhysicsObject(new PhysicsObject(
       &character->GetTransform(), character->GetBoundingVolume()));
 
@@ -402,8 +386,6 @@ GameObject* TutorialGame::AddBonusToWorld(const Vector3& position) {
   apple->SetBoundingVolume((CollisionVolume*)volume);
   apple->GetTransform().SetScale(Vector3(2, 2, 2)).SetPosition(position);
 
-  apple->SetRenderObject(new RenderObject(&apple->GetTransform(), bonusMesh,
-                                          nullptr, basicShader));
   apple->SetPhysicsObject(
       new PhysicsObject(&apple->GetTransform(), apple->GetBoundingVolume()));
 

@@ -7,6 +7,7 @@
 #include "Maths.h"
 
 #include "Mesh.h"
+#include "ncl-logger.hpp"
 
 using namespace NCL;
 using namespace Rendering;
@@ -43,6 +44,14 @@ bool MshLoader::LoadMesh(const std::string& filename,
   file >> numIndices;
   file >> numChunks;
 
+  vector<Vector3> positions;
+  vector<Vector4> colours;
+  vector<Vector3> normals;
+  vector<Vector4> tangents;
+  vector<Vector2> texCoords;
+  vector<Vector4> skinWeights;
+  vector<Vector4i> skinIndices;
+
   for (int i = 0; i < numChunks; ++i) {
     int chunkType = (int)GeometryChunkTypes::VPositions;
 
@@ -50,47 +59,33 @@ bool MshLoader::LoadMesh(const std::string& filename,
 
     switch ((GeometryChunkTypes)chunkType) {
     case GeometryChunkTypes::VPositions: {
-      vector<Vector3> positions;
       ReadTextFloats(file, positions, numVertices);
-      destinationMesh.SetVertexPositions(positions);
     } break;
     case GeometryChunkTypes::VColors: {
-      vector<Vector4> colours;
       ReadTextFloats(file, colours, numVertices);
-      destinationMesh.SetVertexColours(colours);
     } break;
     case GeometryChunkTypes::VNormals: {
-      vector<Vector3> normals;
       ReadTextFloats(file, normals, numVertices);
-      destinationMesh.SetVertexNormals(normals);
     } break;
     case GeometryChunkTypes::VTangents: {
-      vector<Vector4> tangents;
       ReadTextFloats(file, tangents, numVertices);
-      destinationMesh.SetVertexTangents(tangents);
 
     } break;
     case GeometryChunkTypes::VTex0: {
-      vector<Vector2> texCoords;
       ReadTextFloats(file, texCoords, numVertices);
-      destinationMesh.SetVertexTextureCoords(texCoords);
 
     } break;
     case GeometryChunkTypes::Indices: {
       vector<unsigned int> indices;
       ReadIntegers(file, indices, numIndices);
-      destinationMesh.SetVertexIndices(indices);
+      destinationMesh.SetIndices(std::move(indices));
     } break;
 
     case GeometryChunkTypes::VWeightValues: {
-      vector<Vector4> skinWeights;
       ReadTextFloats(file, skinWeights, numVertices);
-      destinationMesh.SetVertexSkinWeights(skinWeights);
     } break;
     case GeometryChunkTypes::VWeightIndices: {
-      vector<Vector4i> skinIndices;
       ReadTextInts(file, skinIndices, numVertices);
-      destinationMesh.SetVertexSkinIndices(skinIndices);
     } break;
     case GeometryChunkTypes::JointNames: {
       std::vector<std::string> jointNames;
@@ -126,135 +121,51 @@ bool MshLoader::LoadMesh(const std::string& filename,
     }
   }
 
+  NCL_ASSERT(positions.size() != 0, "Mesh has no positions.");
+  NCL_ASSERT(colours.empty() || colours.size() == positions.size(),
+             "Mesh has colours but does not match position count.")
+  NCL_ASSERT(normals.empty() || normals.size() == positions.size(),
+             "Mesh has normals but does not match position count.")
+  NCL_ASSERT(tangents.empty() || tangents.size() == positions.size(),
+             "Mesh has tangents but does not match position count.")
+  NCL_ASSERT(texCoords.empty() || texCoords.size() == positions.size(),
+             "Mesh has tex coords but does not match position count.")
+  NCL_ASSERT(skinWeights.empty() || skinWeights.size() == positions.size(),
+             "Mesh has skin weights but does not match position count.")
+  NCL_ASSERT(skinIndices.empty() || skinIndices.size() == positions.size(),
+             "Mesh has skin indices but does not match position count.")
+
+  std::vector<MeshData::SkinnedVertex> vertices{};
+  vertices.resize(positions.size());
+
+  for (size_t i = 0; i < positions.size(); ++i) {
+    MeshData::SkinnedVertex& v = vertices[i];
+
+    v.position = positions[i];
+    v.colour = colours.empty() ? Vector4{1.f, 1.f, 1.f, 1.f} : colours[i];
+    v.normal = normals.empty() ? Vector3{0.f, 0.f, 1.f} : normals[i];
+    v.tangent = tangents.empty() ? Vector4{1.f, 0.f, 0.f, 1.f} : tangents[i];
+    if (texCoords.empty()) {
+      v.u = 0.f;
+      v.v = 0.f;
+    } else {
+      v.u = texCoords[i].x;
+      v.v = texCoords[i].y;
+    }
+    v.skinWeight =
+        skinWeights.empty() ? Vector4{0.f, 0.f, 0.f, 0.f} : skinWeights[i];
+    v.skinIndex =
+        skinIndices.empty() ? Vector4i{~0, ~0, ~0, ~0} : skinIndices[i];
+  }
+
+  destinationMesh.SetVertices(std::move(vertices));
+
   if (!destinationMesh.GetBindPose().empty() &&
       destinationMesh.GetInverseBindPose().empty()) {
     destinationMesh.CalculateInverseBindPose();
   }
 
   destinationMesh.SetPrimitiveType(GeometryPrimitive::Triangles);
-
-  return true;
-}
-
-bool MshLoader::SaveMesh(const std::string& filename, MeshData& sourceMesh) {
-  std::ofstream file(filename);
-
-  static int FORMAT_VERSION = 1;
-
-  file << "MeshGeometry\n";
-  file << FORMAT_VERSION;
-
-  /*
-  int numMeshes = 0; //read
-  int numVertices = 0; //read
-  int numIndices = 0; //read
-  int numChunks = 0; //read
-  */
-
-  int numChunks = 0;
-
-  if (!sourceMesh.GetPositionData().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetColourData().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetNormalData().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetTangentData().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetTextureCoordData().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetIndexData().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetSkinWeightData().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetSkinIndexData().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetJointNames().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetJointParents().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetBindPose().empty()) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetInverseBindPose().empty()) {
-    numChunks++;
-  }
-  if (sourceMesh.GetSubMeshCount() >= 1) {
-    numChunks++;
-  }
-  if (!sourceMesh.GetSubMeshNames().empty()) {
-    numChunks++;
-  }
-
-  file << sourceMesh.GetSubMeshCount();
-  file << sourceMesh.GetVertexCount();
-  file << sourceMesh.GetIndexCount();
-  file << numChunks;
-
-  // And now to save each chunk out!
-
-  if (!sourceMesh.GetPositionData().empty()) {
-    file << (int)GeometryChunkTypes::VPositions << "\n";
-    WriteTextFloats(file, sourceMesh.GetPositionData());
-  }
-  if (!sourceMesh.GetColourData().empty()) {
-    file << (int)GeometryChunkTypes::VColors << "\n";
-    WriteTextFloats(file, sourceMesh.GetColourData());
-  }
-  if (!sourceMesh.GetNormalData().empty()) {
-    file << (int)GeometryChunkTypes::VNormals << "\n";
-    WriteTextFloats(file, sourceMesh.GetNormalData());
-  }
-  if (!sourceMesh.GetTangentData().empty()) {
-    file << (int)GeometryChunkTypes::VTangents << "\n";
-    WriteTextFloats(file, sourceMesh.GetTangentData());
-  }
-  if (!sourceMesh.GetTextureCoordData().empty()) {
-    file << (int)GeometryChunkTypes::VTex0 << "\n";
-    WriteTextFloats(file, sourceMesh.GetTextureCoordData());
-  }
-  if (!sourceMesh.GetIndexData().empty()) {
-    file << (int)GeometryChunkTypes::Indices << "\n";
-    WriteIntegers(file, sourceMesh.GetIndexData());
-  }
-  if (!sourceMesh.GetSkinWeightData().empty()) {
-    file << (int)GeometryChunkTypes::VWeightValues << "\n";
-    WriteTextFloats(file, sourceMesh.GetSkinWeightData());
-  }
-  if (!sourceMesh.GetSkinIndexData().empty()) {
-    file << (int)GeometryChunkTypes::VWeightIndices << "\n";
-    WriteIntegers(file, sourceMesh.GetSkinIndexData());
-  }
-  if (!sourceMesh.GetJointNames().empty()) {
-    file << (int)GeometryChunkTypes::JointNames << "\n";
-  }
-  if (!sourceMesh.GetJointParents().empty()) {
-    file << (int)GeometryChunkTypes::JointParents << "\n";
-  }
-  if (!sourceMesh.GetBindPose().empty()) {
-    file << (int)GeometryChunkTypes::BindPose << "\n";
-    WriteMatrices(file, sourceMesh.GetBindPose());
-  }
-  if (!sourceMesh.GetInverseBindPose().empty()) {
-    file << (int)GeometryChunkTypes::BindPoseInv << "\n";
-    WriteMatrices(file, sourceMesh.GetInverseBindPose());
-  }
-  if (sourceMesh.GetSubMeshCount() >= 1) {
-    file << (int)GeometryChunkTypes::SubMeshes << "\n";
-  }
-  if (!sourceMesh.GetSubMeshNames().empty()) {
-    file << (int)GeometryChunkTypes::SubMeshNames << "\n";
-  }
 
   return true;
 }

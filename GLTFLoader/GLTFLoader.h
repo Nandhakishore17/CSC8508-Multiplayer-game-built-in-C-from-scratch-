@@ -54,8 +54,8 @@ namespace NCL::Rendering {
     std::string name;
     uint32_t nodeID = 0;
 
-    MeshData* mesh = nullptr;
-    GLTFMaterial* material = nullptr;
+    uint32_t mesh = ~0u;
+    uint32_t material = ~0u;
 
     Matrix4 localMatrix;
     Matrix4 worldMatrix;
@@ -65,7 +65,7 @@ namespace NCL::Rendering {
   };
 
   struct GLTFScene {
-    std::vector<SharedMesh> meshes;
+    std::vector<MeshData> meshes;
     std::vector<SharedMeshAnim> animations;
     std::vector<SharedTexture> textures;
 
@@ -75,21 +75,34 @@ namespace NCL::Rendering {
     std::vector<GLTFNode> sceneNodes;
   };
 
+  struct LoadedGLTFNode {
+    std::string name;
+    uint32_t nodeID = 0;
+    Mesh mesh;
+    std::vector<uint32_t> materialOffsets;
+
+    Matrix4 localMatrix;
+    Matrix4 worldMatrix;
+
+    std::vector<LoadedGLTFNode> children;
+  };
+
   class GLTFLoader {
   public:
-    typedef std::function<NCL::Rendering::SharedMesh(void)>
-        MeshConstructionFunction;
-    typedef std::function<NCL::Rendering::SharedTexture(std::string&)>
-        TextureConstructionFunction;
+    using MeshConstructionFunction =
+        std::function<NCL::Rendering::MeshData(void)>;
+    using TextureConstructionFunction =
+        std::function<NCL::Rendering::SharedTexture(std::string&)>;
 
     static bool Load(const std::string& filename, GLTFScene& intoScene);
     static void SetMeshConstructionFunction(MeshConstructionFunction func);
     static void
     SetTextureConstructionFunction(TextureConstructionFunction func);
 
-  protected:
     GLTFLoader() = delete;
     ~GLTFLoader() = delete;
+
+  protected:
 
     struct GLTFSkin {
       std::vector<std::string> localJointNames;

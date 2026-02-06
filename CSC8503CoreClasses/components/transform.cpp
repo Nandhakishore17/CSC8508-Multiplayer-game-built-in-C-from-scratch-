@@ -1,8 +1,6 @@
-#include "keptech/core/components/transform.hpp"
-#include "imgui.h"
-#include "keptech/core/gui.h"
+#include "components/transform.hpp"
 
-namespace keptech::components {
+namespace components {
 
   bool Transform::recalculateGlobalTransform() {
     bool dirty = flags.has(Flags::Dirty);
@@ -17,7 +15,7 @@ namespace keptech::components {
     }
 
     if (dirty) {
-      global = local.toMatrix();
+      global = local.GetMatrix();
 
       if (hasParent)
         global = parentTransform->getGlobal() * global;
@@ -25,27 +23,4 @@ namespace keptech::components {
 
     return dirty;
   }
-
-  void Transform::inspectorUi(keptech::gui::Frame& frame, bool readOnly) {
-    frame.separatorText("Transform");
-
-    ImGuiInputTextFlags iflags = !readOnly ? 0 : ImGuiInputTextFlags_ReadOnly;
-
-    glm::vec3 pos = local.pos();
-    glm::vec3 rot = glm::degrees(glm::eulerAngles(local.rot()));
-    glm::vec3 scale = local.scale();
-
-    if (frame.inputFloat3("Pos:", &pos.x, "%.3f", iflags)) {
-      local.setPosition(pos);
-      flags.set(Flags::Dirty);
-    }
-    if (frame.inputFloat3("Rot:", &rot.x, "%.3f", iflags)) {
-      local.setRotation(glm::radians(rot));
-      flags.set(Flags::Dirty);
-    }
-    if (frame.inputFloat3("Scl:", &scale.x, "%.3f", iflags)) {
-      local.setScale(scale);
-      flags.set(Flags::Dirty);
-    }
-  }
-} // namespace keptech::components
+} // namespace components

@@ -81,8 +81,10 @@ namespace gl {
     glFlushMappedNamedBufferRange(buffer->id(), offset + this->offset, length);
   }
 
-  void gl::Buffer::init(GLuint size, const void* data, UsageBitFlag flags) {
-    OGL_ASSERT(m_size != 0, "Attempted to initialize a buffer more than once")
+  void gl::Buffer::storage(GLuint size, const void* data, UsageBitFlag flags) {
+    OGL_ASSERT(m_size == 0,
+               "Called storage on a buffer that already has storage.");
+    OGL_ASSERT(size > 0, "Attempted to create a buffer with zero size.");
 
     m_size = size;
     glNamedBufferStorage(m_id, size, data, flags);
