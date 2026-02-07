@@ -40,7 +40,7 @@ namespace gl {
 
   Mapping::Mapping(gl::Buffer* buffer, void* ptr, GLuint size, GLuint offset,
                    bool persistent)
-      : buffer(buffer), ptr(ptr), size(size), offset(offset) {
+      : buffer(buffer), ptr(ptr), m_size(size), m_offset(offset) {
     if (persistent) {
       this->ptr = setPersistentBit(ptr);
     }
@@ -70,7 +70,7 @@ namespace gl {
 
     OGL_ASSERT(ptr != nullptr, "Attempted to write to unmapped buffer");
 
-    OGL_ASSERT(offset + length <= size,
+    OGL_ASSERT(offset + length <= m_size,
                "Attempted to write beyond mapped range");
 
     char* dst = ptr + offset;
@@ -78,7 +78,8 @@ namespace gl {
   }
 
   void Mapping::flush(GLuint length, GLuint offset) const {
-    glFlushMappedNamedBufferRange(buffer->id(), offset + this->offset, length);
+    glFlushMappedNamedBufferRange(buffer->id(), offset + this->m_offset,
+                                  length);
   }
 
   void gl::Buffer::storage(GLuint size, const void* data, UsageBitFlag flags) {
@@ -87,6 +88,7 @@ namespace gl {
     OGL_ASSERT(size > 0, "Attempted to create a buffer with zero size.");
 
     m_size = size;
+    m_usage = flags;
     glNamedBufferStorage(m_id, size, data, flags);
   }
 
@@ -108,8 +110,10 @@ namespace gl {
 
   void gl::Buffer::unbind(GLenum target) { glBindBuffer(target, 0); }
 
-  void gl::Buffer::label(const char* name) const {
-    glObjectLabel(GL_BUFFER, m_id, -1, name);
+  void gl::Buffer::label(std::string name) {
+    glObjectLabel(GL_BUFFER, m_id, static_cast<GLsizei>(name.size()),
+                  name.c_str());
+    m_label = std::move(name);
   }
 
   void gl::Buffer::copyTo(const gl::Buffer& target, GLuint readOffset,

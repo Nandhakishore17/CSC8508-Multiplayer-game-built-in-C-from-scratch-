@@ -10,31 +10,29 @@ https://research.ncl.ac.uk/game/
 #include "Vector.h"
 
 namespace NCL::Rendering {
-	using namespace Maths;
+  using namespace Maths;
 
-	using UniqueTexture = std::unique_ptr<class Texture>;
-	using SharedTexture = std::shared_ptr<class Texture>;
+  using UniqueTexture = std::unique_ptr<class Texture>;
+  using SharedTexture = std::shared_ptr<class Texture>;
 
-	class Texture	{
-	public:
-		virtual ~Texture();
+  class Texture {
+  public:
+    virtual ~Texture();
 
-		Vector2ui GetDimensions() const {
-			return dimensions;
-		}
+    [[nodiscard]] Vector2ui GetDimensions() const { return dimensions; }
 
-		uint32_t GetAssetID() const {
-			return assetID;
-		}
+    [[nodiscard]] uint32_t GetAssetID() const { return assetID; }
 
-		void SetAssetID(uint32_t newID) {
-			assetID = newID;
-		}
+    void SetAssetID(uint32_t newID) { assetID = newID; }
 
-	protected:
-		Texture();
+    [[nodiscard]] uint32_t GetIndex() const { return index; }
+    void SetIndex(uint32_t newIndex) { index = newIndex; }
 
-		Vector2ui		dimensions;
-		uint32_t		assetID;
-	};
-}
+  protected:
+    Texture();
+
+    Vector2ui dimensions;
+    uint32_t assetID;
+    uint32_t index = ~0u;
+  };
+} // namespace NCL::Rendering

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gl/ogl-logger.hpp"
 #include <gl/id.hpp>
 #include <glad/glad.h>
 #include <optional>
@@ -16,6 +17,10 @@ namespace gl {
 
   public:
     static inline Vao uninitialized() { return Vao(0); }
+    void init() {
+      OGL_ASSERT(m_id == 0, "VAO is already initialized!");
+      glCreateVertexArrays(1, m_id);
+    }
 
     /// <summary>
     /// Creates a new VAO.

@@ -27,6 +27,10 @@ namespace NCL::Rendering {
 
     static bool Preprocessor(std::string& shaderFile);
 
+    void bind() const { program.bind(); }
+
+    [[nodiscard]] bool isValid() const { return program.isValid(); }
+
   protected:
     gl::Program program;
 

@@ -1,4 +1,5 @@
 #include "GLTFLoader.h"
+#include "gltf-logger.hpp"
 #define TINYGLTF_IMPLEMENTATION
 #define TINYGLTF_USE_CPP14
 #define TINYGLTF_NO_INCLUDE_STB_IMAGE
@@ -18,6 +19,7 @@
 #include "Mesh.h"
 #include "MeshAnimation.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <stack>
@@ -28,17 +30,12 @@ using namespace NCL::Maths;
 using namespace NCL::Rendering;
 using NCL::Rendering::Texture;
 
-GLTFLoader::MeshConstructionFunction GLTFLoader::meshFunc = nullptr;
 GLTFLoader::TextureConstructionFunction GLTFLoader::texFunc = nullptr;
 
 const std::string GLTFAttributeTags[] = {
     "POSITION", "COLOR",     "TEXCOORD_0", "NORMAL",
     "TANGENT",  "WEIGHTS_0", "JOINTS_0",
 };
-
-void GLTFLoader::SetMeshConstructionFunction(MeshConstructionFunction func) {
-  GLTFLoader::meshFunc = func;
-}
 
 void GLTFLoader::SetTextureConstructionFunction(
     TextureConstructionFunction func) {
@@ -193,12 +190,22 @@ bool GLTFLoader::Load(const std::string& filename, GLTFScene& intoScene) {
   TinyGLTF gltf;
   Model model;
 
-  assert(meshFunc);
-  assert(texFunc);
+  GLTF_ASSERT(
+      texFunc,
+      "GLTFLoader is missing a texture construction function! Please set one "
+      "with "
+      "GLTFLoader::SetTextureConstructionFunction before loading any models.");
 
-  if (!gltf.LoadASCIIFromFile(&model, nullptr, nullptr,
+  std::string err;
+  std::string warn;
+
+  if (!gltf.LoadASCIIFromFile(&model, &err, &warn,
                               NCL::Assets::GLTFDIR + filename)) {
+    GLTF_ERROR("Failed to load GLTF model {}. Error: {}", filename, err);
     return false;
+  }
+  if (!warn.empty()) {
+    GLTF_WARN("GLTF model {} loaded with warnings: {}", filename, warn);
   }
 
   BaseState state;
@@ -213,7 +220,7 @@ bool GLTFLoader::Load(const std::string& filename, GLTFScene& intoScene) {
   LoadMaterials(model, intoScene, state);
   LoadSceneNodeData(model, intoScene, state);
 
-  LoadVertexData(model, intoScene, state, meshFunc);
+  LoadVertexData(model, intoScene, state);
   AssignNodeMeshes(model, intoScene, state);
 
   // LoadSkinningData(model, intoScene, state);
@@ -236,7 +243,7 @@ void GLTFLoader::LoadImages(tinygltf::Model& m, GLTFScene& scene,
     imagePath.append(i.uri);
     std::string pathString = imagePath.string();
 
-    SharedTexture tex = SharedTexture(texFunc(pathString));
+    SharedTexture tex = texFunc(pathString);
 
     scene.textures.push_back(tex);
     loadedTexturesMap.insert({i.uri, tex});
@@ -303,15 +310,14 @@ void GLTFLoader::LoadMaterials(tinygltf::Model& m, GLTFScene& scene,
   }
 }
 
-void GLTFLoader::LoadVertexData(
-    tinygltf::Model& model, GLTFScene& scene, BaseState state,
-    GLTFLoader::MeshConstructionFunction meshConstructor) {
+void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
+                                BaseState state) {
   std::vector<MeshData::SkinnedVertex> vertices;
   std::vector<unsigned int> indices;
   std::vector<SubMesh> subMeshes;
 
   for (const auto& m : model.meshes) {
-    auto mesh = meshConstructor();
+    auto mesh = MeshData{};
 
     if (m.primitives.empty()) {
       continue;
@@ -507,7 +513,7 @@ void GLTFLoader::LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
     sceneNode.localMatrix = mat;
     sceneNode.worldMatrix = mat; // will be sorted out later!
 
-    sceneNode.children.resize(fileNode.children.size());
+    sceneNode.children.reserve(fileNode.children.size());
 
     for (int& child : fileNode.children) {
       auto& n = nodes[child];
@@ -532,7 +538,9 @@ void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
   auto& skin = model.skins[skinID];
   auto& sceneNode = *scene.sceneNodes[state.firstNode + meshNode];
 
-  assert(sceneNode.mesh);
+  GLTF_ASSERT(sceneNode.mesh != ~0u, "Scene node {} has skin {}, but no mesh!",
+              sceneNode.name, skinID);
+
   MeshData& mesh = scene.meshes[sceneNode.mesh];
 
   // for (auto& skin : model.skins) {
@@ -641,7 +649,7 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
       std::map<int, Vector3> frameJointScales;
       std::map<int, Quaternion> frameJointRotations;
 
-      std::fill(inAnim.begin(), inAnim.end(), 0);
+      std::ranges::fill(inAnim, 0);
 
       for (const auto& channel : anim.channels) {
         const auto& sampler = anim.samplers[channel.sampler];
@@ -711,7 +719,7 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
 
           localMatrices[startMatrix + i] = transform;
 
-          if (node.parent) { // It's a local transform!
+          if (node.parent != ~0u) { // It's a local transform!
             // We need to work out this frame's matrix for the parent node - may
             // have been animated
             GLTFNode* parent = scene.sceneNodes[node.parent].get();

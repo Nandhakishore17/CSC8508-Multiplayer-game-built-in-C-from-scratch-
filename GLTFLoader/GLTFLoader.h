@@ -95,13 +95,10 @@ namespace NCL::Rendering {
 
   class GLTFLoader {
   public:
-    using MeshConstructionFunction =
-        std::function<NCL::Rendering::MeshData(void)>;
     using TextureConstructionFunction =
-        std::function<NCL::Rendering::SharedTexture(std::string&)>;
+        std::function<NCL::Rendering::SharedTexture(const std::string&)>;
 
     static bool Load(const std::string& filename, GLTFScene& intoScene);
-    static void SetMeshConstructionFunction(MeshConstructionFunction func);
     static void
     SetTextureConstructionFunction(TextureConstructionFunction func);
 
@@ -134,9 +131,8 @@ namespace NCL::Rendering {
                               BaseState state);
     static void LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
                                   BaseState state);
-    static void
-    LoadVertexData(tinygltf::Model& m, GLTFScene& scene, BaseState state,
-                   GLTFLoader::MeshConstructionFunction meshConstructor);
+    static void LoadVertexData(tinygltf::Model& m, GLTFScene& scene,
+                               BaseState state);
     static void LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
                                  int32_t nodeID, int32_t skinID,
                                  BaseState state);
@@ -147,7 +143,6 @@ namespace NCL::Rendering {
     static void AssignNodeMeshes(tinygltf::Model& m, GLTFScene& scene,
                                  BaseState state);
 
-    static MeshConstructionFunction meshFunc;
     static TextureConstructionFunction texFunc;
   };
 } // namespace NCL::Rendering

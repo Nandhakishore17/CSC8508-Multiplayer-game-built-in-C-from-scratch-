@@ -9,41 +9,40 @@ https://research.ncl.ac.uk/game/
 #pragma once
 
 namespace NCL::Rendering {
-	namespace ShaderStages {
-		enum Type : uint32_t {
-			Vertex,
-			Fragment,
-			Geometry,
-			Domain,
-			Hull,
-			Mesh,
-			Task,
-			MAX_SIZE,
-			//Aliases
-			TessControl = Domain,
-			TessEval = Hull,
-		};
-	};
+  namespace ShaderStages {
+    enum Type : uint32_t {
+      Vertex,
+      Fragment,
+      Geometry,
+      Domain,
+      Hull,
+      Mesh,
+      Task,
+      MAX_SIZE,
+      // Aliases
+      TessControl = Domain,
+      TessEval = Hull,
+    };
+  };
 
-	class Shader	{
-	public:
-		Shader() {
-			assetID = 0;
-		}
-		Shader(const std::string& vertex, const std::string& fragment, const std::string& geometry = "", const std::string& domain = "", const std::string& hull = "");
-		virtual ~Shader();
+  class Shader {
+  public:
+    Shader() { assetID = 0; }
+    Shader(const std::string& vertex, const std::string& fragment,
+           const std::string& geometry = "", const std::string& domain = "",
+           const std::string& hull = "");
+    virtual ~Shader();
 
-		uint32_t GetAssetID() const {
-			return assetID;
-		}
+    uint32_t GetAssetID() const { return assetID; }
 
-		void SetAssetID(uint32_t newID) {
-			assetID = newID;
-		}
+    void SetAssetID(uint32_t newID) { assetID = newID; }
 
-		virtual void ReloadShader() = 0;
-	protected:
-		std::string		shaderFiles[ShaderStages::MAX_SIZE];
-		uint32_t		assetID;
-	};
-}
+    virtual void ReloadShader() = 0;
+
+  protected:
+    std::string shaderFiles[ShaderStages::MAX_SIZE];
+    uint32_t assetID;
+  };
+
+  using SharedShader = std::shared_ptr<Shader>;
+} // namespace NCL::Rendering

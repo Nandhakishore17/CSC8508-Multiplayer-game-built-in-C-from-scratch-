@@ -15,7 +15,19 @@ using namespace Maths;
 
 bool MshLoader::LoadMesh(const std::string& filename,
                          MeshData& destinationMesh) {
-  std::ifstream file(Assets::MESHDIR + filename);
+  std::filesystem::path path = Assets::MESHDIR + filename;
+
+  if (!std::filesystem::exists(path)) {
+    NCL_ERROR("Mesh file {} does not exist!", path.string());
+    return false;
+  }
+
+  std::ifstream file(path);
+
+  if (!file.is_open()) {
+    NCL_ERROR("Failed to open mesh file {}", path.string());
+    return false;
+  }
 
   std::string filetype;
   int fileVersion;
@@ -23,14 +35,18 @@ bool MshLoader::LoadMesh(const std::string& filename,
   file >> filetype;
 
   if (filetype != "MeshGeometry") {
-    std::cout << __FUNCTION__ << " File is not a Mesh file!\n";
+    NCL_ERROR("File {} is not a valid mesh file! Expected \"MeshGeometry\" got "
+              "\"{}\"",
+              filename, filetype);
     return false;
   }
 
   file >> fileVersion;
 
   if (fileVersion != 1) {
-    std::cout << __FUNCTION__ << " Mesh file has incompatible version!\n";
+    NCL_ERROR("File {} is an unsupported mesh version! Expected version '1', "
+              "got '{}'",
+              filename, fileVersion);
     return false;
   }
 

@@ -1,5 +1,3 @@
-#include "Window.h"
-#include "scene.hpp"
 #ifdef _PS5
 #include "GameTechAGCRenderer.h"
 #include "PS5Window.h"
@@ -23,6 +21,8 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "GameWorld.h"
 #include "PhysicsSystem.h"
 #include "TutorialGame.h"
+#include "Window.h"
+#include "scene.hpp"
 
 using namespace NCL;
 
@@ -32,7 +32,9 @@ using namespace PS5;
 
 int main() {
 
-  constexpr const char* const WINDOW_TITLE = "CSC8508 Team 4";
+  // TODO: Remove "FLOAT" in release, it only makes it play nice with my window
+  // manager
+  constexpr const char* const WINDOW_TITLE = "CSC8508 Team 4 (FLOAT)";
   constexpr int WINDOW_WIDTH = 1920;
   constexpr int WINDOW_HEIGHT = 1080;
 
@@ -93,7 +95,7 @@ int main() {
 
   GameTechRendererInterface& rendererInterface = renderer;
 
-  TutorialGame g(world, rendererInterface, physics);
+  TutorialGame g(scene, rendererInterface, physics);
 
   while (window->UpdateWindow()) {
     float dt = window->GetTimer().GetTimeDeltaSeconds();

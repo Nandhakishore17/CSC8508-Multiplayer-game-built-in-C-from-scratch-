@@ -1,4 +1,5 @@
 #include "OGLRenderer.h"
+#include "OGLShader.h"
 #include "components/transform.hpp"
 #include "scene.hpp"
 
@@ -8,11 +9,33 @@ namespace NCL::Rendering {
   }
 
   void Renderer::Render() {
+    glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     activeScene.view<components::Transform>().each(
         [](components::Transform& transform) {
           transform.recalculateGlobalTransform();
         });
+
+    auto view = activeScene.view<components::Transform, Mesh>();
+
+    vao.bind();
+    defaultShader->bind();
+
+    for (auto [entity, transform, mesh] : view.each()) {
+      auto modelMatrix = transform.getGlobal();
+
+      glUniformMatrix4fv(0, 1, GL_FALSE, modelMatrix.array[0]);
+
+      for (const auto& submesh : mesh.subMeshes) {
+        uintptr_t indexOffset =
+            (submesh.start + mesh.firstIndex) * sizeof(unsigned int);
+
+        glDrawElementsBaseVertex(GL_TRIANGLES, submesh.count, GL_UNSIGNED_INT,
+                                 std::bit_cast<void*>(indexOffset),
+                                 static_cast<GLint>(mesh.firstVertex));
+      }
+    }
 
     ::SwapBuffers(deviceContext);
   }

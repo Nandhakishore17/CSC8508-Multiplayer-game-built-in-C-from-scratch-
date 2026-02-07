@@ -12,8 +12,8 @@ namespace gl {
   class Mapping {
     gl::Buffer* buffer = nullptr;
     void* ptr = nullptr;
-    GLuint size = 0;
-    GLuint offset = 0;
+    GLuint m_size = 0;
+    GLuint m_offset = 0;
 
   public:
     Mapping() = default;
@@ -24,19 +24,19 @@ namespace gl {
     Mapping(const Mapping&) = delete;
     Mapping& operator=(const Mapping&) = delete;
     inline Mapping(Mapping&& o) noexcept
-        : buffer(o.buffer), ptr(o.ptr), size(o.size) {
+        : buffer(o.buffer), ptr(o.ptr), m_size(o.m_size) {
       o.buffer = nullptr;
       o.ptr = nullptr;
-      o.size = 0;
+      o.m_size = 0;
     }
     inline Mapping& operator=(Mapping&& o) noexcept {
       if (this != &o) {
         buffer = o.buffer;
         ptr = o.ptr;
-        size = o.size;
+        m_size = o.m_size;
         o.buffer = nullptr;
         o.ptr = nullptr;
-        o.size = 0;
+        o.m_size = 0;
       }
       return *this;
     }
@@ -45,47 +45,25 @@ namespace gl {
 
     operator bool() const { return ptr != nullptr; }
     explicit operator void*() const;
-    void* get() const;
+    [[nodiscard]] void* get() const;
+
+    template <typename T> [[nodiscard]] T* as(GLuint byteOffset = 0) const {
+      return static_cast<T*>(
+          static_cast<void*>(static_cast<uint8_t*>(get()) + byteOffset));
+    }
+
+    ptrdiff_t offsetOf(const void* element) const {
+      uint8_t* ptr = static_cast<uint8_t*>(get());
+      OGL_ASSERT(element >= ptr &&
+                     element < static_cast<uint8_t*>(ptr) + m_size,
+                 "Element is out of bounds of the mapping");
+
+      return static_cast<const uint8_t*>(element) - ptr;
+    }
 
     bool isPersistent() const;
     void write(const void* data, GLuint length, GLuint offset = 0) const;
     void flush(GLuint length, GLuint offset = 0) const;
-  };
-
-  class MappingRef {
-    const Mapping& mapping;
-    GLuint offset = 0;
-
-  public:
-    MappingRef(const Mapping& mapping) : mapping(mapping) {}
-    MappingRef(const Mapping& mapping, GLuint offset)
-        : mapping(mapping), offset(offset) {}
-
-    MappingRef& operator+=(GLuint value) {
-      offset += value;
-      return *this;
-    }
-
-    MappingRef operator+(GLuint value) const {
-      return MappingRef(mapping, offset + value);
-    }
-
-    inline bool isValid() const { return mapping.isValid(); }
-    inline operator bool() const { return isValid(); }
-    inline void* get() const {
-      auto ptr = reinterpret_cast<char*>(mapping.get());
-      return ptr + offset;
-    }
-    inline bool isPersistent() const { return mapping.isPersistent(); }
-    inline void write(const void* data, GLuint length,
-                      GLuint writeOffset = 0) const {
-      mapping.write(data, length, offset + writeOffset);
-    }
-    void flush(GLuint length, GLuint flushOffset = 0) const {
-      mapping.flush(length, offset + flushOffset);
-    }
-
-    inline GLuint getOffset() const { return offset; }
   };
 
   /// <summary>
@@ -93,9 +71,6 @@ namespace gl {
   /// Stores the size of the buffer.
   /// </summary>
   class Buffer {
-  protected:
-    gl::Id m_id = gl::Id(0);
-    GLuint m_size = 0;
 
     // Weird overload for an uninit buffer
     explicit Buffer(double) {}
@@ -117,7 +92,7 @@ namespace gl {
       glCreateBuffers(1, m_id);
     }
 
-    inline GLuint size() const { return m_size; }
+    [[nodiscard]] inline GLuint size() const { return m_size; }
 
     /// <summary>
     /// Buffer usage flags.
@@ -166,11 +141,37 @@ namespace gl {
       storage(size, data, usage);
     }
 
+    inline void reallocate(GLuint newsize, bool copyOldData = false) {
+      OGL_ASSERT(m_id != 0, "Buffer must be initialized before reallocating");
+      OGL_ASSERT(newsize > 0, "Buffer size must be greater than zero");
+
+      OGL_DEBUG("Reallocating buffer {} [{}] ({} bytes) to new size {} bytes",
+                m_id, m_label, m_size, newsize);
+
+      GLuint oldId = m_id;
+      glCreateBuffers(1, m_id);
+
+      if (!m_label.empty())
+        glObjectLabel(GL_BUFFER, m_id, static_cast<GLsizei>(m_label.size()),
+                      m_label.c_str());
+
+      glNamedBufferStorage(m_id, newsize, nullptr, m_usage);
+
+      if (copyOldData) {
+        OGL_DEBUG("Copying buffer data to new buffer. {}->{} ({})", m_size,
+                  newsize, std::min(m_size, newsize));
+        glCopyNamedBufferSubData(oldId, m_id, 0, 0, std::min(m_size, newsize));
+      }
+
+      m_size = newsize;
+      glDeleteBuffers(1, &oldId);
+    }
+
     /// <summary>
     /// Buffer mapping flags.
     /// Should not contain flags that were not used during buffer creation.
     /// </summary>
-    enum class Mapping {
+    enum class Mapping : uint8_t {
       /// <summary>
       /// Allow reading from the mapping.
       /// </summary>
@@ -210,7 +211,7 @@ namespace gl {
     /// Check if the buffer is valid (has been created).
     /// </summary>
     /// <returns>True if the buffer references a valid buffer.</returns>
-    inline bool isValid() const { return m_id != 0; }
+    [[nodiscard]] inline bool isValid() const { return m_id != 0; }
 
     /// <summary>
     /// Buffer destructor.
@@ -255,7 +256,7 @@ namespace gl {
     /// Get the buffer handle.
     /// </summary>
     /// <returns>The buffer handle</returns>
-    inline const gl::Id& id() const { return m_id; }
+    [[nodiscard]] inline const gl::Id& id() const { return m_id; }
     /// <summary>
     /// Unbind all buffers from the given target.
     /// </summary>
@@ -280,7 +281,7 @@ namespace gl {
     /// Set the debug label of this buffer.
     /// </summary>
     /// <param name="name">Name to give the buffer.</param>
-    void label(const char name[]) const;
+    void label(std::string name);
 
     /// <summary>
     /// Write data from one buffer to another.
@@ -356,5 +357,13 @@ namespace gl {
                           GLuint offset, GLuint size) const {
       glBindBufferRange(target, index, m_id, offset, size);
     }
+
+  protected:
+    gl::Id m_id = gl::Id(0);
+    GLuint m_size = 0;
+    UsageBitFlag m_usage = Usage::DEFAULT;
+    std::string m_label;
   };
 } // namespace gl
+
+DEFINE_BITFLAG_ENUM_OPERATORS(gl::Buffer::Usage)

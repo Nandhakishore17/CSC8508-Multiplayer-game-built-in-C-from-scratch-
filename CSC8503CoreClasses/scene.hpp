@@ -33,6 +33,8 @@ namespace NCL {
           entt::hashed_string(functionName));
     }
 
+    void clear() { ecs.clear(); }
+
   private:
     ecs::Ecs ecs{};
     ecs::EntityHandle activeCamera;

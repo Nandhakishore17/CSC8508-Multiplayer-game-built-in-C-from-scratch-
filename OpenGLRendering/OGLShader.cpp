@@ -36,7 +36,7 @@ void OGLShader::ReloadShader() {
   std::vector<gl::Shader> shaders;
   for (int i = 0; i < (int)ShaderStages::MAX_SIZE; ++i) {
     if (!shaderFiles[i].empty()) {
-      if (Assets::ReadTextFile(Assets::SHADERDIR + shaderFiles[i],
+      if (Assets::ReadTextFile(Assets::SHADERDIR + "glsl/" + shaderFiles[i],
                                fileContents)) {
         Preprocessor(fileContents);
 
@@ -65,6 +65,11 @@ void OGLShader::ReloadShader() {
         }
       }
     }
+  }
+
+  if (shaders.empty()) {
+    OGL_ERROR("No valid shader files provided!");
+    return;
   }
 
   auto programRes = gl::Program::create(shaders);
