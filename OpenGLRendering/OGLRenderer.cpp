@@ -9,6 +9,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include "MshLoader.h"
 
 #include "Mesh.h"
+#include <stack>
 
 #ifndef NDEBUG
 #include <filesystem>
@@ -34,8 +35,6 @@ std::vector<Rendering::Mesh>
 Renderer::LoadMeshes(const std::vector<std::string>& names) {
   std::vector<MeshData> meshData;
 
-  GLuint meshVerticesSize = 0;
-  GLuint meshIndicesSize = 0;
   for (const auto& name : names) {
 #ifndef NDEBUG
     std::filesystem::path path = name;
@@ -54,10 +53,21 @@ Renderer::LoadMeshes(const std::vector<std::string>& names) {
     MeshData m;
     OGL_ASSERT(MshLoader::LoadMesh(name, m), "Failed to load mesh {}", name);
 
-    meshVerticesSize += m.GetVertexCount() * sizeof(MeshData::SkinnedVertex);
-    meshIndicesSize += m.GetIndexCount() * sizeof(unsigned int);
-
     meshData.emplace_back(std::move(m));
+  }
+
+  return LoadMeshes(meshData);
+}
+
+std::vector<Rendering::Mesh>
+Renderer::LoadMeshes(const std::vector<MeshData>& meshData) {
+  GLuint meshVerticesSize = 0;
+  GLuint meshIndicesSize = 0;
+
+  for (const auto& mesh : meshData) {
+    meshVerticesSize +=
+        mesh.GetVertexData().size() * sizeof(MeshData::SkinnedVertex);
+    meshIndicesSize += mesh.GetIndexData().size() * sizeof(unsigned int);
   }
 
   if (meshVerticesSize == 0 || meshIndicesSize == 0) {
@@ -119,6 +129,46 @@ Renderer::LoadMeshes(const std::vector<std::string>& names) {
                        meshIndicesSize);
 
   return meshes;
+}
+
+LoadedGLTFScene Renderer::LoadGltf(const std::string& filename) {
+  LoadedGLTFScene scene;
+
+  GLTFScene rawScene;
+  OGL_ASSERT(GLTFLoader::Load(filename, rawScene),
+             "Failed to load GLTF scene {}", filename);
+
+  auto meshes = LoadMeshes(rawScene.meshes);
+
+  std::stack<std::shared_ptr<GLTFNode>> nodeStack;
+  std::stack<LoadedGLTFNode> loadedNodes;
+
+  for (const auto& node : rawScene.rootNodes) {
+    nodeStack.push(node);
+    loadedNodes.push({});
+  }
+
+  while (!nodeStack.empty()) {
+    auto node = nodeStack.top();
+    auto loadedNode = loadedNodes.top();
+    nodeStack.pop();
+    loadedNodes.pop();
+
+    loadedNode.mesh =
+        node->mesh >= 0 ? std::make_optional(meshes[node->mesh]) : std::nullopt;
+    loadedNode.material =
+        node->material >= 0 ? std::make_optional(Material{}) : std::nullopt;
+    loadedNode.localMatrix = node->localMatrix;
+
+    scene.nodes.push_back(std::move(loadedNode));
+
+    for (const auto& child : node->children) {
+      nodeStack.push(child);
+      loadedNodes.push({});
+    }
+  }
+
+  return scene;
 }
 
 #ifdef OPENGL_DEBUGGING

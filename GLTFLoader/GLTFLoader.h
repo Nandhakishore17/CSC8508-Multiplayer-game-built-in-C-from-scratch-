@@ -2,17 +2,18 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
-#include "../NCLCoreClasses/Assets.h"
-#include "../NCLCoreClasses/Matrix.h"
-#include "../NCLCoreClasses/Mesh.h"
-#include "../NCLCoreClasses/MeshAnimation.h"
-#include "../NCLCoreClasses/Texture.h"
+#include "Assets.h"
+#include "Material.h"
+#include "Matrix.h"
+#include "Mesh.h"
+#include "MeshAnimation.h"
+#include "Texture.h"
 
-#include "../NCLCoreClasses/Matrix.h"
-#include "../NCLCoreClasses/Vector.h"
+#include "Vector.h"
 
 namespace tinygltf {
   class Model;
@@ -60,8 +61,8 @@ namespace NCL::Rendering {
     Matrix4 localMatrix;
     Matrix4 worldMatrix;
 
-    int32_t parent = -1;
-    std::vector<int32_t> children;
+    uint32_t parent = ~0u;
+    std::vector<std::shared_ptr<GLTFNode>> children;
   };
 
   struct GLTFScene {
@@ -72,19 +73,24 @@ namespace NCL::Rendering {
     std::vector<GLTFMaterial> materials;
     std::vector<GLTFMaterialLayer> materialLayers;
 
-    std::vector<GLTFNode> sceneNodes;
+    std::vector<std::shared_ptr<GLTFNode>> sceneNodes;
+    std::vector<std::shared_ptr<GLTFNode>> rootNodes;
   };
 
   struct LoadedGLTFNode {
     std::string name;
     uint32_t nodeID = 0;
-    Mesh mesh;
-    std::vector<uint32_t> materialOffsets;
+    std::optional<Mesh> mesh;
+    std::optional<Material> material;
 
     Matrix4 localMatrix;
     Matrix4 worldMatrix;
 
     std::vector<LoadedGLTFNode> children;
+  };
+
+  struct LoadedGLTFScene {
+    std::vector<LoadedGLTFNode> nodes;
   };
 
   class GLTFLoader {
@@ -103,7 +109,6 @@ namespace NCL::Rendering {
     ~GLTFLoader() = delete;
 
   protected:
-
     struct GLTFSkin {
       std::vector<std::string> localJointNames;
       std::map<int, int> sceneToLocalLookup;

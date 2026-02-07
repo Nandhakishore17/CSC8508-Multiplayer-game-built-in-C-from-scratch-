@@ -6,6 +6,7 @@ Contact:richgdavison@gmail.com
 License: MIT (see LICENSE file at the top of the source tree)
 */////////////////////////////////////////////////////////////////////////////
 #pragma once
+#include "GLTFLoader.h"
 #include "GameTechRendererInterface.h"
 #include "RendererBase.h"
 #include "gl/vao.hpp"
@@ -55,6 +56,11 @@ namespace NCL::Rendering {
 
     std::vector<Rendering::Mesh>
     LoadMeshes(const std::vector<std::string>& names) final;
+
+    std::vector<Rendering::Mesh>
+    LoadMeshes(const std::vector<Rendering::MeshData>& data);
+
+    LoadedGLTFScene LoadGltf(const std::string& name) final;
 
     Rendering::Texture* LoadTexture(const std::string& name) final {
       return nullptr;

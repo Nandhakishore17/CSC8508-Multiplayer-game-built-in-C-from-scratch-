@@ -17,7 +17,6 @@ set(All_Header_Files
 source_group("Headers" FILES ${All_Header_Files})
 
 set(Source_Files
-    "Main.cpp"
     "NetworkedGame.cpp"
     "NetworkPlayer.cpp"
     "StateGameObject.cpp"

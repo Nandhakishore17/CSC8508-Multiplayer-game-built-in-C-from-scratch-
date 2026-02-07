@@ -48,4 +48,4 @@ if(MSVC)
     )
 endif()
 
-target_link_libraries(${PROJECT_NAME} PUBLIC "${ADDITIONAL_LIBRARY_DEPENDENCIES}")
+target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core "${ADDITIONAL_LIBRARY_DEPENDENCIES}")

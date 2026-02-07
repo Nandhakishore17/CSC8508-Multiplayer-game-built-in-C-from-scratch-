@@ -8,15 +8,15 @@
 #define TINYGLTF_NO_STB_IMAGE_WRITE
 #include "tiny_gltf.h"
 
-#include "../NCLCoreClasses/Maths.h"
-#include "../NCLCoreClasses/Quaternion.h"
-#include "../NCLCoreClasses/Vector.h"
+#include "Maths.h"
+#include "Quaternion.h"
+#include "Vector.h"
 
-#include "../NCLCoreClasses/Texture.h"
-#include "../NCLCoreClasses/TextureLoader.h"
+#include "Texture.h"
+#include "TextureLoader.h"
 
-#include "../NCLCoreClasses/Mesh.h"
-#include "../NCLCoreClasses/MeshAnimation.h"
+#include "Mesh.h"
+#include "MeshAnimation.h"
 
 #include <cmath>
 #include <filesystem>
@@ -425,8 +425,8 @@ void GLTFLoader::AssignNodeMeshes(tinygltf::Model& model, GLTFScene& scene,
     auto& fileNode = model.nodes[i];
 
     if (fileNode.mesh >= 0) {
-      sceneNode.mesh = state.firstMesh + fileNode.mesh;
-      sceneNode.material = state.firstMat + fileNode.mesh;
+      sceneNode->mesh = state.firstMesh + fileNode.mesh;
+      sceneNode->material = state.firstMat + fileNode.mesh;
     }
 
     if (fileNode.skin >= 0) {
@@ -437,12 +437,36 @@ void GLTFLoader::AssignNodeMeshes(tinygltf::Model& model, GLTFScene& scene,
   }
 }
 
+namespace {
+  struct ParentedNode {
+    std::shared_ptr<GLTFNode> node;
+    uint32_t parentIndex = ~0u;
+    std::vector<uint32_t> children;
+  };
+
+  void processNode(ParentedNode node, std::vector<ParentedNode>& nodes) {
+    for (auto child : node.children) {
+      auto& cNode = nodes[child];
+      cNode.node->worldMatrix =
+          node.node->worldMatrix * cNode.node->localMatrix;
+      processNode(cNode, nodes);
+    }
+
+    if (node.parentIndex != ~0u) {
+      nodes[node.parentIndex].node->children.push_back(node.node);
+    }
+  }
+} // namespace
+
 void GLTFLoader::LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
                                    BaseState state) {
-  scene.sceneNodes.resize(state.firstNode + m.nodes.size());
+
+  std::vector<ParentedNode> nodes{m.nodes.size()};
 
   for (int i = 0; i < m.nodes.size(); ++i) {
-    auto& sceneNode = scene.sceneNodes[state.firstNode + i];
+    auto& pNode = nodes[i];
+    pNode.node = std::make_shared<GLTFNode>();
+    auto& sceneNode = *pNode.node;
     auto& fileNode = m.nodes[i];
 
     sceneNode.name = fileNode.name;
@@ -485,28 +509,19 @@ void GLTFLoader::LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
 
     sceneNode.children.resize(fileNode.children.size());
 
-    for (int j = 0; j < fileNode.children.size(); ++j) {
-      sceneNode.children[j] = state.firstNode + fileNode.children[j];
-      GLTFNode* node = &(scene.sceneNodes[sceneNode.children[j]]);
-      node->parent = state.firstNode + i;
+    for (int& child : fileNode.children) {
+      auto& n = nodes[child];
+      n.parentIndex = i;
+
+      pNode.children.push_back(child);
     }
   }
-  // There's seemingly no guarantee that a child node comes after its
-  // parent...(RiggedSimple demonstrates this) So instead we need to traverse
-  // any top-level nodes and build up the world matrices from there
-  std::stack<GLTFNode*> nodesToVisit;
-  for (int i = state.firstNode; i < scene.sceneNodes.size(); ++i) {
-    if (scene.sceneNodes[i].parent == -1) {
-      nodesToVisit.push(&scene.sceneNodes[i]); // a top level node!
-    }
-  }
-  while (!nodesToVisit.empty()) {
-    auto& sceneNode = nodesToVisit.top();
-    nodesToVisit.pop();
-    for (int i = 0; i < sceneNode->children.size(); ++i) {
-      GLTFNode* cNode = &scene.sceneNodes[sceneNode->children[i]];
-      cNode->worldMatrix = sceneNode->worldMatrix * cNode->localMatrix;
-      nodesToVisit.push(cNode);
+
+  for (auto& node : nodes) {
+    scene.sceneNodes.push_back(node.node);
+    if (node.parentIndex != ~0u) {
+      processNode(node, nodes);
+      scene.rootNodes.push_back(node.node);
     }
   }
 }
@@ -515,7 +530,7 @@ void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
                                   int32_t meshNode, int32_t skinID,
                                   BaseState state) {
   auto& skin = model.skins[skinID];
-  auto& sceneNode = scene.sceneNodes[state.firstNode + meshNode];
+  auto& sceneNode = *scene.sceneNodes[state.firstNode + meshNode];
 
   assert(sceneNode.mesh);
   MeshData& mesh = scene.meshes[sceneNode.mesh];
@@ -560,13 +575,13 @@ void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
     skinData.sceneToLocalLookup.insert({skin.joints[i], i});
     skinData.localToSceneLookup.insert({i, skin.joints[i]});
     skinData.worldBindPose.push_back(
-        scene.sceneNodes[state.firstNode + skin.joints[i]].worldMatrix);
+        scene.sceneNodes[state.firstNode + skin.joints[i]]->worldMatrix);
   }
 
   std::vector<int> localParentList;
 
   for (int i = 0; i < skin.joints.size(); ++i) {
-    GLTFNode& node = scene.sceneNodes[state.firstNode + skin.joints[i]];
+    GLTFNode& node = *scene.sceneNodes[state.firstNode + skin.joints[i]];
 
     if (node.parent == -1) {
       localParentList.push_back(-1);
@@ -663,7 +678,7 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
       for (int i = 0; i < mesh.GetJointCount(); ++i) {
         int localNodeID = i;
         int sceneNodeID = skinData.localToSceneLookup[localNodeID];
-        GLTFNode& node = scene.sceneNodes[state.firstNode + sceneNodeID];
+        GLTFNode& node = *scene.sceneNodes[state.firstNode + sceneNodeID];
         localMatrices.push_back(node.worldMatrix);
         worldMatrices.push_back(node.worldMatrix);
       }
@@ -675,7 +690,7 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
         if (in > 0) { // This node has a modifier of some sort
           int sceneNodeID = skinData.localToSceneLookup[localNodeID];
 
-          GLTFNode& node = scene.sceneNodes[state.firstNode + sceneNodeID];
+          GLTFNode& node = *scene.sceneNodes[state.firstNode + sceneNodeID];
 
           Vector3 translation;
           Vector3 scale(1, 1, 1);
@@ -699,7 +714,7 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
           if (node.parent) { // It's a local transform!
             // We need to work out this frame's matrix for the parent node - may
             // have been animated
-            GLTFNode* parent = &scene.sceneNodes[node.parent];
+            GLTFNode* parent = scene.sceneNodes[node.parent].get();
             int localParentID = skinData.sceneToLocalLookup[parent->nodeID];
             transform = worldMatrices[startMatrix + localParentID] * transform;
           }
