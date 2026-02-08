@@ -1,5 +1,5 @@
 #pragma once
-//#include "./enet/enet.h"
+#include "./enet/enet.h"
 struct _ENetHost;
 struct _ENetPeer;
 struct _ENetEvent;
