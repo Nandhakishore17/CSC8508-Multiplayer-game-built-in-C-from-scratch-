@@ -72,14 +72,16 @@ void TestNetworking() {
 	bool canConnect = client->Connect(127,0,0,1,port);
 
 	for (int i = 0; i < 100; ++i) {
-          server->SendGlobalPacket(*&StringPacket("Server says hello!" + std::to_string(i)));
+        StringPacket serverMsg("Server says hello!" + std::to_string(i));
+	    server->SendGlobalPacket(serverMsg);
 
-          client->SendPacket(*&StringPacket("Client says hello! " + std::to_string(i)));
+		StringPacket clientMsg(StringPacket("Client says hello! " + std::to_string(i)));
+	    client->SendPacket(clientMsg);
 
-		  server->UpdateServer();
-          client->UpdateClient();
+		server->UpdateServer();
+        client->UpdateClient();
 
-		  std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
 	}
 	NetworkBase::Destroy();
 }
