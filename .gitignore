@@ -32,3 +32,25 @@ __cmake_systeminformation/
 **/Debug/*
 
 *.vcxproj*
+/CSC8503/CSC8503.sln
+/CSC8503CoreClasses/CSC8503CoreClasses.sln
+/ecs/ECS.sln
+/GLTFLoader/GLTFLoader.sln
+/NCLCoreClasses/NCLCoreClasses.sln
+/OpenGLRendering/gl/gl.sln
+/OpenGLRendering/OpenGLRendering.sln
+/PS5Starter.sln
+/CSC8503/.vs/CSC8503/CopilotIndices/17.14.1204.46620/CodeChunks.db
+/CSC8503/.vs/CSC8503/CopilotIndices/17.14.1204.46620/CodeChunks.db-shm
+/CSC8503/.vs/CSC8503/CopilotIndices/17.14.1204.46620/CodeChunks.db-wal
+/CSC8503/.vs/CSC8503/CopilotIndices/17.14.1204.46620/SemanticSymbols.db
+/CSC8503/.vs/CSC8503/CopilotIndices/17.14.1204.46620/SemanticSymbols.db-shm
+/CSC8503/.vs/CSC8503/CopilotIndices/17.14.1204.46620/SemanticSymbols.db-wal
+/CSC8503/.vs/CSC8503/FileContentIndex/0fb8974e-c54b-4eab-bea3-46895f836b15.vsidx
+/CSC8503/.vs/CSC8503/v17/Browse.VC.db
+/CSC8503/.vs/CSC8503/v17/Browse.VC.db-shm
+/CSC8503/.vs/CSC8503/v17/Browse.VC.db-wal
+/CSC8503/.vs/CSC8503/v17/Browse.VC.opendb
+/CSC8503/.vs/CSC8503/v17/Solution.VC.db
+/CSC8503/.vs/CSC8503/v17/Solution.VC.db-shm
+/CSC8503/.vs/CSC8503/v17/Solution.VC.db-wal
