@@ -40,11 +40,13 @@ source_group("Physics\\Sources" FILES ${Physics_Sources})
 set(Networking_Headers
  "GameClient.h"
  "GameServer.h"
+ "NetworkBase.h"
 )
 source_group("Networking\\Headers" FILES ${Networking_Headers})
 set(Networking_Sources
  "GameClient.cpp"
  "GameServer.cpp"
+ "NetworkBase.cpp"
 )
 source_group("Networking\\Sources" FILES ${Networking_Sources})
 
@@ -105,6 +107,7 @@ set(Header_Files
  "RenderObject.h"
  "Transform.h"
  "scene.hpp"
+ "net-logger.hpp"
 )
 source_group("Headers" FILES ${Header_Files})
 
@@ -114,6 +117,7 @@ set(Source_Files
  "GameWorld.cpp"
  "RenderObject.cpp"
  "Transform.cpp"
+ "net-logger.cpp"
  "components/transform.cpp"
 )
 source_group("Sources" FILES ${Source_Files})
@@ -151,8 +155,8 @@ target_sources(${PROJECT_NAME}
   PRIVATE
   ${ALL_SOURCES}
 )
-
-target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt)
+add_subdirectory(enet)
+target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt enet::enet)
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
 

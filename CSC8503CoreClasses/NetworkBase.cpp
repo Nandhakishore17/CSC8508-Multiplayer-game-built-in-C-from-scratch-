@@ -1,5 +1,6 @@
 #include "NetworkBase.h"
-#include "./enet/enet.h"
+#include "enet/enet.h"
+#include <iostream>
 NetworkBase::NetworkBase()	{
 	netHandle = nullptr;
 }
@@ -31,6 +32,6 @@ bool NetworkBase::ProcessPacket(GamePacket* packet, int peerID) {
         return true;
 	}
 	
-	std::cout << __FUNCTION__ << " no handler for packet type " << packet->type << std;:endl;
+	std::cout << __FUNCTION__ << " no handler for packet type " << packet->type << std::endl;
 	return false;
 }

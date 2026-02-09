@@ -1,7 +1,6 @@
 #include "GameClient.h"
-#ifndef _PROSPERO
-#include "./enet/enet.h"
-#endif
+#include "enet/enet.h"
+
 using namespace NCL;
 using namespace CSC8503;
 

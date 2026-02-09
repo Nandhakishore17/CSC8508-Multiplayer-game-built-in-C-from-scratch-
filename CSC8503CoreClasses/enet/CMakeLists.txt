@@ -1,0 +1,7 @@
+project (enet LANGUAGES C)
+add_library(enet)
+add_library(enet::enet ALIAS enet)
+target_sources(enet PUBLIC FILE_SET HEADERS PRIVATE callbacks.c compress.c host.c list.c packet.c peer.c protocol.c win32.c)
+if (WIN32)
+	target_link_libraries(enet winmm ws2_32) 
+endif()
