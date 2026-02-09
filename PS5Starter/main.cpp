@@ -1,3 +1,9 @@
+#include "Window.h"
+
+#include "NetworkBase.h"
+#include "GameServer.h"
+#include "GameClient.h"
+
 #ifdef _PS5
 #include "GameTechAGCRenderer.h"
 #include "PS5Window.h"
@@ -21,7 +27,6 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "GameWorld.h"
 #include "PhysicsSystem.h"
 #include "TutorialGame.h"
-#include "Window.h"
 #include "scene.hpp"
 
 using namespace NCL;
@@ -29,6 +34,57 @@ using namespace NCL;
 #ifdef _PS5
 using namespace PS5;
 #endif
+
+class TestPacketReceiver : public PacketReceiver {
+public:
+	TestPacketReceiver(std::string name) {
+		this->name = name;
+	}
+
+	void ReceivePacket(int type, GamePacket* payload, int source) {
+          if (type == String_Message) {
+            StringPacket* realPacket = (StringPacket*) payload;
+
+			std::string msg;
+
+			std::cout << name << " received mssage: " << msg << std::endl;
+		  }
+	}
+
+protected:
+	std::string name;
+};
+
+void TestNetworking() { 
+	NetworkBase::Initialise();
+
+	TestPacketReceiver serverReceiver("Server");
+    TestPacketReceiver clientReceiver("Client");
+
+	int port = NetworkBase::GetDefaultPort();
+
+	GameServer* server = new GameServer(port, 1);
+	GameClient* client = new GameClient();
+
+	server->RegisterPacketHandler(String_Message, &serverReceiver);
+    client->RegisterPacketHandler(String_Message, &clientReceiver);
+
+	bool canConnect = client->Connect(127,0,0,1,port);
+
+	for (int i = 0; i < 100; ++i) {
+        StringPacket serverMsg("Server says hello!" + std::to_string(i));
+	    server->SendGlobalPacket(serverMsg);
+
+		StringPacket clientMsg(StringPacket("Client says hello! " + std::to_string(i)));
+	    client->SendPacket(clientMsg);
+
+		server->UpdateServer();
+        client->UpdateClient();
+
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	NetworkBase::Destroy();
+}
 
 int main() {
 

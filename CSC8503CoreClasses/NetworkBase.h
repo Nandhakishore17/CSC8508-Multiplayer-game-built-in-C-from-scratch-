@@ -1,5 +1,4 @@
 #pragma once
-//#include "./enet/enet.h"
 struct _ENetHost;
 struct _ENetPeer;
 struct _ENetEvent;
@@ -32,6 +31,23 @@ struct GamePacket {
 
 	int GetTotalSize() {
 		return sizeof(GamePacket) + size;
+	}
+};
+
+struct StringPacket : public GamePacket {
+	char stringData[256];
+
+	StringPacket(const std::string& message) {
+		type = BasicNetworkMessages::String_Message;
+        size = (short)message.length();
+
+		memcpy(stringData, message.data(), size);
+	};
+
+	std::string GetStringFromData() {
+		std::string realString(stringData);
+		realString.resize(size);
+		return realString;
 	}
 };
 
