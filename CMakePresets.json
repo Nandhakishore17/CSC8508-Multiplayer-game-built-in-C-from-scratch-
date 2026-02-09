@@ -161,7 +161,7 @@
       "configurePreset": "windows-vs-x64"
     },
     {
-      "name": "PS5",
+      "name": "ps5",
       "configurePreset": "Prospero"
     }
   ]
