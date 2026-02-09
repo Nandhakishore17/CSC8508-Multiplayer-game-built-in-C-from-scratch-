@@ -1,11 +1,11 @@
 #pragma once
 
-#include <glm/glm.hpp>
+#include "Vector.h"
 
-namespace keptech::components {
+namespace components {
   struct PointLight {
-    glm::vec3 color;
+    NCL::Maths::Vector3 color;
     float intensity;
     float radius;
   };
-} // namespace keptech::components
+} // namespace components
