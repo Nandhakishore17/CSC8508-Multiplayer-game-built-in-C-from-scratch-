@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Matrix.h"
+#include "Sizes.h"
 #include "ncl-logger.hpp"
 
 namespace components {
@@ -17,8 +19,32 @@ namespace components {
 
     virtual void recalculateProjectionMatrix() = 0;
 
+    NCL::Maths::Rect2D<float>& getViewport() { return viewport; }
+    [[nodiscard]] const NCL::Maths::Rect2D<float>& getViewport() const {
+      return viewport;
+    }
+
+    Camera& setViewport(const NCL::Maths::Rect2D<float>& newViewport) {
+      viewport = newViewport;
+      return *this;
+    }
+
+    virtual ~Camera() = default;
+
   protected:
     NCL::Maths::Matrix4 projectionMatrix{};
+    NCL::Maths::Rect2D<float> viewport{
+        .size =
+            NCL::Maths::Size2D<float>{
+                .x = NCL::Maths::Proportion<float>(1.f),
+                .y = NCL::Maths::Proportion<float>(1.f),
+            },
+        .offset =
+            NCL::Maths::Size2D<float>{
+                .x = NCL::Maths::Pixel<float>(0.f),
+                .y = NCL::Maths::Pixel<float>(0.f),
+            },
+    };
   };
 
   class PerspectiveCamera : public Camera {
@@ -41,7 +67,7 @@ namespace components {
     PerspectiveParams params;
   };
 
-  class PerspectiveCameraZO : public PerspectiveCamera {
+  class PerspectiveCameraZO final : public PerspectiveCamera {
   public:
     PerspectiveCameraZO() = default;
     PerspectiveCameraZO(const PerspectiveParams& params)
