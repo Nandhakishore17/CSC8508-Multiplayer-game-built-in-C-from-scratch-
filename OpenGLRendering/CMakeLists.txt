@@ -52,6 +52,8 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
     <Quaternion.h>
 )
 
+set(RENDERER_LOG_LEVEL DEBUG)
+
 ################################################################################
 # Dependencies
 ################################################################################
