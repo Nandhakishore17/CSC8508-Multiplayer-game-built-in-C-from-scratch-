@@ -47,7 +47,7 @@ public:
 
 			std::string msg;
 
-			std::cout << name << " received message: " << msg << std::endl;
+			std::cout << name << " - received message: " << msg << std::endl;
 		  }
 	}
 
@@ -84,6 +84,10 @@ void TestNetworking() {
 		std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 	}
 	NetworkBase::Destroy();
+}
+
+bool SetUpServer() {
+
 }
 
 int main() {
