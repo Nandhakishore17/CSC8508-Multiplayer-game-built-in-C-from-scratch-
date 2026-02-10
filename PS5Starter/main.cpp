@@ -47,7 +47,7 @@ public:
 
 			std::string msg;
 
-			std::cout << name << " received mssage: " << msg << std::endl;
+			std::cout << name << " received message: " << msg << std::endl;
 		  }
 	}
 
