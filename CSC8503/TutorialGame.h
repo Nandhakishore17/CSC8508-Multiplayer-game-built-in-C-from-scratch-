@@ -109,7 +109,7 @@ namespace NCL::CSC8503 {
     SharedShader basicShader;
 
     // Coursework Meshes
-    LoadedGLTFScene* charMesh;
+    NCL::Rendering::LoadedGLTFScene* charMesh;
     Rendering::Mesh* enemyMesh;
 
     MeshAnimation* enemyAnim = nullptr;
