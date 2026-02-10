@@ -100,7 +100,7 @@ namespace gl {
 
     auto ptr = glMapNamedBufferRange(m_id, offset, length, flags);
 
-    return {this, ptr, length, offset, (flags & GL_MAP_PERSISTENT_BIT) != 0};
+    return {this, ptr, length, offset, flags.has(Mapping::PERSISTENT)};
   }
 
   inline void gl::Buffer::unmap() {
