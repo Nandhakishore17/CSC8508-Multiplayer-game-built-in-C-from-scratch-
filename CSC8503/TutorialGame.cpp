@@ -12,16 +12,37 @@
 #include "StateGameObject.h"
 #include "Window.h"
 
+#include <Jolt/Jolt.h>
+
+#include <Jolt/RegisterTypes.h>
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+
 #ifdef _PS5
 #include "PS5Window.h"
 #endif
+
+JPH_SUPPRESS_WARNINGS
+
+using namespace JPH;    
+
+using namespace JPH::literals;
+
+using namespace std;
 
 using namespace NCL;
 using namespace CSC8503;
 
 TutorialGame::TutorialGame(NCL::Scene& scene,
                            GameTechRendererInterface& inRenderer,
-                           PhysicsSystem& inPhysics)
+                           JPH::PhysicsSystem& inPhysics)
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
   forceMagnitude = 10.0f;
   useGravity = false;
@@ -73,7 +94,9 @@ void TutorialGame::UpdateGame(float dt) {
   Debug::DrawLine(Vector3(), Vector3(0, 100, 0), Vector4(0, 1, 0, 1));
   Debug::DrawLine(Vector3(), Vector3(0, 0, 100), Vector4(0, 0, 1, 1));
 
-  physics.Update(dt);
+  const int cCollisionSteps = 1;
+
+  physics.Update(dt, cCollisionSteps, &tempAllocator, &job_system);
 }
 
 void TutorialGame::UpdateKeys() {
@@ -83,13 +106,16 @@ void TutorialGame::UpdateKeys() {
 
   if (Window::GetKeyboard()->KeyPressed(KeyCodes::G)) {
     useGravity = !useGravity; // Toggle gravity!
-    physics.UseGravity(useGravity);
+    if (useGravity) {
+      physics.SetGravity({0, -9.81f, 0});
+    } else {
+      physics.SetGravity({0, 0, 0});
+    }
   }
 }
 
 void TutorialGame::InitWorld() {
   scene.clear();
-  physics.Clear();
 
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();

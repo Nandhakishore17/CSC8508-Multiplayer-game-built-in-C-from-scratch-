@@ -1,18 +1,57 @@
 #pragma once
-
-#include "PhysicsSystem.h"
-
 #include "MeshAnimation.h"
 
 #include "GameTechRendererInterface.h"
 #include "Shader.h"
 #include "scene.hpp"
 
+#include <Vector.h>
+#include "Mesh.h"
+#include "Texture.h"
+#include "Controller.h"
+
+#include <Jolt/Jolt.h>
+#include <Jolt/RegisterTypes.h>
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+
+JPH_SUPPRESS_WARNINGS
+
+using namespace JPH;
+
+using namespace JPH::literals;
+
+using namespace std;
+
+namespace NCL {
+  namespace Rendering {
+    class Mesh;
+    class Texture;
+    class Shader;
+  } 
+  using SharedTexture = std::shared_ptr<Rendering::Texture>;
+  using SharedShader = std::shared_ptr<Rendering::Shader>;
+}
+
+
 namespace NCL::CSC8503 {
+  class Mesh;
+  class Texture;
+  class Shader;
+  class MeshAnimation;
+  struct LoadedGLTFScene;
+
   class TutorialGame {
   public:
     TutorialGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-                 PhysicsSystem& physics);
+                 JPH::PhysicsSystem& physics);
     ~TutorialGame() = default;
 
     virtual void UpdateGame(float dt);
@@ -37,21 +76,21 @@ namespace NCL::CSC8503 {
     void InitMixedGridWorld(int numRows, int numCols, float rowSpacing,
                             float colSpacing);
     void InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
-                           float colSpacing, const Vector3& cubeDims);
+                           float colSpacing, const Maths::Vector3& cubeDims);
 
     void InitDefaultFloor();
 
     ecs::Entity AddFloorToWorld(std::string name, const Vector3& position);
     ecs::Entity AddSphereToWorld(std::string name, const Vector3& position,
                                  float radius, float inverseMass = 10.0f);
-    ecs::Entity AddCubeToWorld(std::string name, const Vector3& position,
-                               Vector3 dimensions, float inverseMass = 10.0f);
+    ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
+                               Maths::Vector3 dimensions, float inverseMass = 10.0f);
 
-    ecs::Entity AddPlayerToWorld(std::string name, const Vector3& position);
-    ecs::Entity AddEnemyToWorld(std::string name, const Vector3& position);
+    ecs::Entity AddPlayerToWorld(std::string name, const Maths::Vector3& position);
+    ecs::Entity AddEnemyToWorld(std::string name, const Maths::Vector3& position);
 
     GameTechRendererInterface& renderer;
-    PhysicsSystem& physics;
+    JPH::PhysicsSystem& physics;
 
     NCL::Scene& scene;
 
@@ -62,17 +101,22 @@ namespace NCL::CSC8503 {
 
     float forceMagnitude;
 
-    Mesh capsuleMesh{};
-    Mesh cubeMesh{};
-    Mesh sphereMesh{};
+    Rendering::Mesh* capsuleMesh;
+    Rendering::Mesh* cubeMesh;
+    Rendering::Mesh* sphereMesh;
 
-    SharedTexture basicTex = nullptr;
-    SharedShader basicShader = nullptr;
+    SharedTexture basicTex;
+    SharedShader basicShader;
 
     // Coursework Meshes
-    LoadedGLTFScene charMesh{};
-    Mesh enemyMesh{};
+    LoadedGLTFScene* charMesh;
+    Rendering::Mesh* enemyMesh;
 
     MeshAnimation* enemyAnim = nullptr;
+
+  private:
+    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+
+    JPH::JobSystemThreadPool job_system{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, static_cast<JPH::uint>(std::thread::hardware_concurrency() - 1)};
   };
 } // namespace NCL::CSC8503
