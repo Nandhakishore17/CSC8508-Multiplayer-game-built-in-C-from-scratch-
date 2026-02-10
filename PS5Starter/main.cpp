@@ -81,7 +81,7 @@ void TestNetworking() {
 		server->UpdateServer();
         client->UpdateClient();
 
-		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 	}
 	NetworkBase::Destroy();
 }
@@ -153,13 +153,15 @@ int main() {
 
   TutorialGame g(scene, rendererInterface, physics);
 
-  while (window->UpdateWindow()) {
+  TestNetworking();
+
+  /*while (window->UpdateWindow()) {
     float dt = window->GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
     g.UpdateGame(dt);
     renderer.Render();
     Debug::UpdateRenderables(dt);
-  }
+  }*/
 
   return 0;
 }
