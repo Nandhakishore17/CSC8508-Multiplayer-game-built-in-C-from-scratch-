@@ -1,6 +1,7 @@
 #pragma once
 #include "NetworkBase.h"
 #include "TutorialGame.h"
+#include "NetworkObject.h"  
 
 namespace NCL::CSC8503 {
   class GameServer;
