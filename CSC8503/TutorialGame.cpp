@@ -53,7 +53,7 @@ void TutorialGame::InitialiseAssets() {
   capsuleMesh = renderer.LoadMesh("capsule.msh");
 
   basicTex = renderer.LoadTexture("checkerboard.png");
-  basicShader = renderer.LoadShader("scene.vert", "scene.frag");
+  basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
 
   enemyAnim = new MeshAnimation("Role_T.anm");
 
