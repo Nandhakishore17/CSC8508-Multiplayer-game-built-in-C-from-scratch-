@@ -30,24 +30,7 @@ using namespace JPH::literals;
 
 using namespace std;
 
-namespace NCL {
-  namespace Rendering {
-    class Mesh;
-    class Texture;
-    class Shader;
-  } 
-  using SharedTexture = std::shared_ptr<Rendering::Texture>;
-  using SharedShader = std::shared_ptr<Rendering::Shader>;
-}
-
-
 namespace NCL::CSC8503 {
-  class Mesh;
-  class Texture;
-  class Shader;
-  class MeshAnimation;
-  struct LoadedGLTFScene;
-
   class TutorialGame {
   public:
     TutorialGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
@@ -80,8 +63,9 @@ namespace NCL::CSC8503 {
 
     void InitDefaultFloor();
 
-    ecs::Entity AddFloorToWorld(std::string name, const Vector3& position);
-    ecs::Entity AddSphereToWorld(std::string name, const Vector3& position,
+    ecs::Entity AddFloorToWorld(std::string name, const NCL::Maths::Vector3& position);
+    ecs::Entity AddSphereToWorld(std::string name,
+                                 const NCL::Maths::Vector3& position,
                                  float radius, float inverseMass = 10.0f);
     ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
                                Maths::Vector3 dimensions, float inverseMass = 10.0f);
@@ -101,22 +85,22 @@ namespace NCL::CSC8503 {
 
     float forceMagnitude;
 
-    Rendering::Mesh* capsuleMesh;
-    Rendering::Mesh* cubeMesh;
-    Rendering::Mesh* sphereMesh;
+    NCL::Rendering::Mesh capsuleMesh{};
+    NCL::Rendering::Mesh cubeMesh{};
+    NCL::Rendering::Mesh sphereMesh{};
 
-    SharedTexture basicTex;
-    SharedShader basicShader;
+    NCL::Rendering::SharedTexture basicTex = nullptr;
+    NCL::Rendering::SharedShader basicShader = nullptr;
 
     // Coursework Meshes
-    NCL::Rendering::LoadedGLTFScene* charMesh;
-    Rendering::Mesh* enemyMesh;
+    NCL::Rendering::LoadedGLTFScene charMesh{};
+    NCL::Rendering::Mesh enemyMesh{};
 
-    MeshAnimation* enemyAnim = nullptr;
+    NCL::Rendering::MeshAnimation* enemyAnim = nullptr;
 
   private:
     JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-    JPH::JobSystemThreadPool job_system{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, static_cast<JPH::uint>(std::thread::hardware_concurrency() - 1)};
+    JPH::JobSystemThreadPool job_system{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, static_cast<int>(std::thread::hardware_concurrency() - 1)};
   };
 } // namespace NCL::CSC8503
