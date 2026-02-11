@@ -68,19 +68,18 @@ for this module, even in the coursework, but you can add it if you like!
 
 */
 void TutorialGame::InitialiseAssets() {
-  cubeMesh = new Rendering::Mesh(renderer.LoadMesh("cube.msh"));
-  sphereMesh = new Rendering::Mesh(renderer.LoadMesh("sphere.msh"));
+  cubeMesh = renderer.LoadMesh("cube.msh");
+  sphereMesh = renderer.LoadMesh("sphere.msh");
 
-  auto loadedScene = new NCL::Rendering::LoadedGLTFScene(renderer.LoadGltf("CesiumMan/CesiumMan.gltf"));
-  charMesh = loadedScene;
-  enemyMesh = new Rendering::Mesh(renderer.LoadMesh("Role_T.msh"));
+  charMesh = renderer.LoadGltf("CesiumMan/CesiumMan.gltf");
+  enemyMesh = renderer.LoadMesh("Role_T.msh");
 
-  capsuleMesh = new Rendering::Mesh(renderer.LoadMesh("capsule.msh"));
+  capsuleMesh = renderer.LoadMesh("capsule.msh");
 
   basicTex = renderer.LoadTexture("checkerboard.png");
   basicShader = renderer.LoadShader("scene.vert", "scene.frag");
 
-  enemyAnim = new NCL::Rendering::MeshAnimation("Role_T.anm");
+  enemyAnim = new MeshAnimation("Role_T.anm");
 
   InitWorld();
 }
