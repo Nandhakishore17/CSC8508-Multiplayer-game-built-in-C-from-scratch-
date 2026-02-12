@@ -45,7 +45,7 @@ public:
           if (type == String_Message) {
             StringPacket* realPacket = (StringPacket*) payload;
 
-			std::string msg;
+			std::string msg = realPacket->GetStringFromData();
 
 			std::cout << name << " - received message: " << msg << std::endl;
 		  }
@@ -55,59 +55,83 @@ protected:
 	std::string name;
 };
 
-void TestNetworking() { 
-	NetworkBase::Initialise();
-
-	TestPacketReceiver serverReceiver("Server");
-    TestPacketReceiver clientReceiver("Client");
-
-	int port = NetworkBase::GetDefaultPort();
-
-	GameServer* server = new GameServer(port, 1);
-	GameClient* client = new GameClient();
-
-	server->RegisterPacketHandler(String_Message, &serverReceiver);
-    client->RegisterPacketHandler(String_Message, &clientReceiver);
-
-	bool canConnect = client->Connect(127,0,0,1,port);
-
-	for (int i = 0; i < 100; ++i) {
-        StringPacket serverMsg("Server says hello!" + std::to_string(i));
-	    server->SendGlobalPacket(serverMsg);
-
-		StringPacket clientMsg(StringPacket("Client says hello! " + std::to_string(i)));
-	    client->SendPacket(clientMsg);
-
-		server->UpdateServer();
-        client->UpdateClient();
-
-		std::this_thread::sleep_for(std::chrono::milliseconds(10));
-	}
-	NetworkBase::Destroy();
-}
-
-GameServer SetUpServer() { 
-	NetworkBase::Initialise();
-	TestPacketReceiver serverReceiver("Server");
+GameServer SetUpServer(TestPacketReceiver* serverReceiver) { 
+	//NetworkBase::Initialise();
 
 	int port = NetworkBase::GetDefaultPort();
 
 	GameServer server = GameServer(port, 2);
-    server.RegisterPacketHandler(String_Message, &serverReceiver);
+    server.RegisterPacketHandler(String_Message, serverReceiver);
 
 	return server;
 }
 
-GameClient SetUpClient() { 
-	NetworkBase::Initialise();
-	TestPacketReceiver clientReceiver("Client");
+GameClient SetUpClient(TestPacketReceiver* clientReceiver) { 
+	//NetworkBase::Initialise();
 
 	int port = NetworkBase::GetDefaultPort();
 
-	GameClient client;
-    client.RegisterPacketHandler(String_Message, &clientReceiver);
+	GameClient client = GameClient();
+    client.RegisterPacketHandler(String_Message, clientReceiver);
+
+    bool canConnect = client.Connect(127, 0, 0, 1, port);
 
 	return client;
+}
+
+void TestSetUpNetworking() { 
+    NetworkBase::Initialise();
+    
+    TestPacketReceiver serverReceiver("Server");
+    TestPacketReceiver clientReceiver("Client");
+
+    GameServer server = SetUpServer(&serverReceiver);
+    GameClient client = SetUpClient(&clientReceiver);
+
+    for (int i = 0; i < 100; ++i) {
+        StringPacket serverMsg("Server says hello!" + std::to_string(i));
+        server.SendGlobalPacket(serverMsg);
+
+        StringPacket clientMsg("Client says hello! " + std::to_string(i));
+        client.SendPacket(clientMsg);
+
+        server.UpdateServer();
+        client.UpdateClient();
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    NetworkBase::Destroy();
+}
+
+void TestNetworking() {
+  NetworkBase::Initialise();
+
+  TestPacketReceiver serverReceiver("Server");
+  TestPacketReceiver clientReceiver("Client");
+
+  int port = NetworkBase::GetDefaultPort();
+
+  GameServer* server = new GameServer(port, 1);
+  GameClient* client = new GameClient();
+
+  server->RegisterPacketHandler(String_Message, &serverReceiver);
+  client->RegisterPacketHandler(String_Message, &clientReceiver);
+
+  bool canConnect = client->Connect(127, 0, 0, 1, port);
+
+  for (int i = 0; i < 100; ++i) {
+    StringPacket serverMsg("Server says hello!" + std::to_string(i));
+    server->SendGlobalPacket(serverMsg);
+
+    StringPacket clientMsg("Client says hello! " + std::to_string(i));
+    client->SendPacket(clientMsg);
+
+    server->UpdateServer();
+    client->UpdateClient();
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  NetworkBase::Destroy();
 }
 
 int main() {
@@ -177,15 +201,15 @@ int main() {
 
   TutorialGame g(scene, rendererInterface, physics);
 
-  //TestNetworking();
+  TestSetUpNetworking();
 
-  while (window->UpdateWindow()) {
+  /*while (window->UpdateWindow()) {
     float dt = window->GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
     g.UpdateGame(dt);
     renderer.Render();
     Debug::UpdateRenderables(dt);
-  }
+  }*/
 
   return 0;
 }
