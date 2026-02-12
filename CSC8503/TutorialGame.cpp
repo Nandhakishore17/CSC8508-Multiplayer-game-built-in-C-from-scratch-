@@ -22,6 +22,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyActivationListener.h>
 
@@ -43,10 +44,21 @@ using namespace std;
 using namespace NCL;
 using namespace CSC8503;
 
+// Layer that objects can be in, determines which other objects it can collide
+// with Typically you at least want to have 1 layer for moving bodies and 1
+// layer for static bodies, but you can have more layers if you want. E.g. you
+// could have a layer for high detail collision (which is not used by the
+// physics simulation but only if you do collision testing).
+namespace Layers {
+  static constexpr ObjectLayer NON_MOVING = 0;
+  static constexpr ObjectLayer MOVING = 1;
+  static constexpr ObjectLayer NUM_LAYERS = 2;
+}; // namespace Layers
+
 TutorialGame::TutorialGame(NCL::Scene& scene,
                            GameTechRendererInterface& inRenderer,
                            JPH::PhysicsSystem& inPhysics)
-    : scene(scene), renderer(inRenderer), physics(inPhysics) {
+    : scene(scene), renderer(inRenderer), physics(inPhysics), bodyInterface(&inPhysics.GetBodyInterface()) {
   forceMagnitude = 10.0f;
   useGravity = false;
   inSelectionMode = false;
@@ -99,7 +111,7 @@ void TutorialGame::UpdateGame(float dt) {
 
   const int cCollisionSteps = 1;
 
-  physics.Update(dt, cCollisionSteps, &tempAllocator, &job_system);
+  physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
 }
 
 void TutorialGame::UpdateKeys() {
@@ -119,6 +131,8 @@ void TutorialGame::UpdateKeys() {
 
 void TutorialGame::InitWorld() {
   scene.clear();
+
+  bodyInterface = &physics.GetBodyInterface();
 
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
@@ -153,6 +167,20 @@ ecs::Entity TutorialGame::AddFloorToWorld(std::string name,
   // TODO: Add material
   // TODO: Physics and bounding volume
 
+  BoxShapeSettings floorShapeSettings(Vec3(floorSize.x *0.5f, floorSize.y *0.5f, floorSize.z *0.5f));
+  floorShapeSettings.SetEmbedded();
+
+  ShapeSettings::ShapeResult floorShapeResult = floorShapeSettings.Create();
+  ShapeRefC floorShape = floorShapeResult.Get();
+
+  BodyCreationSettings floorSettings(floorShape, RVec3(position.x, position.y, position.z),Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+
+  Body* floor = bodyInterface->CreateBody(floorSettings);
+
+  bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
+
+  entity.addComponent<JPH::BodyID>(floor->GetID());
+
   return entity;
 }
 
@@ -177,6 +205,17 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 
   // TODO: Add material
   // TODO: Physics and bounding volume
+
+  BodyCreationSettings sphereSettings(
+      new SphereShape(radius), RVec3(position.x, position.y, position.z),
+      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+
+  Body* sphere = bodyInterface->CreateBody(sphereSettings);
+
+  bodyInterface->AddBody(sphere->GetID(), EActivation::Activate);
+
+  entity.addComponent<JPH::BodyID>(sphere->GetID());
+
   return entity;
 }
 
@@ -193,6 +232,22 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
 
   // TODO: Add material
   // TODO: Physics and bounding volume
+
+  BoxShapeSettings cubeShapeSettings(Vec3(dimensions.x * 0.5f, dimensions.y * 0.5f, dimensions.z * 0.5f));
+  cubeShapeSettings.SetEmbedded();
+
+  ShapeSettings::ShapeResult cubeShapeResult = cubeShapeSettings.Create();
+  ShapeRefC cubeShape = cubeShapeResult.Get();
+  BodyCreationSettings cubeSettings(
+      cubeShape, RVec3(position.x, position.y, position.z), Quat::sIdentity(),
+      EMotionType::Dynamic, Layers::MOVING);
+
+  Body* cube = bodyInterface->CreateBody(cubeSettings);
+
+  bodyInterface->AddBody(cube->GetID(), EActivation::Activate);
+
+  entity.addComponent<JPH::BodyID>(cube->GetID());
+
   return entity;
 }
 
@@ -211,6 +266,16 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
 
   // TODO: Add material
   // TODO: Physics and bounding volume
+
+  BodyCreationSettings playerSettings(
+      new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
+      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+  
+  Body* player = bodyInterface->CreateBody(playerSettings);
+  
+  bodyInterface->AddBody(player->GetID(), EActivation::Activate);
+  entity.addComponent<JPH::BodyID>(player->GetID());
+
   return entity;
 }
 
@@ -229,6 +294,17 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
 
   // TODO: Add material
   // TODO: Physics and bounding volume
+
+  BodyCreationSettings enemySettings(
+      new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
+      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+
+  Body* enemy = bodyInterface->CreateBody(enemySettings);
+
+  bodyInterface->AddBody(enemy->GetID(), EActivation::Activate);
+
+  entity.addComponent<JPH::BodyID>(enemy->GetID());
+
   return entity;
 }
 
