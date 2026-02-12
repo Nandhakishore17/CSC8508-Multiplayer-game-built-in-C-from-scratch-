@@ -81,13 +81,33 @@ void TestNetworking() {
 		server->UpdateServer();
         client->UpdateClient();
 
-		std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
 	}
 	NetworkBase::Destroy();
 }
 
-bool SetUpServer() {
+GameServer SetUpServer() { 
+	NetworkBase::Initialise();
+	TestPacketReceiver serverReceiver("Server");
 
+	int port = NetworkBase::GetDefaultPort();
+
+	GameServer server = GameServer(port, 2);
+    server.RegisterPacketHandler(String_Message, &serverReceiver);
+
+	return server;
+}
+
+GameClient SetUpClient() { 
+	NetworkBase::Initialise();
+	TestPacketReceiver clientReceiver("Client");
+
+	int port = NetworkBase::GetDefaultPort();
+
+	GameClient client;
+    client.RegisterPacketHandler(String_Message, &clientReceiver);
+
+	return client;
 }
 
 int main() {
@@ -157,15 +177,15 @@ int main() {
 
   TutorialGame g(scene, rendererInterface, physics);
 
-  TestNetworking();
+  //TestNetworking();
 
-  /*while (window->UpdateWindow()) {
+  while (window->UpdateWindow()) {
     float dt = window->GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
     g.UpdateGame(dt);
     renderer.Render();
     Debug::UpdateRenderables(dt);
-  }*/
+  }
 
   return 0;
 }
