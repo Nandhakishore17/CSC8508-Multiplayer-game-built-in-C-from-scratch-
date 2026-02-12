@@ -165,7 +165,6 @@ ecs::Entity TutorialGame::AddFloorToWorld(std::string name,
   entity.addComponent<Rendering::Mesh>(cubeMesh);
 
   // TODO: Add material
-  // TODO: Physics and bounding volume
 
   BoxShapeSettings floorShapeSettings(Vec3(floorSize.x *0.5f, floorSize.y *0.5f, floorSize.z *0.5f));
   floorShapeSettings.SetEmbedded();
@@ -204,7 +203,6 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
   entity.addComponent<Rendering::Mesh>(sphereMesh);
 
   // TODO: Add material
-  // TODO: Physics and bounding volume
 
   BodyCreationSettings sphereSettings(
       new SphereShape(radius), RVec3(position.x, position.y, position.z),
@@ -231,7 +229,6 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
   entity.addComponent<Rendering::Mesh>(cubeMesh);
 
   // TODO: Add material
-  // TODO: Physics and bounding volume
 
   BoxShapeSettings cubeShapeSettings(Vec3(dimensions.x * 0.5f, dimensions.y * 0.5f, dimensions.z * 0.5f));
   cubeShapeSettings.SetEmbedded();
@@ -265,7 +262,6 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
   // TODO: Need function to load a GLTF scene into the ECS
 
   // TODO: Add material
-  // TODO: Physics and bounding volume
 
   BodyCreationSettings playerSettings(
       new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
@@ -293,7 +289,6 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
   entity.addComponent<Rendering::Mesh>(enemyMesh);
 
   // TODO: Add material
-  // TODO: Physics and bounding volume
 
   BodyCreationSettings enemySettings(
       new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
