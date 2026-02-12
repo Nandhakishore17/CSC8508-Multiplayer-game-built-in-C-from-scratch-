@@ -1,5 +1,7 @@
 #include "OGLRenderer.h"
+
 #include "OGLShader.h"
+#include "components/camera.hpp"
 #include "components/transform.hpp"
 #include "scene.hpp"
 
@@ -17,23 +19,61 @@ namespace NCL::Rendering {
           transform.recalculateGlobalTransform();
         });
 
+    std::vector<components::Camera::Uniforms> cameraUniforms;
+
+    for (auto [entity, transform, camera] :
+         activeScene
+             .view<components::Transform, components::PerspectiveCameraZO>()
+             .each()) {
+      Matrix4 invView = transform.getGlobal();
+      Matrix4 view = Matrix::Inverse(invView);
+
+      camera.recalculateProjectionMatrix();
+      const Matrix4& projection = camera.getProjectionMatrix();
+      Matrix4 invProjection = Matrix::Inverse(projection);
+
+      Matrix4 viewProjection = projection * view;
+      Matrix4 invViewProjection = Matrix::Inverse(viewProjection);
+
+      cameraUniforms.push_back(components::Camera::Uniforms{
+          .projectionMatrix = projection,
+          .viewMatrix = view,
+          .viewProjectionMatrix = viewProjection,
+          .invProjectionMatrix = invProjection,
+          .invViewMatrix = invView,
+          .invViewProjectionMatrix = invViewProjection,
+      });
+    }
+
     auto view = activeScene.view<components::Transform, Mesh>();
 
     vao.bind();
     defaultShader->bind();
 
-    for (auto [entity, transform, mesh] : view.each()) {
-      auto modelMatrix = transform.getGlobal();
+    for (size_t i = 0; i < cameraUniforms.size(); ++i) {
 
-      glUniformMatrix4fv(0, 1, GL_FALSE, modelMatrix.array[0]);
+      glUniformMatrix4fv(3, 1, GL_FALSE,
+                         cameraUniforms[i].viewProjectionMatrix.array[0]);
 
-      for (const auto& submesh : mesh.subMeshes) {
-        uintptr_t indexOffset =
-            (submesh.start + mesh.firstIndex) * sizeof(unsigned int);
+      for (auto [entity, transform, mesh] : view.each()) {
+        auto modelMatrix = transform.getGlobal();
 
-        glDrawElementsBaseVertex(GL_TRIANGLES, submesh.count, GL_UNSIGNED_INT,
-                                 std::bit_cast<void*>(indexOffset),
-                                 static_cast<GLint>(mesh.firstVertex));
+        glUniformMatrix4fv(0, 1, GL_FALSE, modelMatrix.array[0]);
+
+        OGL_TRACE("Drawing entity {} with mesh (firstVertex={}, firstIndex={})",
+                  static_cast<size_t>(entity), mesh.firstVertex,
+                  mesh.firstIndex);
+
+        for (const auto& submesh : mesh.subMeshes) {
+          OGL_TRACE("Drawing submesh (start={}, count={})", submesh.start,
+                    submesh.count);
+          uintptr_t indexOffset =
+              (submesh.start + mesh.firstIndex) * sizeof(unsigned int);
+
+          glDrawElementsBaseVertex(GL_TRIANGLES, submesh.count, GL_UNSIGNED_INT,
+                                   std::bit_cast<void*>(indexOffset),
+                                   static_cast<GLint>(mesh.firstVertex));
+        }
       }
     }
 

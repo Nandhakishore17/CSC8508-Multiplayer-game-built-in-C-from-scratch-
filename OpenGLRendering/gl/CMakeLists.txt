@@ -21,3 +21,5 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     opengl32.lib
     NCL::Core
 )
+
+target_compile_definitions(gl PUBLIC RENDERER_LOG_LEVEL=SPDLOG_LEVEL_${RENDERER_LOG_LEVEL})
