@@ -84,6 +84,7 @@ endif()
 add_subdirectory(CSC8503)
 
 add_subdirectory(PS5Starter)
+add_subdirectory(networktest)
 
 if(MSVC)
   set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT PS5Starter)

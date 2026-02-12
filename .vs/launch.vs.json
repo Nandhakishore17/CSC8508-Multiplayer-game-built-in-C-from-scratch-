@@ -8,6 +8,20 @@
       "projectTarget": "PS5Starter.exe (PS5Starter\\Debug\\PS5Starter.exe)",
       "name": "PS5Starter.exe (PS5Starter\\Debug\\PS5Starter.exe)",
       "currentDir": "${workspaceRoot}"
+    },
+    {
+      "type": "default",
+      "project": "CMakeLists.txt",
+      "projectTarget": "testserver.exe (networktest\\Debug\\testserver.exe)",
+      "name": "testserver.exe (networktest\\Debug\\testserver.exe)",
+      "currentDir": "${workspaceRoot}"
+    },
+    {
+      "type": "default",
+      "project": "CMakeLists.txt",
+      "projectTarget": "testclient.exe (networktest\\Debug\\testclient.exe)",
+      "name": "testclient.exe (networktest\\Debug\\testclient.exe)",
+      "currentDir": "${workspaceRoot}"
     }
   ]
 }
