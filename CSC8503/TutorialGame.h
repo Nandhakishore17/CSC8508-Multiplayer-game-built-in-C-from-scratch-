@@ -101,6 +101,8 @@ namespace NCL::CSC8503 {
   private:
     JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-    JPH::JobSystemThreadPool job_system{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, static_cast<int>(std::thread::hardware_concurrency() - 1)};
+    JPH::JobSystemThreadPool jobSystem{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, static_cast<int>(std::thread::hardware_concurrency() - 1)};
+
+    JPH::BodyInterface* bodyInterface;
   };
 } // namespace NCL::CSC8503
