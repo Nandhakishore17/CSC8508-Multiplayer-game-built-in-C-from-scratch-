@@ -25,6 +25,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 
 #include "GameTechRendererInterface.h"
 #include "GameWorld.h"
+#include "MainMenu.h"
 #include "PhysicsSystem.h"
 #include "TutorialGame.h"
 #include "scene.hpp"
@@ -152,12 +153,28 @@ int main() {
 
   GameTechRendererInterface& rendererInterface = renderer;
 
-  TutorialGame g(scene, rendererInterface, physics);
+  MainMenu menu;
+  std::unique_ptr<TutorialGame> game = nullptr;
 
   while (window->UpdateWindow()) {
     float dt = window->GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
-    g.UpdateGame(dt);
+
+    auto state = menu.GetState();
+
+    if (menu.ShouldExit()) {
+      break;
+    }
+
+    if (state == GameState::MainMenu) {
+      menu.Update(dt);
+    } else {
+      if (!game) {
+        game = std::make_unique<TutorialGame>(scene, rendererInterface, physics);
+      }
+      game->UpdateGame(dt);
+    }
+
     renderer.Render();
     Debug::UpdateRenderables(dt);
   }

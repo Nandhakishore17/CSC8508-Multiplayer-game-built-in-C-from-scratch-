@@ -60,4 +60,4 @@ set(RENDERER_LOG_LEVEL DEBUG)
 add_subdirectory(gl)
 
 
-target_link_libraries(${PROJECT_NAME} PUBLIC gl::gl CSC8503::CSC8503)
+target_link_libraries(${PROJECT_NAME} PUBLIC gl::gl CSC8503::CSC8503 imgui::imgui)
