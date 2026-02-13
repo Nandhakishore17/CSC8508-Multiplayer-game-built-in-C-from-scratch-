@@ -44,6 +44,8 @@ namespace NCL::CSC8503 {
 
     void UpdateKeys();
 
+    void SyncPhysicsToTransforms();
+
     void InitWorld();
 
     /*
@@ -56,8 +58,10 @@ namespace NCL::CSC8503 {
 
     void InitSphereGridWorld(int numRows, int numCols, float rowSpacing,
                              float colSpacing, float radius);
-    void InitMixedGridWorld(int numRows, int numCols, float rowSpacing,
-                            float colSpacing);
+    void InitMixedGridWorld(
+        int numRows, int numCols, float rowSpacing, float colSpacing,
+        const Maths::Vector3& origin = Maths::Vector3(0.0f, 10.0f, 0.0f));
+    
     void InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
                            float colSpacing, const Maths::Vector3& cubeDims);
 
