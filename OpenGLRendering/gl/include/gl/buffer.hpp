@@ -4,7 +4,8 @@
 #include "gl/ogl-logger.hpp"
 #include <gl/id.hpp>
 #include <glad/glad.h>
-#include <limits>
+#include <spdlog/fmt/bundled/format.h>
+#include <spdlog/fmt/bundled/ranges.h>
 
 namespace gl {
   class Buffer;
@@ -13,11 +14,10 @@ namespace gl {
     gl::Buffer* buffer = nullptr;
     void* ptr = nullptr;
     GLuint m_size = 0;
-    GLuint m_offset = 0;
 
   public:
     Mapping() = default;
-    Mapping(gl::Buffer* buffer, void* ptr, GLuint size = 0, GLuint offset = 0,
+    Mapping(gl::Buffer* buffer, void* ptr, GLuint size = 0,
             bool persistent = false);
     ~Mapping();
 
@@ -41,9 +41,11 @@ namespace gl {
       return *this;
     }
 
-    bool isValid() const;
+    bool unmap();
 
-    operator bool() const { return ptr != nullptr; }
+    [[nodiscard]] bool isValid() const;
+
+    operator bool() const { return isValid(); }
     explicit operator void*() const;
     [[nodiscard]] void* get() const;
 
@@ -61,9 +63,8 @@ namespace gl {
       return static_cast<const uint8_t*>(element) - ptr;
     }
 
-    bool isPersistent() const;
+    [[nodiscard]] bool isPersistent() const;
     void write(const void* data, GLuint length, GLuint offset = 0) const;
-    void flush(GLuint length, GLuint offset = 0) const;
   };
 
   /// <summary>
@@ -97,7 +98,7 @@ namespace gl {
     /// <summary>
     /// Buffer usage flags.
     /// </summary>
-    enum class Usage {
+    enum class Usage : unsigned int {
       DEFAULT = 0,
       /// <summary>
       /// Allows the buffer to be read from CPU.
@@ -120,6 +121,10 @@ namespace gl {
       /// Makes the driver keep the buffer coherent between CPU and GPU.
       /// </summary>
       COHERENT = GL_MAP_COHERENT_BIT,
+      /// <summary>
+      /// Makes the driver use clientside storage for the buffer.
+      /// </summary>
+      CLIENT_STORAGE = GL_CLIENT_STORAGE_BIT
     };
     using UsageBitFlag = Bitflag<Usage>;
 
@@ -171,7 +176,7 @@ namespace gl {
     /// Buffer mapping flags.
     /// Should not contain flags that were not used during buffer creation.
     /// </summary>
-    enum class Mapping : uint8_t {
+    enum class Mapping : unsigned int {
       /// <summary>
       /// Allow reading from the mapping.
       /// </summary>
@@ -275,7 +280,9 @@ namespace gl {
     /// <summary>
     /// Unmaps the buffer.
     /// </summary>
-    void unmap();
+    bool unmap();
+
+    void flush(GLuint size, GLuint offset = 0) const;
 
     /// <summary>
     /// Set the debug label of this buffer.
@@ -303,7 +310,7 @@ namespace gl {
     /// <param name="data">Pointer to the data to write</param>
     void subData(GLuint offset, GLuint size, const void* data) const;
 
-    enum class BasicTarget {
+    enum class BasicTarget : unsigned long {
       ARRAY = GL_ARRAY_BUFFER,
       ATOMIC_COUNTER = GL_ATOMIC_COUNTER_BUFFER,
       COPY_READ = GL_COPY_READ_BUFFER,
@@ -364,6 +371,49 @@ namespace gl {
     UsageBitFlag m_usage = Usage::DEFAULT;
     std::string m_label;
   };
+
+  inline auto format_as(Bitflag<gl::Buffer::Usage> usage) {
+    std::vector<std::string_view> flags;
+
+    if (usage.has(gl::Buffer::Usage::READ))
+      flags.emplace_back("READ");
+    if (usage.has(gl::Buffer::Usage::WRITE))
+      flags.emplace_back("WRITE");
+    if (usage.has(gl::Buffer::Usage::DYNAMIC))
+      flags.emplace_back("DYNAMIC");
+    if (usage.has(gl::Buffer::Usage::PERSISTENT))
+      flags.emplace_back("PERSISTENT");
+    if (usage.has(gl::Buffer::Usage::COHERENT))
+      flags.emplace_back("COHERENT");
+    if (usage.has(gl::Buffer::Usage::CLIENT_STORAGE))
+      flags.emplace_back("CLIENT_STORAGE");
+
+    return fmt::format("{}", fmt::join(flags, " | "));
+  }
+
+  inline auto format_as(Bitflag<gl::Buffer::Mapping> mapping) {
+    std::vector<std::string_view> flags;
+
+    if (mapping.has(gl::Buffer::Mapping::READ))
+      flags.emplace_back("READ");
+    if (mapping.has(gl::Buffer::Mapping::WRITE))
+      flags.emplace_back("WRITE");
+    if (mapping.has(gl::Buffer::Mapping::PERSISTENT))
+      flags.emplace_back("PERSISTENT");
+    if (mapping.has(gl::Buffer::Mapping::COHERENT))
+      flags.emplace_back("COHERENT");
+    if (mapping.has(gl::Buffer::Mapping::INVALIDATE_BUFFER))
+      flags.emplace_back("INVALIDATE_BUFFER");
+    if (mapping.has(gl::Buffer::Mapping::INVALIDATE_RANGE))
+      flags.emplace_back("INVALIDATE_RANGE");
+    if (mapping.has(gl::Buffer::Mapping::FLUSH_EXPLICIT))
+      flags.emplace_back("FLUSH_EXPLICIT");
+    if (mapping.has(gl::Buffer::Mapping::UNSYNCHRONIZED))
+      flags.emplace_back("UNSYNCHRONIZED");
+
+    return fmt::format("{}", fmt::join(flags, " | "));
+  }
 } // namespace gl
 
 DEFINE_BITFLAG_ENUM_OPERATORS(gl::Buffer::Usage)
+DEFINE_BITFLAG_ENUM_OPERATORS(gl::Buffer::Mapping)

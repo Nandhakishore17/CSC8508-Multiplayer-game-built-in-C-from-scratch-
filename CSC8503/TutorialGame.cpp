@@ -136,7 +136,7 @@ void TutorialGame::InitWorld() {
 
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
-  camTransform.getLocalMut().SetPosition({0, 0, 5});
+  camTransform.getLocalMut().SetPosition({0, 0, -5});
   auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
       components::PerspectiveCamera::PerspectiveParams{
           .fov = 90.f,

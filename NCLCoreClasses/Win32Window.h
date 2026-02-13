@@ -28,7 +28,8 @@ https://research.ncl.ac.uk/game/
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <windows.h>
+
+#include <Windows.h>
 #include "Win32Mouse.h"
 #include "Win32Keyboard.h"
 

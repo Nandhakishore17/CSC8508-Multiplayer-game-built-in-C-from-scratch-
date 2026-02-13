@@ -159,6 +159,9 @@ namespace NCL::Rendering {
     void SetIndices(std::vector<uint32_t> ind) { indices = std::move(ind); }
 
     void SetSubMeshes(const std::vector<SubMesh>& meshes);
+    void SetSubMeshes(std::vector<SubMesh>&& meshes) {
+      subMeshes = std::move(meshes);
+    }
     void SetSubMeshNames(const std::vector<std::string>& newnames);
 
     void SetJointNames(const std::vector<std::string>& newnames);
