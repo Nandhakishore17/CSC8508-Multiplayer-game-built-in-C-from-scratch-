@@ -202,7 +202,7 @@ void TutorialGame::InitWorld() {
 
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
-  camTransform.getLocalMut().SetPosition({15, 10, -40});
+  camTransform.getLocalMut().SetPosition({15, -19, -40});
   auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
       components::PerspectiveCamera::PerspectiveParams{
           .fov = 90.f,
@@ -212,6 +212,8 @@ void TutorialGame::InitWorld() {
   InitMixedGridWorld(10, 10, 3.5f, 3.5f, Vector3(0.0f, 50.0f, -15.0f));
 
   InitDefaultFloor();
+
+  physics.OptimizeBroadPhase();
 }
 
 /*
