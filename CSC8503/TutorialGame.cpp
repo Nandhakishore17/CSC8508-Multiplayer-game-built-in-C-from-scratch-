@@ -209,7 +209,7 @@ void TutorialGame::InitWorld() {
           .aspect = Window::GetWindow()->GetScreenAspect(),
       });
 
-  InitMixedGridWorld(10, 10, 3.5f, 3.5f, Vector3(0.0f, 50.0f, -15.0f));
+  InitMixedGridWorld(10, 10, 2, 3.5f, 3.5f, 3.5f, Vector3(0.0f, 50.0f, -15.0f));
 
   InitDefaultFloor();
 
@@ -279,6 +279,9 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
   sphereSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   sphereSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+
+  //bounciness
+  sphereSettings.mRestitution = 0.75f;
 
   Body* sphere = bodyInterface->CreateBody(sphereSettings);
 
@@ -407,8 +410,8 @@ void TutorialGame::InitSphereGridWorld(int numRows, int numCols,
   AddFloorToWorld("Floor", Vector3(0, -2, 0));
 }
 
-void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
-                                      float rowSpacing, float colSpacing,
+void TutorialGame::InitMixedGridWorld(int numRows, int numCols, int numLayers,
+                                      float rowSpacing, float colSpacing, float layerSpacing,
                                       const Vector3& origin) {
   float sphereRadius = 1.0f;
   Vector3 cubeDims = Vector3(1, 1, 1);
@@ -417,15 +420,19 @@ void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
   float startX = origin.x - (numCols - 1) * colSpacing * 0.5f;
   float startZ = origin.z - (numRows - 1) * rowSpacing * 0.5f;
 
-  for (int x = 0; x < numCols; ++x) {
-    for (int z = 0; z < numRows; ++z) {
-      // Use startX/startZ and origin.y so the grid is placed at the requested origin
-      Vector3 position = Vector3(startX + x * colSpacing, origin.y, startZ + z * rowSpacing);
+  for (int y = 0; y < numLayers; ++y) {
+    for (int x = 0; x < numCols; ++x) {
+      for (int z = 0; z < numRows; ++z) {
+        // Use startX/startZ and origin.y so the grid is placed at the requested
+        // origin
+        Vector3 position =
+            Vector3(startX + x * colSpacing, origin.y + y * layerSpacing, startZ + z * rowSpacing);
 
-      if (rand() % 2) {
-        AddCubeToWorld("Cube", position, cubeDims);
-      } else {
-        AddSphereToWorld("Sphere", position, sphereRadius);
+        if (rand() % 2) {
+          AddCubeToWorld("Cube", position, cubeDims);
+        } else {
+          AddSphereToWorld("Sphere", position, sphereRadius);
+        }
       }
     }
   }
