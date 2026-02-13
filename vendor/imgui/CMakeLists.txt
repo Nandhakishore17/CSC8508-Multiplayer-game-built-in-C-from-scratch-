@@ -31,6 +31,16 @@ if (ENABLE_VULKAN)
   )
 endif()
 
+if (WIN32)
+  target_sources(ktimgui PRIVATE
+    imgui/backends/imgui_impl_opengl3.cpp
+    imgui/backends/imgui_impl_win32.cpp
+  )
+  target_include_directories(ktimgui PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/imgui/backends
+  )
+endif()
+
 # Disable warnings
 target_compile_options(ktimgui PRIVATE
   $<$<CXX_COMPILER_ID:MSVC>:/W0>

@@ -11,6 +11,10 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include "Mesh.h"
 #include "OGLShader.h"
 
+#include "imgui.h"
+#include "imgui_impl_opengl3.h"
+#include "imgui_impl_win32.h"
+
 #ifndef NDEBUG
 #include <filesystem>
 #endif
@@ -287,9 +291,26 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
                    offsetof(MeshData::SkinnedVertex, skinWeight), 0);
   vao.attribFormat(7, 4, GL_INT, GL_FALSE,
                    offsetof(MeshData::SkinnedVertex, skinIndex), 0);
+
+  IMGUI_CHECKVERSION();
+  ImGui::CreateContext();
+  ImGuiIO& io = ImGui::GetIO();
+  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  ImGui::StyleColorsDark();
+
+#ifdef _WIN32
+  Win32Code::Win32Window* win32Window = (Win32Code::Win32Window*)&w;
+  ImGui_ImplWin32_Init(win32Window->GetHandle());
+#endif
+  ImGui_ImplOpenGL3_Init("#version 460");
 }
 
 Renderer::~Renderer() {
+  ImGui_ImplOpenGL3_Shutdown();
+#ifdef _WIN32
+  ImGui_ImplWin32_Shutdown();
+#endif
+  ImGui::DestroyContext();
 #ifdef _WIN32
   DestroyWithWin32();
 #endif

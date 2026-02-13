@@ -3,9 +3,20 @@
 #include "components/transform.hpp"
 #include "scene.hpp"
 
+#include "imgui.h"
+#include "imgui_impl_opengl3.h"
+#include "imgui_impl_win32.h"
+
 namespace NCL::Rendering {
   void Renderer::BeginFrame() {
-    // TODO: Start IMGUI frame here
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+  }
+
+  void Renderer::RenderImGui() {
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
   }
 
   void Renderer::Render() {
@@ -37,6 +48,7 @@ namespace NCL::Rendering {
       }
     }
 
+    RenderImGui();
     ::SwapBuffers(deviceContext);
   }
 } // namespace NCL::Rendering

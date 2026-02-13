@@ -55,6 +55,7 @@ namespace NCL::Rendering {
 
     void BeginFrame() final;
     void Render() final;
+    void RenderImGui();
 
     std::vector<Rendering::Mesh>
     LoadMeshes(const std::vector<std::string>& names) final;
