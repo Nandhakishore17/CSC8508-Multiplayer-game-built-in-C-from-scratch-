@@ -13,7 +13,7 @@ target_sources(testserver
   PUBLIC
   FILE_SET HEADERS
   PRIVATE
-  main.cpp)
+  main.cpp "Netcode.cpp" "Netcode.h")
 
 target_link_libraries(testserver
   PRIVATE
@@ -26,7 +26,7 @@ target_sources(testclient
   PUBLIC
   FILE_SET HEADERS
   PRIVATE
- "testclient.cpp")
+ "testclient.cpp" "Netcode.cpp" "Netcode.h")
 
 target_link_libraries(testclient
   PRIVATE
