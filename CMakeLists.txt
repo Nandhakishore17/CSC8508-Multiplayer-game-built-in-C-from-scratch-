@@ -73,6 +73,8 @@ add_subdirectory(ecs)
 
 add_subdirectory(CSC8503CoreClasses)
 
+add_subdirectory(Physics)
+
 if(PS5)
   add_subdirectory(PS5Core)
 elseif(USEVULKAN)
