@@ -5,9 +5,41 @@
 #include <iostream>
 #include <NetworkedGame.h>
 
-class Netcode {
+class TestPacketReceiver : public PacketReceiver {
 public:
-  GameServer SetUpServer(TestPacketReceiver* serverReceiver);
-  GameClient SetUpClient(TestPacketReceiver* clientReceiver);
-  void TestSetUpNetworking();
+  TestPacketReceiver(std::string name) { this->name = name; }
+
+  void ReceivePacket(int type, GamePacket* payload, int source) {
+    if (type == String_Message) {
+      StringPacket* realPacket = (StringPacket*)payload;
+
+      std::string msg = realPacket->GetStringFromData();
+
+      std::cout << name << " - received message: " << msg << std::endl;
+    }
+  }
+
+protected:
+  std::string name;
+};
+
+class ClientWrapper {
+public:
+  ClientWrapper(std::string name);
+  bool AttemptConnection();
+  void Update();
+protected:
+    int port;
+    GameClient client;
+    TestPacketReceiver* packetReceiver;
+};
+
+class ServerWrapper {
+public:
+  ServerWrapper(std::string name);
+  void Update();
+protected:
+    int port;
+    GameServer server;
+    TestPacketReceiver* packetReceiver;
 };

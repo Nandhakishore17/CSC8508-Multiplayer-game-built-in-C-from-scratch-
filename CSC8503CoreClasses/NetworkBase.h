@@ -2,6 +2,8 @@
 struct _ENetHost;
 struct _ENetPeer;
 struct _ENetEvent;
+#include <map>
+#include <string>
 
 enum BasicNetworkMessages {
 	None,
