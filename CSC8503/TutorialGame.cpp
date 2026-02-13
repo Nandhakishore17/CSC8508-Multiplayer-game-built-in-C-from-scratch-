@@ -276,6 +276,10 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
       new SphereShape(radius), RVec3(position.x, position.y, position.z),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
 
+  sphereSettings.mOverrideMassProperties =
+      EOverrideMassProperties::CalculateInertia;
+  sphereSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+
   Body* sphere = bodyInterface->CreateBody(sphereSettings);
 
   bodyInterface->AddBody(sphere->GetID(), EActivation::Activate);
@@ -307,6 +311,9 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
       cubeShape, RVec3(position.x, position.y, position.z), Quat::sIdentity(),
       EMotionType::Dynamic, Layers::MOVING);
 
+  cubeSettings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
+  cubeSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+
   Body* cube = bodyInterface->CreateBody(cubeSettings);
 
   bodyInterface->AddBody(cube->GetID(), EActivation::Activate);
@@ -335,6 +342,10 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
       new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
   
+  playerSettings.mOverrideMassProperties =
+      EOverrideMassProperties::CalculateInertia;
+  playerSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+
   Body* player = bodyInterface->CreateBody(playerSettings);
   
   bodyInterface->AddBody(player->GetID(), EActivation::Activate);
@@ -361,6 +372,10 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
   BodyCreationSettings enemySettings(
       new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+
+  enemySettings.mOverrideMassProperties =
+      EOverrideMassProperties::CalculateInertia;
+  enemySettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
 
   Body* enemy = bodyInterface->CreateBody(enemySettings);
 
