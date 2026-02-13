@@ -112,6 +112,32 @@ void TutorialGame::UpdateGame(float dt) {
   const int cCollisionSteps = 1;
 
   physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+
+  SyncPhysicsToTransforms();
+}
+
+// iterate ECS entities with a Jolt BodyID
+void TutorialGame::SyncPhysicsToTransforms() {
+  ecs::Ecs& registry = scene.getEcs();
+
+  auto view = registry.view<JPH::BodyID, components::Transform>();
+
+  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
+    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
+    if (!lock.Succeeded()) {
+      return;
+    }
+
+    const JPH::Body& body = lock.GetBody();
+
+    JPH::Vec3 jPos = body.GetPosition();
+    JPH::Quat jRot = body.GetRotation();
+
+    compTransform.getLocalMut()
+        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
+        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
+                                               jRot.GetZ(), jRot.GetW()));
+  });
 }
 
 void TutorialGame::UpdateKeys() {
@@ -123,8 +149,10 @@ void TutorialGame::UpdateKeys() {
     useGravity = !useGravity; // Toggle gravity!
     if (useGravity) {
       physics.SetGravity({0, -9.81f, 0});
+      std::printf("[TutorialGame] Gravity enabled\n");
     } else {
       physics.SetGravity({0, 0, 0});
+      std::printf("[TutorialGame] Gravity disabled\n");
     }
   }
 }
@@ -134,16 +162,19 @@ void TutorialGame::InitWorld() {
 
   bodyInterface = &physics.GetBodyInterface();
 
+  physics.SetGravity({0.0f, -9.81f, 0.0f});
+  useGravity = false;
+
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
-  camTransform.getLocalMut().SetPosition({0, 0, -5});
+  camTransform.getLocalMut().SetPosition({15, 10, -40});
   auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
       components::PerspectiveCamera::PerspectiveParams{
           .fov = 90.f,
           .aspect = Window::GetWindow()->GetScreenAspect(),
       });
 
-  InitMixedGridWorld(10, 10, 3.5f, 3.5f);
+  InitMixedGridWorld(10, 10, 3.5f, 3.5f, Vector3(0.0f, 50.0f, -15.0f));
 
   InitDefaultFloor();
 }
@@ -325,13 +356,19 @@ void TutorialGame::InitSphereGridWorld(int numRows, int numCols,
 }
 
 void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
-                                      float rowSpacing, float colSpacing) {
+                                      float rowSpacing, float colSpacing,
+                                      const Vector3& origin) {
   float sphereRadius = 1.0f;
   Vector3 cubeDims = Vector3(1, 1, 1);
 
+  // Center the grid about origin.x / origin.z
+  float startX = origin.x - (numCols - 1) * colSpacing * 0.5f;
+  float startZ = origin.z - (numRows - 1) * rowSpacing * 0.5f;
+
   for (int x = 0; x < numCols; ++x) {
     for (int z = 0; z < numRows; ++z) {
-      Vector3 position = Vector3(x * colSpacing, 10.0f, z * rowSpacing);
+      // Use startX/startZ and origin.y so the grid is placed at the requested origin
+      Vector3 position = Vector3(startX + x * colSpacing, origin.y, startZ + z * rowSpacing);
 
       if (rand() % 2) {
         AddCubeToWorld("Cube", position, cubeDims);
