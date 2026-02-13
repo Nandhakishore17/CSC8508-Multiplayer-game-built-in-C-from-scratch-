@@ -30,6 +30,8 @@ using namespace JPH::literals;
 
 using namespace std;
 
+class MyContactListener;
+
 namespace NCL::CSC8503 {
   class TutorialGame {
   public:
@@ -108,5 +110,7 @@ namespace NCL::CSC8503 {
     JPH::JobSystemThreadPool jobSystem{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, static_cast<int>(std::thread::hardware_concurrency() - 1)};
 
     JPH::BodyInterface* bodyInterface;
+
+    MyContactListener* contactListener;
   };
 } // namespace NCL::CSC8503
