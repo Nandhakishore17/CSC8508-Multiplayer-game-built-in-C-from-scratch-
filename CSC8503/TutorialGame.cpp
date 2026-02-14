@@ -5,6 +5,7 @@
 #include "TextureLoader.h"
 
 #include "components/camera.hpp"
+#include "components/color.hpp"
 #include "components/transform.hpp"
 
 #include "OrientationConstraint.h"
@@ -204,7 +205,8 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
 }
 
 void TutorialGame::InitDefaultFloor() {
-  AddFloorToWorld("Floor", Vector3(0, -20, 0));
+  auto e = AddFloorToWorld("Floor", Vector3(0, -20, 0));
+  e.addComponent<components::Color>(NCL::Maths::Vector4{0.2f, 0.8f, 0.2f, 1.f});
 }
 
 void TutorialGame::InitGameExamples() {

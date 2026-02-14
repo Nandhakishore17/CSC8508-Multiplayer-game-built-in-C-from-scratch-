@@ -2,6 +2,7 @@
 
 #include "OGLShader.h"
 #include "components/camera.hpp"
+#include "components/color.hpp"
 #include "components/transform.hpp"
 #include "scene.hpp"
 
@@ -66,10 +67,18 @@ namespace NCL::Rendering {
       glUniformMatrix4fv(3, 1, GL_FALSE,
                          cameraUniforms[i].viewProjectionMatrix.array[0]);
 
-      for (auto [entity, transform, mesh] : view.each()) {
+      for (auto [eId, transform, mesh] : view.each()) {
+        ecs::Entity entity{eId, activeScene.getEcs()};
         auto modelMatrix = transform.getGlobal();
 
         glUniformMatrix4fv(0, 1, GL_FALSE, modelMatrix.array[0]);
+
+        if (entity.hasAllComponents<components::Color>()) {
+          const auto& color = entity.getComponents<components::Color>().color;
+          glUniform4fv(4, 1, &color.x);
+        } else {
+          glUniform4f(4, 1.0f, 1.0f, 1.0f, 1.0f);
+        }
 
         OGL_TRACE("Drawing entity {} with mesh (firstVertex={}, firstIndex={})",
                   static_cast<size_t>(entity), mesh.firstVertex,
