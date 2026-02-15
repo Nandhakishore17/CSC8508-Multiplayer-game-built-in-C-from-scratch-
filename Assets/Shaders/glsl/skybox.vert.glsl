@@ -2,7 +2,7 @@
 
 layout(location = 0) in vec3 position;
 
-layout(location = 3) uniform mat4 viewProjection;
+layout(location = 4) uniform mat4 viewProjection;
 
 layout(location = 0) out vec3 v_texCoord;
 

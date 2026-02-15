@@ -10,9 +10,7 @@ layout(location = 6) in vec4 skinWeight;
 layout(location = 7) in ivec4 skinIndex;
 
 layout(location = 0) uniform mat4 model;
-layout(location = 1) uniform mat4 projection;
-layout(location = 2) uniform mat4 view;
-layout(location = 3) uniform mat4 viewProjection;
+layout(location = 4) uniform mat4 viewProjection;
 
 layout(location = 0) out V2F {
   vec4 color;
@@ -28,6 +26,6 @@ void main() {
 
   v2f.color = color;
   v2f.uv = vec2(u, v);
-  v2f.normal = normalMatrix * normal;
+  v2f.normal = mat3(transpose(inverse(model))) * normal;
   v2f.tangent = tangent;
 }
