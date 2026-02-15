@@ -1,4 +1,5 @@
 #include "OGLRenderer.h"
+
 #include "OGLShader.h"
 #include "components/camera.hpp"
 #include "components/color.hpp"
@@ -71,15 +72,29 @@ namespace NCL::Rendering {
         ecs::Entity entity{eId, activeScene.getEcs()};
         auto modelMatrix = transform.getGlobal();
 
-      glUniformMatrix4fv(0, 1, GL_FALSE, modelMatrix.array[0]);
+        glUniformMatrix4fv(0, 1, GL_FALSE, modelMatrix.array[0]);
 
-      for (const auto& submesh : mesh.subMeshes) {
-        uintptr_t indexOffset =
-            (submesh.start + mesh.firstIndex) * sizeof(unsigned int);
+        if (entity.hasAllComponents<components::Color>()) {
+          const auto& color = entity.getComponents<components::Color>().color;
+          glUniform4fv(4, 1, &color.x);
+        } else {
+          glUniform4f(4, 1.0f, 1.0f, 1.0f, 1.0f);
+        }
 
-        glDrawElementsBaseVertex(GL_TRIANGLES, submesh.count, GL_UNSIGNED_INT,
-                                 std::bit_cast<void*>(indexOffset),
-                                 static_cast<GLint>(mesh.firstVertex));
+        OGL_TRACE("Drawing entity {} with mesh (firstVertex={}, firstIndex={})",
+                  static_cast<size_t>(entity), mesh.firstVertex,
+                  mesh.firstIndex);
+
+        for (const auto& submesh : mesh.subMeshes) {
+          OGL_TRACE("Drawing submesh (start={}, count={})", submesh.start,
+                    submesh.count);
+          uintptr_t indexOffset =
+              (submesh.start + mesh.firstIndex) * sizeof(unsigned int);
+
+          glDrawElementsBaseVertex(GL_TRIANGLES, submesh.count, GL_UNSIGNED_INT,
+                                   std::bit_cast<void*>(indexOffset),
+                                   static_cast<GLint>(mesh.firstVertex));
+        }
       }
     }
 

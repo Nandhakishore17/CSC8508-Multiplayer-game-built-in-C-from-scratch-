@@ -5,6 +5,7 @@
 #include "TextureLoader.h"
 
 #include "components/camera.hpp"
+#include "components/color.hpp"
 #include "components/transform.hpp"
 
 #include "OrientationConstraint.h"
@@ -93,7 +94,7 @@ void TutorialGame::InitWorld() {
 
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
-  camTransform.getLocalMut().SetPosition({0, 0, 5});
+  camTransform.getLocalMut().SetPosition({0, 0, -5});
   auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
       components::PerspectiveCamera::PerspectiveParams{
           .fov = 90.f,
@@ -204,7 +205,8 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
 }
 
 void TutorialGame::InitDefaultFloor() {
-  AddFloorToWorld("Floor", Vector3(0, -20, 0));
+  auto e = AddFloorToWorld("Floor", Vector3(0, -20, 0));
+  e.addComponent<components::Color>(NCL::Maths::Vector4{0.2f, 0.8f, 0.2f, 1.f});
 }
 
 void TutorialGame::InitGameExamples() {

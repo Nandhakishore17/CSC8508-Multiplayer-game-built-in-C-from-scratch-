@@ -127,7 +127,7 @@ bool MshLoader::LoadMesh(const std::string& filename,
       vector<SubMesh> subMeshes;
       ReadSubMeshes(file, numMeshes, subMeshes);
 
-      destinationMesh.SetSubMeshes(subMeshes);
+      destinationMesh.SetSubMeshes(std::move(subMeshes));
     } break;
     case GeometryChunkTypes::SubMeshNames: {
       std::vector<std::string> subMeshNames;

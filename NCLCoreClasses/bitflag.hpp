@@ -58,13 +58,12 @@ struct Bitflag {
     return *this;
   }
 
-  constexpr inline operator bool() const { return flags != 0; }
   constexpr inline bool operator!() const { return flags == 0; }
 
   [[nodiscard]] constexpr inline bool any() const { return flags != 0; }
 
-  constexpr explicit inline operator Underlying() const { return flags; }
-  constexpr explicit inline operator T() const { return static_cast<T>(flags); }
+  constexpr inline operator Underlying() const { return flags; }
+  constexpr inline operator T() const { return static_cast<T>(flags); }
 
   constexpr inline T as_enum() const { return static_cast<T>(flags); }
 

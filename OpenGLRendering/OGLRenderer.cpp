@@ -10,6 +10,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 
 #include "Mesh.h"
 #include "OGLShader.h"
+#include "gl/fence.hpp"
 
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
@@ -42,7 +43,7 @@ Rendering::SharedShader Renderer::LoadShader(const std::string& vertex,
 
 std::vector<Rendering::Mesh>
 Renderer::LoadMeshes(const std::vector<std::string>& names) {
-  std::vector<MeshData> meshData;
+  std::vector<MeshData> meshData{};
 
   for (const auto& name : names) {
 #ifndef NDEBUG
@@ -59,11 +60,13 @@ Renderer::LoadMeshes(const std::vector<std::string>& names) {
                ext, name);
 #endif
 
-    MeshData m;
+    MeshData m{};
     OGL_ASSERT(MshLoader::LoadMesh(name, m), "Failed to load mesh {}", name);
 
     meshData.emplace_back(std::move(m));
   }
+
+  OGL_ASSERT(!meshData.empty(), "No valid meshes to load!");
 
   return LoadMeshes(meshData);
 }
@@ -100,11 +103,17 @@ Renderer::LoadMeshes(const std::vector<MeshData>& meshData) {
   std::vector<Mesh> meshes;
   meshes.reserve(meshData.size());
 
+  OGL_DEBUG("Copying {} meshes to staging buffer", meshData.size());
+
   gl::Buffer stagingBuffer{meshVerticesSize + meshIndicesSize, nullptr,
                            gl::Buffer::Usage::WRITE |
                                gl::Buffer::Usage::DYNAMIC};
+  stagingBuffer.label("Mesh Staging Buffer");
+
   {
-    auto mapping = stagingBuffer.map(gl::Buffer::Mapping::WRITE);
+    auto mapping = stagingBuffer.map(gl::Buffer::Mapping::WRITE |
+                                     gl::Buffer::Mapping::INVALIDATE_BUFFER |
+                                     gl::Buffer::Mapping::FLUSH_EXPLICIT);
     MeshData::SkinnedVertex* vertexMapping =
         mapping.as<MeshData::SkinnedVertex>();
     uint32_t* indexMapping = mapping.as<uint32_t>(meshVerticesSize);
@@ -112,16 +121,22 @@ Renderer::LoadMeshes(const std::vector<MeshData>& meshData) {
     GLuint firstVertex = buffers.vertexEnd / sizeof(MeshData::SkinnedVertex);
     GLuint firstIndex = buffers.indexEnd / sizeof(uint32_t);
 
-    for (const auto& mesh : meshData) {
-      auto& vertices = mesh.GetVertexData();
+    for (const auto& data : meshData) {
+      auto& vertices = data.GetVertexData();
       GLuint vSize = vertices.size() * sizeof(MeshData::SkinnedVertex);
       memcpy(vertexMapping, vertices.data(), vSize);
 
-      auto& indices = mesh.GetIndexData();
+      auto& indices = data.GetIndexData();
       GLuint iSize = indices.size() * sizeof(unsigned int);
       memcpy(indexMapping, indices.data(), iSize);
 
-      auto submeshes = mesh.GetSubMeshes();
+      OGL_DEBUG("Copied mesh ({} [{}] vertices, {} [{}] indices) to staging "
+                "buffer at "
+                "offsets (vertex={}, index={})",
+                vertices.size(), vSize, indices.size(), iSize, firstVertex,
+                firstIndex);
+
+      std::vector<Rendering::SubMesh> submeshes = data.GetSubMeshes();
       if (submeshes.empty()) {
         submeshes.emplace_back(0, indices.size());
       }
@@ -134,12 +149,20 @@ Renderer::LoadMeshes(const std::vector<MeshData>& meshData) {
       firstVertex += vertices.size();
       firstIndex += indices.size();
     }
+
+    OGL_ASSERT(mapping.unmap(), "Failed to unmap staging buffer");
   }
+
+  glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT | GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
+  gl::Fence fence{};
+  fence.wait();
 
   stagingBuffer.copyTo(buffers.vertices, 0, buffers.vertexEnd,
                        meshVerticesSize);
   stagingBuffer.copyTo(buffers.indices, meshVerticesSize, buffers.indexEnd,
                        meshIndicesSize);
+  fence.reset();
+  fence.wait();
 
   buffers.vertexEnd += meshVerticesSize;
   buffers.indexEnd += meshIndicesSize;

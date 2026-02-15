@@ -1,7 +1,7 @@
 #version 460
 
 layout(location = 0) in V2F {
-  vec4 colour;
+  vec4 color;
   vec2 uv;
   vec3 normal;
   vec4 tangent;
