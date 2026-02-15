@@ -28,6 +28,6 @@ void main() {
 
   v2f.color = color;
   v2f.uv = vec2(u, v);
-  v2f.normal = normal;
+  v2f.normal = normalMatrix * normal;
   v2f.tangent = tangent;
 }

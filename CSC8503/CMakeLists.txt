@@ -8,6 +8,7 @@ set(Header_Files
     "NetworkedGame.h"
     "NetworkPlayer.h"
     "StateGameObject.h"
+    "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
 )
@@ -22,6 +23,7 @@ set(Source_Files
     "NetworkedGame.cpp"
     "NetworkPlayer.cpp"
     "StateGameObject.cpp"
+    "TestGame.cpp"
     "TutorialGame.cpp"
 )
 set(All_Source_Files

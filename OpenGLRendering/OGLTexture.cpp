@@ -100,9 +100,10 @@ UniqueOGLTexture OGLTexture::LoadCubemap(
 	glBindTexture(GL_TEXTURE_CUBE_MAP, tex->GetObjectID());
 
 	GLenum type = channels[0] == 4 ? GL_RGBA : GL_RGB;
+	GLenum internalFormat = channels[0] == 4 ? GL_SRGB8_ALPHA8 : GL_SRGB8;
 
 	for (int i = 0; i < 6; ++i) {
-		glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, width[i], height[i], 0, type, GL_UNSIGNED_BYTE, texData[i]);
+		glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, internalFormat, width[i], height[i], 0, type, GL_UNSIGNED_BYTE, texData[i]);
 	}
 
 	glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
