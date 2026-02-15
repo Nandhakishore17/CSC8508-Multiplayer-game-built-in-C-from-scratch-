@@ -168,8 +168,28 @@ int main() {
       break;
     }
 
+    // ESC toggles pause when in gameplay
+    if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
+      if (state == GameState::TestMode) {
+        menu.TogglePause(GameState::TestMode);
+      } else if (state == GameState::Playing) {
+        menu.TogglePause(GameState::Playing);
+      } else if (state == GameState::Paused) {
+        menu.TogglePause(GameState::Paused);
+      }
+    }
+
+    // Re-read state after potential toggle
+    state = menu.GetState();
+
     if (state == GameState::MainMenu) {
+      // Destroy game instances when returning to menu
+      game.reset();
+      testGame.reset();
       menu.Update(dt);
+    } else if (state == GameState::Paused) {
+      // Game is paused: render the scene but don't update game logic
+      menu.UpdatePauseMenu(dt);
     } else if (state == GameState::TestMode) {
       if (!testGame) {
         game.reset();

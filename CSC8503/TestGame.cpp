@@ -143,6 +143,8 @@ void TestGame::InitWorld() {
       .gravityScale = settings::Player::GravityScale,
       .linearDamping = settings::Physics::LinearDamping,
       .groundY = settings::Player::GroundY,
+      .groundHalfExtentX = settings::World::FloorHalfX,
+      .groundHalfExtentZ = settings::World::FloorHalfZ,
       .grounded = true,
   });
   playerEntity.addComponent<components::BoxCollider>(components::BoxCollider{
@@ -220,6 +222,8 @@ void TestGame::SpawnRandomObjects() {
         .linearDamping = settings::Physics::LinearDamping,
         .friction = settings::Physics::ObjectFriction,
         .groundY = groundY,
+        .groundHalfExtentX = settings::World::FloorHalfX,
+        .groundHalfExtentZ = settings::World::FloorHalfZ,
         .grounded = true,
     });
     e.addComponent<components::BoxCollider>(components::BoxCollider{
@@ -261,6 +265,8 @@ void TestGame::SpawnRandomObjects() {
         .linearDamping = settings::Physics::LinearDamping,
         .friction = settings::Physics::ObjectFriction,
         .groundY = groundY,
+        .groundHalfExtentX = settings::World::FloorHalfX,
+        .groundHalfExtentZ = settings::World::FloorHalfZ,
         .grounded = true,
     });
     e.addComponent<components::BoxCollider>(components::BoxCollider{
@@ -332,10 +338,8 @@ void TestGame::UpdatePhysics(float dt) {
                          components::SimplePhysics>();
 
   for (auto [eId, transform, vel, phys] : view.each()) {
-    // Gravity
-    if (!phys.grounded) {
-      vel.linear.y += settings::Physics::Gravity * phys.gravityScale * dt;
-    }
+    // Gravity (always applied; ground clamp prevents falling through)
+    vel.linear.y += settings::Physics::Gravity * phys.gravityScale * dt;
 
     // Air damping (frame-rate independent)
     float damping = powf(phys.linearDamping, dt);
@@ -356,8 +360,10 @@ void TestGame::UpdatePhysics(float dt) {
     pos.y += vel.linear.y * dt;
     pos.z += vel.linear.z * dt;
 
-    // Ground collision
-    if (pos.y <= phys.groundY) {
+    // Ground collision (only when within floor X/Z bounds)
+    bool overFloor = (fabsf(pos.x) <= phys.groundHalfExtentX) &&
+                     (fabsf(pos.z) <= phys.groundHalfExtentZ);
+    if (overFloor && pos.y <= phys.groundY) {
       pos.y = phys.groundY;
       vel.linear.y = 0;
       phys.grounded = true;
