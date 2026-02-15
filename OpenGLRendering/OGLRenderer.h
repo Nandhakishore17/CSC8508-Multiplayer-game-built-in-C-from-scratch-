@@ -8,6 +8,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 #pragma once
 #include "GLTFLoader.h"
 #include "GameTechRendererInterface.h"
+#include "OGLTexture.h"
 #include "RendererBase.h"
 #include "gl/vao.hpp"
 
@@ -112,6 +113,12 @@ namespace NCL::Rendering {
     gl::Vao vao = gl::Vao::uninitialized();
 
     std::shared_ptr<OGLShader> defaultShader;
+
+    // Skybox
+    UniqueOGLTexture skyboxCubemap = nullptr;
+    std::shared_ptr<OGLShader> skyboxShader = nullptr;
+    GLuint skyboxVAO = 0;
+    GLuint skyboxVBO = 0;
 
   private:
     bool initState;

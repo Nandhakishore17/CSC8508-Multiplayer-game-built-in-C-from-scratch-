@@ -27,6 +27,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "GameWorld.h"
 #include "MainMenu.h"
 #include "PhysicsSystem.h"
+#include "TestGame.h"
 #include "TutorialGame.h"
 #include "scene.hpp"
 
@@ -154,6 +155,7 @@ int main() {
 
   MainMenu menu;
   std::unique_ptr<TutorialGame> game = nullptr;
+  std::unique_ptr<TestGame> testGame = nullptr;
 
   while (window->UpdateWindow()) {
     float dt = window->GetTimer().GetTimeDeltaSeconds();
@@ -167,9 +169,18 @@ int main() {
 
     if (state == GameState::MainMenu) {
       menu.Update(dt);
+    } else if (state == GameState::TestMode) {
+      if (!testGame) {
+        game.reset();
+        testGame =
+            std::make_unique<TestGame>(scene, rendererInterface, physics);
+      }
+      testGame->UpdateGame(dt);
     } else {
       if (!game) {
-        game = std::make_unique<TutorialGame>(scene, rendererInterface, physics);
+        testGame.reset();
+        game =
+            std::make_unique<TutorialGame>(scene, rendererInterface, physics);
       }
       game->UpdateGame(dt);
     }
