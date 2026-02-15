@@ -69,7 +69,9 @@ namespace NCL::Rendering {
     std::vector<uint32_t>
     LoadMaterialLayers(const std::vector<GLTFMaterialLayer>& names);
 
-    SharedTexture LoadTexture(const std::string& name) final { return nullptr; }
+    SharedTexture LoadTexture(const std::string& name) final {
+      return OGLTexture::TextureFromFile(name);
+    }
     Rendering::SharedShader LoadShader(const std::string& vertex,
                                        const std::string& fragment) final;
 

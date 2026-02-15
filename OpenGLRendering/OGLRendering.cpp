@@ -3,6 +3,7 @@
 #include "OGLShader.h"
 #include "components/camera.hpp"
 #include "components/color.hpp"
+#include "components/lights.hpp"
 #include "components/transform.hpp"
 #include "scene.hpp"
 
@@ -63,9 +64,23 @@ namespace NCL::Rendering {
     vao.bind();
     defaultShader->bind();
 
+    // Upload first directional light found in the scene
+    {
+      Vector3 lightDir(0.f, -1.f, 0.f);
+      Vector3 lightCol(1.f, 1.f, 1.f);
+      for (auto [e, dl] :
+           activeScene.view<components::DirectionalLight>().each()) {
+        lightDir = dl.direction;
+        lightCol = dl.color * dl.intensity;
+        break;
+      }
+      glUniform3fv(9, 1, &lightDir.x);
+      glUniform3fv(10, 1, &lightCol.x);
+    }
+
     for (size_t i = 0; i < cameraUniforms.size(); ++i) {
 
-      glUniformMatrix4fv(3, 1, GL_FALSE,
+      glUniformMatrix4fv(4, 1, GL_FALSE,
                          cameraUniforms[i].viewProjectionMatrix.array[0]);
 
       for (auto [eId, transform, mesh] : view.each()) {
@@ -76,9 +91,9 @@ namespace NCL::Rendering {
 
         if (entity.hasAllComponents<components::Color>()) {
           const auto& color = entity.getComponents<components::Color>().color;
-          glUniform4fv(4, 1, &color.x);
+          glUniform4fv(8, 1, &color.x);
         } else {
-          glUniform4f(4, 1.0f, 1.0f, 1.0f, 1.0f);
+          glUniform4f(8, 1.0f, 1.0f, 1.0f, 1.0f);
         }
 
         OGL_TRACE("Drawing entity {} with mesh (firstVertex={}, firstIndex={})",
@@ -96,7 +111,35 @@ namespace NCL::Rendering {
                                    static_cast<GLint>(mesh.firstVertex));
         }
       }
+
+      // Skybox pass
+      if (skyboxShader && skyboxCubemap) {
+        glDepthFunc(GL_LEQUAL);
+
+        skyboxShader->bind();
+
+        // Strip translation from the view matrix so the skybox stays at infinity
+        Matrix4 skyView = cameraUniforms[i].viewMatrix;
+        skyView.array[3][0] = 0.0f;
+        skyView.array[3][1] = 0.0f;
+        skyView.array[3][2] = 0.0f;
+        Matrix4 skyVP = cameraUniforms[i].projectionMatrix * skyView;
+
+        glUniformMatrix4fv(4, 1, GL_FALSE, skyVP.array[0]);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, skyboxCubemap->GetObjectID());
+
+        glBindVertexArray(skyboxVAO);
+        glDrawArrays(GL_TRIANGLES, 0, 36);
+        glBindVertexArray(0);
+
+        glDepthFunc(GL_LESS);
+      }
     }
+
+    // Restore default VAO for subsequent draws
+    vao.bind();
 
     RenderImGui();
     ::SwapBuffers(deviceContext);
