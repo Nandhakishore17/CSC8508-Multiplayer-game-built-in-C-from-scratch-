@@ -21,6 +21,7 @@ namespace NCL::CSC8503 {
     void InitialiseAssets();
 
     void UpdateKeys();
+    void UpdatePhysics(float dt);
 
     void InitWorld();
 

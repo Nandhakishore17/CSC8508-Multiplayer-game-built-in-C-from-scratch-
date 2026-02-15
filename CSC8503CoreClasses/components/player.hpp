@@ -19,6 +19,8 @@ namespace components {
     float linearDamping = 0.9f;
     float friction = 0.0f;
     float groundY = 0.0f;
+    float groundHalfExtentX = 1e6f;
+    float groundHalfExtentZ = 1e6f;
     bool grounded = false;
   };
 
