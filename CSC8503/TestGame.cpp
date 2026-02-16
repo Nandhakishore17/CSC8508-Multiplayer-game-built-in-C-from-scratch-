@@ -415,9 +415,11 @@ void TestGame::HandlePlayerInput(float dt) {
 
   bodyInterface->SetLinearVelocity(playerBodyID, newVel);
 
+  bool grounded = fabsf(currentVel.GetY()) < 0.01f; 
+
   // Jump
-  if (jump) {
-    bodyInterface->AddForce(playerBodyID,
+  if (jump && grounded) {
+    bodyInterface->AddImpulse(playerBodyID,
                             Vec3::sAxisY() * settings::Player::JumpForce);
   }
 }
