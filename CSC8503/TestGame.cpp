@@ -212,7 +212,9 @@ void TestGame::InitWorld() {
   playerSettings.mMassPropertiesOverride.mMass = settings::Player::Mass;
   playerSettings.mLinearDamping = settings::Physics::LinearDamping;
   playerSettings.mGravityFactor = settings::Player::GravityScale;
-
+  playerSettings.mAllowedDOFs =
+      EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
+      EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
 
   Body* player = bodyInterface->CreateBody(playerSettings);
 
