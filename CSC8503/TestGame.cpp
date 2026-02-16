@@ -448,6 +448,12 @@ void TestGame::UpdateParticles(float dt) {
                           settings::Particle::SpawnOffsetYMax);
       spawnPos.z += RandF(-settings::Particle::SpawnOffsetXZ,
                            settings::Particle::SpawnOffsetXZ);
+
+      
+      auto& particleTransform = particle.addComponent<components::Transform>();
+      particleTransform.getLocalMut().SetPosition(spawnPos).SetScale(
+          {emitter.particleSize, emitter.particleSize, emitter.particleSize});
+
       particle.addComponent<Rendering::Mesh>(cubeMesh);
 
       float alpha = RandF(0.5f, 1.0f);
@@ -495,6 +501,34 @@ void TestGame::UpdateParticles(float dt) {
     }
   } else {
     emitter.spawnTimer = 0;
+  }
+
+   // Update existing particles
+  auto& ecs = scene.getEcs();
+  for (int i = static_cast<int>(particles.size()) - 1; i >= 0; --i) {
+    auto& p = particles[i];
+    p.lifetime += dt;
+
+    if (p.lifetime >= p.maxLifetime || !ecs.valid(p.handle)) {
+      if (ecs.valid(p.handle)) {
+        ecs.destroy(p.handle);
+      }
+      particles.erase(particles.begin() + i);
+      continue;
+    }
+
+    auto& t = ecs.get<components::Transform>(p.handle);
+    auto pos = t.getLocal().GetPosition();
+
+    float lifeRatio = p.lifetime / p.maxLifetime;
+    float scale = settings::Particle::Size *
+                  (1.0f - lifeRatio * settings::Particle::ShrinkFactor);
+    t.getLocalMut().SetPosition(pos).SetScale({scale, scale, scale});
+
+    if (ecs.all_of<components::Color>(p.handle)) {
+      auto& col = ecs.get<components::Color>(p.handle);
+      col.color.w = (1.0f - lifeRatio);
+    }
   }
 }
 
