@@ -37,6 +37,8 @@ namespace NCL::CSC8503 {
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
 
+    void SyncPhysicsToTransforms();
+
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
@@ -63,9 +65,9 @@ namespace NCL::CSC8503 {
     // Particle tracking
     struct ParticleInfo {
       ecs::EntityHandle handle;
+      JPH::BodyID bodyID;
       float lifetime;
       float maxLifetime;
-      NCL::Maths::Vector3 velocity;
     };
     std::vector<ParticleInfo> particles;
   };

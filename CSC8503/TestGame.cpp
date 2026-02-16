@@ -91,6 +91,30 @@ namespace {
   }
 } // namespace
 
+// iterate ECS entities with a Jolt BodyID
+void TestGame::SyncPhysicsToTransforms() {
+  ecs::Ecs& registry = scene.getEcs();
+
+  auto view = registry.view<JPH::BodyID, components::Transform>();
+
+  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
+    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
+    if (!lock.Succeeded()) {
+      return;
+    }
+
+    const JPH::Body& body = lock.GetBody();
+
+    JPH::Vec3 jPos = body.GetPosition();
+    JPH::Quat jRot = body.GetRotation();
+
+    compTransform.getLocalMut()
+        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
+        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
+                                               jRot.GetZ(), jRot.GetW()));
+  });
+}
+
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics)
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
@@ -110,6 +134,7 @@ void TestGame::InitialiseAssets() {
 void TestGame::InitWorld() {
   scene.clear();
   particles.clear();
+  physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
 
   bodyInterface = &physics.GetBodyInterface();
 
@@ -147,11 +172,24 @@ void TestGame::InitWorld() {
                  settings::World::FloorScaleZ});
   floorEntity.addComponent<Rendering::Mesh>(cubeMesh);
   floorEntity.addComponent<components::Color>(settings::World::FloorColor);
-  floorEntity.addComponent<components::BoxCollider>(components::BoxCollider{
-      .halfSize = {settings::World::FloorHalfX,
-                   settings::World::FloorHalfY,
-                   settings::World::FloorHalfZ},
-  });
+ 
+   BoxShapeSettings floorShapeSettings(Vec3(settings::World::FloorScaleX * 0.5f,
+                                           settings::World::FloorScaleY * 0.5f,
+      settings::World::FloorScaleZ * 0.5f));
+  floorShapeSettings.SetEmbedded();
+
+  ShapeSettings::ShapeResult floorShapeResult = floorShapeSettings.Create();
+  ShapeRefC floorShape = floorShapeResult.Get();
+
+  BodyCreationSettings floorSettings(
+      floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
+      EMotionType::Static, Layers::NON_MOVING);
+
+  Body* floor = bodyInterface->CreateBody(floorSettings);
+
+  bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
+
+  floorEntity.addComponent<JPH::BodyID>(floor->GetID());
 
   // Player capsule
   playerEntity = scene.createEntity("Player");
@@ -252,7 +290,7 @@ void TestGame::SpawnRandomObjects() {
     ShapeSettings::ShapeResult cubeShapeResult = cubeShapeSettings.Create();
     ShapeRefC cubeShape = cubeShapeResult.Get();
     BodyCreationSettings cubeSettings(
-        cubeShape, RVec3(size, size, size), Quat::sIdentity(),
+        cubeShape, RVec3(x, groundY, z), Quat::sIdentity(),
         EMotionType::Dynamic, Layers::MOVING);
 
     cubeSettings.mOverrideMassProperties =
@@ -274,7 +312,7 @@ void TestGame::SpawnRandomObjects() {
     float radius = RandF(settings::World::SphereRadiusMin,
                          settings::World::SphereRadiusMax);
     float limit = FLOOR_HALF - radius;
-    float groundY = radius;
+    float groundY = radius * 2;
 
     float x = 0, z = 0;
     bool found = false;
@@ -299,7 +337,7 @@ void TestGame::SpawnRandomObjects() {
         1.0f});
 
     BodyCreationSettings sphereSettings(
-        new SphereShape(radius), RVec3(radius, radius, radius),
+        new SphereShape(radius), RVec3(x, groundY, z),
         Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
 
     sphereSettings.mOverrideMassProperties =
@@ -403,7 +441,6 @@ void TestGame::UpdateParticles(float dt) {
       emitter.spawnTimer -= interval;
 
       auto particle = scene.createEntity("Particle");
-      auto& pT = particle.addComponent<components::Transform>();
       Vector3 spawnPos = playerPos;
       spawnPos.x += RandF(-settings::Particle::SpawnOffsetXZ,
                            settings::Particle::SpawnOffsetXZ);
@@ -411,10 +448,6 @@ void TestGame::UpdateParticles(float dt) {
                           settings::Particle::SpawnOffsetYMax);
       spawnPos.z += RandF(-settings::Particle::SpawnOffsetXZ,
                            settings::Particle::SpawnOffsetXZ);
-      pT.getLocalMut()
-          .SetPosition(spawnPos)
-          .SetScale({emitter.particleSize, emitter.particleSize,
-                     emitter.particleSize});
       particle.addComponent<Rendering::Mesh>(cubeMesh);
 
       float alpha = RandF(0.5f, 1.0f);
@@ -422,54 +455,46 @@ void TestGame::UpdateParticles(float dt) {
           emitter.particleColor.x, emitter.particleColor.y,
           emitter.particleColor.z, alpha});
 
-      Vector3 pVel{
+      JPH::BodyCreationSettings particleSettings(
+          new BoxShape(Vec3(emitter.particleSize * 0.5f,
+                            emitter.particleSize * 0.5f,
+                            emitter.particleSize * 0.5f)),
+          RVec3(spawnPos.x, spawnPos.y, spawnPos.z), Quat::sIdentity(),
+          EMotionType::Dynamic, Layers::MOVING);
+
+      particleSettings.mOverrideMassProperties =
+          EOverrideMassProperties::CalculateInertia;
+      particleSettings.mMassPropertiesOverride.mMass = 0.01f;
+      particleSettings.mGravityFactor = settings::Particle::GravityScale;
+
+      JPH::Body* particleBody = bodyInterface->CreateBody(particleSettings);
+      bodyInterface->AddBody(particleBody->GetID(), EActivation::Activate);
+
+       Vector3 pVel{
           RandF(-settings::Particle::VelXZRange,
-                 settings::Particle::VelXZRange) * emitter.particleSpeed,
-          RandF(settings::Particle::VelYMin,
-                settings::Particle::VelYMax) * emitter.particleSpeed,
+                settings::Particle::VelXZRange) *
+              emitter.particleSpeed,
+          RandF(settings::Particle::VelYMin, settings::Particle::VelYMax) *
+              emitter.particleSpeed,
           RandF(-settings::Particle::VelXZRange,
-                 settings::Particle::VelXZRange) * emitter.particleSpeed};
+                settings::Particle::VelXZRange) *
+              emitter.particleSpeed};
+
+
+      bodyInterface->SetLinearVelocity(particleBody->GetID(),
+                                        JPH::Vec3(pVel.x, pVel.y, pVel.z));
+
+      particle.addComponent<JPH::BodyID>(particleBody->GetID());
 
       particles.push_back(ParticleInfo{
           .handle = particle.getHandle(),
+          .bodyID = particleBody->GetID(),
           .lifetime = 0.0f,
           .maxLifetime = emitter.particleLifetime,
-          .velocity = pVel,
       });
     }
   } else {
     emitter.spawnTimer = 0;
-  }
-
-  // Update existing particles
-  auto& ecs = scene.getEcs();
-  for (int i = static_cast<int>(particles.size()) - 1; i >= 0; --i) {
-    auto& p = particles[i];
-    p.lifetime += dt;
-
-    if (p.lifetime >= p.maxLifetime || !ecs.valid(p.handle)) {
-      if (ecs.valid(p.handle)) {
-        ecs.destroy(p.handle);
-      }
-      particles.erase(particles.begin() + i);
-      continue;
-    }
-
-    auto& t = ecs.get<components::Transform>(p.handle);
-    auto pos = t.getLocal().GetPosition();
-    pos.x += p.velocity.x * dt;
-    pos.y += p.velocity.y * dt;
-    pos.z += p.velocity.z * dt;
-    p.velocity.y += settings::Physics::Gravity * settings::Particle::GravityScale * dt;
-
-    float lifeRatio = p.lifetime / p.maxLifetime;
-    float scale = settings::Particle::Size * (1.0f - lifeRatio * settings::Particle::ShrinkFactor);
-    t.getLocalMut().SetPosition(pos).SetScale({scale, scale, scale});
-
-    if (ecs.all_of<components::Color>(p.handle)) {
-      auto& col = ecs.get<components::Color>(p.handle);
-      col.color.w = (1.0f - lifeRatio);
-    }
   }
 }
 
@@ -521,4 +546,10 @@ void TestGame::UpdateGame(float dt) {
              pos.z);
     Debug::Print(buf, Vector2(5, 15), Debug::YELLOW);
   }
+
+  const int cCollisionSteps = 1;
+
+  physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+
+  SyncPhysicsToTransforms();
 }
