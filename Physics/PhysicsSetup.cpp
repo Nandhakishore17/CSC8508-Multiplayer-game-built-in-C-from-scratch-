@@ -1,6 +1,6 @@
 #include "PhysicsSetup.h"
 
-#include <iostream>
+#include "phys-logger.hpp"
 #include <cstdarg>
 #include <thread>
 
@@ -12,14 +12,14 @@ namespace NCL::Physics {
     char buffer[1024];
     vsnprintf(buffer, sizeof(buffer), inFMT, list);
     va_end(list);
-    std::cout << buffer << std::endl;
+    PHYS_TRACE("{}", buffer);
   }
 
 #ifdef JPH_ENABLE_ASSERTS
   static bool AssertFailedImpl(const char* inExpression, const char* inMessage,
                                const char* inFile, JPH::uint inLine) {
-    std::cout << inFile << ":" << inLine << ": (" << inExpression << ") "
-              << (inMessage != nullptr ? inMessage : "") << std::endl;
+    PHYS_CRITICAL("{}:{}:({}) ", inFile, inLine, inExpression,
+                  inMessage != nullptr ? inMessage : "");
     return true;
   }
 #endif
@@ -99,8 +99,8 @@ namespace NCL::Physics {
                       ObjectLayerPairFilterImpl& objVsObjFilter) {
     auto* physics = new JPH::PhysicsSystem();
     physics->Init(config.maxBodies, config.numBodyMutexes, config.maxBodyPairs,
-                 config.maxContactConstraints, bpLayerInterface, objVsBpFilter,
-                 objVsObjFilter);
+                  config.maxContactConstraints, bpLayerInterface, objVsBpFilter,
+                  objVsObjFilter);
     return physics;
   }
 

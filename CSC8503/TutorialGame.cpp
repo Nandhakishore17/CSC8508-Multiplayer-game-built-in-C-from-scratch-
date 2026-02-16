@@ -10,6 +10,7 @@
 #include "components/player.hpp"
 #include "components/transform.hpp"
 
+#include "phys-logger.hpp"
 #include "settings/PhysicsSettings.hpp"
 #include "settings/TutorialSettings.hpp"
 
@@ -68,7 +69,7 @@ public:
   OnContactValidate(const Body& inBody1, const Body& inBody2,
                     RVec3Arg inBaseOffset,
                     const CollideShapeResult& inCollisionResult) override {
-    cout << "Contact validate callback" << endl;
+    PHYS_TRACE("Contact validate callback");
 
     // Allows you to ignore a contact before it is created (using layers to not
     // make objects collide is cheaper!)
@@ -78,17 +79,17 @@ public:
   virtual void OnContactAdded(const Body& inBody1, const Body& inBody2,
                               const ContactManifold& inManifold,
                               ContactSettings& ioSettings) override {
-    cout << "A contact was added" << endl;
+    PHYS_TRACE("A contact was added");
   }
 
   virtual void OnContactPersisted(const Body& inBody1, const Body& inBody2,
                                   const ContactManifold& inManifold,
                                   ContactSettings& ioSettings) override {
-    cout << "A contact was persisted" << endl;
+    PHYS_TRACE("A contact was persisted");
   }
 
   virtual void OnContactRemoved(const SubShapeIDPair& inSubShapePair) override {
-    cout << "A contact was removed" << endl;
+    PHYS_TRACE("A contact was removed");
   }
 };
 

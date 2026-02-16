@@ -12,4 +12,4 @@ target_sources(${PROJECT_NAME}
     PhysicsSetup.cpp
 )
 
-target_link_libraries(${PROJECT_NAME} PUBLIC Jolt::Jolt)
+target_link_libraries(${PROJECT_NAME} PUBLIC Jolt::Jolt NCL::Loggers)
