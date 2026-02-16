@@ -406,7 +406,9 @@ void TestGame::HandlePlayerInput(float dt) {
   }
 
   // Apply movement — set velocity directly (like jump)
+  Vec3 currentVel = bodyInterface->GetLinearVelocity(playerBodyID);
   Vec3 newVel = moveX * Vec3::sAxisX() * settings::Player::MoveSpeed +
+                Vec3::sAxisY() * currentVel.GetY() +
                 moveZ * Vec3::sAxisZ() * settings::Player::MoveSpeed;
 
   bodyInterface->SetLinearVelocity(playerBodyID, newVel);
