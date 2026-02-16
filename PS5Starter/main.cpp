@@ -200,14 +200,14 @@ int main() {
       if (!testGame) {
         game.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, physics);
+            std::make_unique<TestGame>(scene, rendererInterface, *physics);
       }
       testGame->UpdateGame(dt);
     } else {
       if (!game) {
         testGame.reset();
         game =
-            std::make_unique<TutorialGame>(scene, rendererInterface, physics);
+            std::make_unique<TutorialGame>(scene, rendererInterface, *physics);
       }
       game->UpdateGame(dt);
     }

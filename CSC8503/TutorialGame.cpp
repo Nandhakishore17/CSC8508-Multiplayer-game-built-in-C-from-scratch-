@@ -304,7 +304,7 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 
   sphereSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
-  sphereSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+  sphereSettings.mMassPropertiesOverride.mMass = settings::Tutorial::SphereMass;
   sphereSettings.mRestitution = settings::Tutorial::SphereRestitution;
   sphereSettings.mGravityFactor = settings::Tutorial::SphereGravityScale;
   sphereSettings.mFriction = settings::Tutorial::SphereFriction;
@@ -341,7 +341,7 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
       EMotionType::Dynamic, Layers::MOVING);
 
   cubeSettings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
-  cubeSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+  cubeSettings.mMassPropertiesOverride.mMass = settings::Tutorial::CubeMass;
   cubeSettings.mGravityFactor = settings::Tutorial::CubeGravityScale;
   cubeSettings.mFriction = settings::Tutorial::CubeFriction;
   cubeSettings.mRestitution = settings::Tutorial::CubeRestitution;
@@ -377,7 +377,7 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
   
   playerSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
-  playerSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+  playerSettings.mMassPropertiesOverride.mMass = settings::Tutorial::PlayerMass;
 
   Body* player = bodyInterface->CreateBody(playerSettings);
   
@@ -409,7 +409,7 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
 
   enemySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
-  enemySettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+  enemySettings.mMassPropertiesOverride.mMass = settings::Tutorial::EnemyMass;
 
   Body* enemy = bodyInterface->CreateBody(enemySettings);
 
@@ -462,7 +462,6 @@ void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
       }
     }
   }
-}
 
 void TutorialGame::InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
                                      float colSpacing,

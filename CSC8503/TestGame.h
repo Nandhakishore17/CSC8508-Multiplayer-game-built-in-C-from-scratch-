@@ -1,18 +1,29 @@
 #pragma once
 
 #include "GameTechRendererInterface.h"
-#include "PhysicsSystem.h"
 #include "Shader.h"
 #include "scene.hpp"
 
 #include <ecs/entity.hpp>
 #include <vector>
 
+#include <Jolt/Jolt.h>
+#include <Jolt/RegisterTypes.h>
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+
 namespace NCL::CSC8503 {
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             PhysicsSystem& physics);
+             JPH::PhysicsSystem& physics);
     ~TestGame() = default;
 
     void UpdateGame(float dt);
@@ -23,18 +34,24 @@ namespace NCL::CSC8503 {
     void SpawnRandomObjects();
 
     void HandlePlayerInput(float dt);
-    void UpdatePhysics(float dt);
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
-    PhysicsSystem& physics;
+    JPH::PhysicsSystem& physics;
+    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-    Mesh cubeMesh{};
-    Mesh capsuleMesh{};
-    Mesh sphereMesh{};
-    SharedShader basicShader = nullptr;
+    JPH::JobSystemThreadPool jobSystem{
+        JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+        static_cast<int>(std::thread::hardware_concurrency() - 1)};
+
+    JPH::BodyInterface* bodyInterface;
+
+    NCL::Rendering::Mesh cubeMesh{};
+    NCL::Rendering::Mesh capsuleMesh{};
+    NCL::Rendering::Mesh sphereMesh{};
+    NCL::Rendering::SharedShader basicShader = nullptr;
 
     ecs::Entity playerEntity{};
     ecs::Entity cameraEntity{};
@@ -48,7 +65,7 @@ namespace NCL::CSC8503 {
       ecs::EntityHandle handle;
       float lifetime;
       float maxLifetime;
-      Vector3 velocity;
+      NCL::Maths::Vector3 velocity;
     };
     std::vector<ParticleInfo> particles;
   };
