@@ -8,4 +8,10 @@ namespace components {
     float intensity;
     float radius;
   };
+
+  struct DirectionalLight {
+    NCL::Maths::Vector3 direction;
+    NCL::Maths::Vector3 color;
+    float intensity;
+  };
 } // namespace components

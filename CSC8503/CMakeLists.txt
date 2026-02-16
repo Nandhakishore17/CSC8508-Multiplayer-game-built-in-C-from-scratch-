@@ -4,9 +4,11 @@ project(CSC8503 LANGUAGES CXX)
 # Source groups
 ################################################################################
 set(Header_Files
+    "MainMenu.h"
     "NetworkedGame.h"
     "NetworkPlayer.h"
     "StateGameObject.h"
+    "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
 )
@@ -17,9 +19,11 @@ set(All_Header_Files
 source_group("Headers" FILES ${All_Header_Files})
 
 set(Source_Files
+    "MainMenu.cpp"
     "NetworkedGame.cpp"
     "NetworkPlayer.cpp"
     "StateGameObject.cpp"
+    "TestGame.cpp"
     "TutorialGame.cpp"
 )
 set(All_Source_Files
@@ -81,4 +85,4 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 # Dependencies
 ################################################################################
 
-target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core gltf::loader)
+target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core gltf::loader imgui::imgui)

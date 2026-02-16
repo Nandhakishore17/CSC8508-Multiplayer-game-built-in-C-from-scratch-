@@ -5,7 +5,13 @@
 #include "TextureLoader.h"
 
 #include "components/camera.hpp"
+#include "components/color.hpp"
+#include "components/lights.hpp"
+#include "components/player.hpp"
 #include "components/transform.hpp"
+
+#include "settings/PhysicsSettings.hpp"
+#include "settings/TutorialSettings.hpp"
 
 #include "OrientationConstraint.h"
 #include "PositionConstraint.h"
@@ -91,7 +97,7 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
                            JPH::PhysicsSystem& inPhysics)
     : scene(scene), renderer(inRenderer), physics(inPhysics), bodyInterface(&inPhysics.GetBodyInterface()) {
   forceMagnitude = 10.0f;
-  useGravity = false;
+  useGravity = true;
   inSelectionMode = false;
 
   InitialiseAssets();
@@ -120,7 +126,7 @@ void TutorialGame::InitialiseAssets() {
   capsuleMesh = renderer.LoadMesh("capsule.msh");
 
   basicTex = renderer.LoadTexture("checkerboard.png");
-  basicShader = renderer.LoadShader("scene.vert", "scene.frag");
+  basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
 
   enemyAnim = new MeshAnimation("Role_T.anm");
 
@@ -200,16 +206,34 @@ void TutorialGame::InitWorld() {
   physics.SetGravity({0.0f, -9.81f, 0.0f});
   useGravity = false;
 
+  // Camera
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
-  camTransform.getLocalMut().SetPosition({15, -19, -40});
-  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+  camTransform.getLocalMut()
+      .SetPosition({settings::Tutorial::CameraStartX,
+                    settings::Tutorial::CameraStartY,
+                    settings::Tutorial::CameraStartZ})
+      .SetOrientation(Quaternion::AxisAngleToQuaterion(
+          Vector3(1, 0, 0), settings::Tutorial::CameraStartPitch));
+  cameraEntity.addComponent<components::PerspectiveCameraZO>(
       components::PerspectiveCamera::PerspectiveParams{
-          .fov = 90.f,
+          .fov = settings::Tutorial::CameraFov,
           .aspect = Window::GetWindow()->GetScreenAspect(),
       });
 
-  InitMixedGridWorld(10, 10, 2, 3.5f, 3.5f, 3.5f, Vector3(0.0f, 50.0f, -15.0f));
+  // Directional light
+  auto lightEntity = scene.createEntity("DirectionalLight");
+  lightEntity.addComponent<components::DirectionalLight>(
+      components::DirectionalLight{
+          .direction = settings::Tutorial::LightDirection,
+          .color = settings::Tutorial::LightColor,
+          .intensity = settings::Tutorial::LightIntensity,
+      });
+
+  InitMixedGridWorld(settings::Tutorial::GridRows,
+                     settings::Tutorial::GridCols,
+                     settings::Tutorial::RowSpacing,
+                     settings::Tutorial::ColSpacing);
 
   InitDefaultFloor();
 
@@ -222,10 +246,12 @@ A single function to add a large immoveable cube to the bottom of our world
 
 */
 ecs::Entity TutorialGame::AddFloorToWorld(std::string name,
-                                          const Vector3& position) {
+                                           const Vector3& position) {
   auto entity = scene.createEntity(name);
 
-  Vector3 floorSize = Vector3(200, 2, 200);
+  Vector3 floorSize = Vector3(settings::Tutorial::FloorScaleX,
+                              settings::Tutorial::FloorScaleY,
+                              settings::Tutorial::FloorScaleZ);
 
   auto& transform = entity.addComponent<components::Transform>();
   transform.getLocalMut().SetPosition(position).SetScale(floorSize);
@@ -260,8 +286,8 @@ function for the creation of OBB cubes too.
 
 */
 ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
-                                           const Vector3& position,
-                                           float radius, float inverseMass) {
+                                            const Vector3& position,
+                                            float radius, float inverseMass) {
   auto entity = scene.createEntity(name);
 
   auto& transform = entity.addComponent<components::Transform>();
@@ -279,9 +305,9 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
   sphereSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   sphereSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
-
-  //bounciness
-  sphereSettings.mRestitution = 0.75f;
+  sphereSettings.mRestitution = settings::Tutorial::SphereRestitution;
+  sphereSettings.mGravityFactor = settings::Tutorial::SphereGravityScale;
+  sphereSettings.mFriction = settings::Tutorial::SphereFriction;
 
   Body* sphere = bodyInterface->CreateBody(sphereSettings);
 
@@ -293,9 +319,9 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 }
 
 ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
-                                         const Vector3& position,
-                                         Vector3 dimensions,
-                                         float inverseMass) {
+                                          const Vector3& position,
+                                          Vector3 dimensions,
+                                          float inverseMass) {
   auto entity = scene.createEntity(name);
 
   auto& transform = entity.addComponent<components::Transform>();
@@ -316,6 +342,9 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
 
   cubeSettings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
   cubeSettings.mMassPropertiesOverride.mMass = 1.0f / inverseMass;
+  cubeSettings.mGravityFactor = settings::Tutorial::CubeGravityScale;
+  cubeSettings.mFriction = settings::Tutorial::CubeFriction;
+  cubeSettings.mRestitution = settings::Tutorial::CubeRestitution;
 
   Body* cube = bodyInterface->CreateBody(cubeSettings);
 
@@ -327,9 +356,8 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
 }
 
 ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
-                                           const Vector3& position) {
-  float meshSize = 1.0f;
-  float inverseMass = 0.5f;
+                                            const Vector3& position) {
+  float meshSize = settings::Tutorial::PlayerMeshSize;
 
   auto entity = scene.createEntity(name);
 
@@ -337,7 +365,9 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
   transform.getLocalMut().SetPosition(position).SetScale(
       {meshSize, meshSize, meshSize});
 
-  // TODO: Need function to load a GLTF scene into the ECS
+  entity.addComponent<Rendering::Mesh>(capsuleMesh);
+  entity.addComponent<components::Color>(settings::Tutorial::PlayerColor);
+  entity.addComponent<components::PlayerTag>();
 
   // TODO: Add material
 
@@ -358,9 +388,8 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
 }
 
 ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
-                                          const Vector3& position) {
-  float meshSize = 3.0f;
-  float inverseMass = 0.5f;
+                                           const Vector3& position) {
+  float meshSize = settings::Tutorial::EnemyMeshSize;
 
   auto entity = scene.createEntity(name);
 
@@ -369,6 +398,8 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
       {meshSize, meshSize, meshSize});
 
   entity.addComponent<Rendering::Mesh>(enemyMesh);
+  entity.addComponent<components::Color>(settings::Tutorial::EnemyColor);
+
 
   // TODO: Add material
 
@@ -390,7 +421,8 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
 }
 
 void TutorialGame::InitDefaultFloor() {
-  AddFloorToWorld("Floor", Vector3(0, -20, 0));
+  auto e = AddFloorToWorld("Floor", Vector3(0, settings::Tutorial::FloorPosY, 0));
+  e.addComponent<components::Color>(settings::Tutorial::FloorColor);
 }
 
 void TutorialGame::InitGameExamples() {
@@ -410,23 +442,17 @@ void TutorialGame::InitSphereGridWorld(int numRows, int numCols,
   AddFloorToWorld("Floor", Vector3(0, -2, 0));
 }
 
-void TutorialGame::InitMixedGridWorld(int numRows, int numCols, int numLayers,
-                                      float rowSpacing, float colSpacing, float layerSpacing,
-                                      const Vector3& origin) {
-  float sphereRadius = 1.0f;
-  Vector3 cubeDims = Vector3(1, 1, 1);
+void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
+                                       float rowSpacing, float colSpacing) {
+  float sphereRadius = settings::Tutorial::SphereRadius;
+  float cubeDim = settings::Tutorial::CubeDimension;
+  Vector3 cubeDims = Vector3(cubeDim, cubeDim, cubeDim);
 
-  // Center the grid about origin.x / origin.z
-  float startX = origin.x - (numCols - 1) * colSpacing * 0.5f;
-  float startZ = origin.z - (numRows - 1) * rowSpacing * 0.5f;
-
-  for (int y = 0; y < numLayers; ++y) {
-    for (int x = 0; x < numCols; ++x) {
-      for (int z = 0; z < numRows; ++z) {
-        // Use startX/startZ and origin.y so the grid is placed at the requested
-        // origin
-        Vector3 position =
-            Vector3(startX + x * colSpacing, origin.y + y * layerSpacing, startZ + z * rowSpacing);
+  for (int x = 0; x < numCols; ++x) {
+    for (int z = 0; z < numRows; ++z) {
+      Vector3 position = Vector3(x * colSpacing,
+                                 settings::Tutorial::SpawnHeight,
+                                 z * rowSpacing);
 
         if (rand() % 2) {
           AddCubeToWorld("Cube", position, cubeDims);

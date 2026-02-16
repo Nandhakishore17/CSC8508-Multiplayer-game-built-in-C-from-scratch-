@@ -8,6 +8,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 #pragma once
 #include "GLTFLoader.h"
 #include "GameTechRendererInterface.h"
+#include "OGLTexture.h"
 #include "RendererBase.h"
 #include "gl/vao.hpp"
 
@@ -55,6 +56,7 @@ namespace NCL::Rendering {
 
     void BeginFrame() final;
     void Render() final;
+    void RenderImGui();
 
     std::vector<Rendering::Mesh>
     LoadMeshes(const std::vector<std::string>& names) final;
@@ -67,7 +69,9 @@ namespace NCL::Rendering {
     std::vector<uint32_t>
     LoadMaterialLayers(const std::vector<GLTFMaterialLayer>& names);
 
-    SharedTexture LoadTexture(const std::string& name) final { return nullptr; }
+    SharedTexture LoadTexture(const std::string& name) final {
+      return OGLTexture::TextureFromFile(name);
+    }
     Rendering::SharedShader LoadShader(const std::string& vertex,
                                        const std::string& fragment) final;
 
@@ -111,6 +115,12 @@ namespace NCL::Rendering {
     gl::Vao vao = gl::Vao::uninitialized();
 
     std::shared_ptr<OGLShader> defaultShader;
+
+    // Skybox
+    UniqueOGLTexture skyboxCubemap = nullptr;
+    std::shared_ptr<OGLShader> skyboxShader = nullptr;
+    GLuint skyboxVAO = 0;
+    GLuint skyboxVBO = 0;
 
   private:
     bool initState;

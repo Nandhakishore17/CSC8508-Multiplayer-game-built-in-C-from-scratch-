@@ -4,6 +4,10 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <io.h>
+
+// Forward declaration for ImGui Win32 backend
+extern LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
 using namespace NCL;
 using namespace Win32Code;
 
@@ -209,6 +213,9 @@ void Win32Window::CheckMessages(MSG &msg)	{
 }
 
 LRESULT CALLBACK Win32Window::WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)	{
+	if (ImGui_ImplWin32_WndProcHandler(hWnd, message, wParam, lParam))
+		return true;
+
 	Win32Window* thisWindow = (Win32Window*)window;
 
 	bool applyResize = false;

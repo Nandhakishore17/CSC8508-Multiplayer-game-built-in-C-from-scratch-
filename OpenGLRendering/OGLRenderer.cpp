@@ -12,6 +12,10 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include "OGLShader.h"
 #include "gl/fence.hpp"
 
+#include "imgui.h"
+#include "imgui_impl_opengl3.h"
+#include "imgui_impl_win32.h"
+
 #ifndef NDEBUG
 #include <filesystem>
 #endif
@@ -290,6 +294,46 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
 
   OGL_ASSERT(defaultShader->isValid(), "Failed to load default shader!");
 
+  // Skybox setup
+  skyboxShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("skybox.vert.glsl", "skybox.frag.glsl"));
+
+  skyboxCubemap = OGLTexture::LoadCubemap(
+      "Cubemap/skyrender0001.png",  // +X right
+      "Cubemap/skyrender0002.png",  // -X left
+      "Cubemap/skyrender0003.png",  // +Y up
+      "Cubemap/skyrender0004.png",  // -Y down
+      "Cubemap/skyrender0005.png",  // +Z front
+      "Cubemap/skyrender0006.png"); // -Z back
+
+  {
+    // clang-format off
+    float skyboxVertices[] = {
+      -1.0f,  1.0f, -1.0f,  -1.0f, -1.0f, -1.0f,   1.0f, -1.0f, -1.0f,
+       1.0f, -1.0f, -1.0f,   1.0f,  1.0f, -1.0f,  -1.0f,  1.0f, -1.0f,
+      -1.0f, -1.0f,  1.0f,  -1.0f, -1.0f, -1.0f,  -1.0f,  1.0f, -1.0f,
+      -1.0f,  1.0f, -1.0f,  -1.0f,  1.0f,  1.0f,  -1.0f, -1.0f,  1.0f,
+       1.0f, -1.0f, -1.0f,   1.0f, -1.0f,  1.0f,   1.0f,  1.0f,  1.0f,
+       1.0f,  1.0f,  1.0f,   1.0f,  1.0f, -1.0f,   1.0f, -1.0f, -1.0f,
+      -1.0f, -1.0f,  1.0f,  -1.0f,  1.0f,  1.0f,   1.0f,  1.0f,  1.0f,
+       1.0f,  1.0f,  1.0f,   1.0f, -1.0f,  1.0f,  -1.0f, -1.0f,  1.0f,
+      -1.0f,  1.0f, -1.0f,   1.0f,  1.0f, -1.0f,   1.0f,  1.0f,  1.0f,
+       1.0f,  1.0f,  1.0f,  -1.0f,  1.0f,  1.0f,  -1.0f,  1.0f, -1.0f,
+      -1.0f, -1.0f, -1.0f,  -1.0f, -1.0f,  1.0f,   1.0f, -1.0f, -1.0f,
+       1.0f, -1.0f, -1.0f,  -1.0f, -1.0f,  1.0f,   1.0f, -1.0f,  1.0f
+    };
+    // clang-format on
+
+    glGenVertexArrays(1, &skyboxVAO);
+    glGenBuffers(1, &skyboxVBO);
+    glBindVertexArray(skyboxVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, skyboxVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(skyboxVertices), skyboxVertices, GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+    glBindVertexArray(0);
+  }
+
   vao.init();
   vao.bindIndexBuffer(buffers.indices.id());
   vao.bindVertexBuffer(0, buffers.vertices.id(), 0,
@@ -310,9 +354,28 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
                    offsetof(MeshData::SkinnedVertex, skinWeight), 0);
   vao.attribFormat(7, 4, GL_INT, GL_FALSE,
                    offsetof(MeshData::SkinnedVertex, skinIndex), 0);
+
+  IMGUI_CHECKVERSION();
+  ImGui::CreateContext();
+  ImGuiIO& io = ImGui::GetIO();
+  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  ImGui::StyleColorsDark();
+
+#ifdef _WIN32
+  Win32Code::Win32Window* win32Window = (Win32Code::Win32Window*)&w;
+  ImGui_ImplWin32_Init(win32Window->GetHandle());
+#endif
+  ImGui_ImplOpenGL3_Init("#version 460");
 }
 
 Renderer::~Renderer() {
+  if (skyboxVAO) glDeleteVertexArrays(1, &skyboxVAO);
+  if (skyboxVBO) glDeleteBuffers(1, &skyboxVBO);
+  ImGui_ImplOpenGL3_Shutdown();
+#ifdef _WIN32
+  ImGui_ImplWin32_Shutdown();
+#endif
+  ImGui::DestroyContext();
 #ifdef _WIN32
   DestroyWithWin32();
 #endif
