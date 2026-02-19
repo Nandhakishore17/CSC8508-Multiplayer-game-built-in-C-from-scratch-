@@ -69,6 +69,7 @@ protected:
     int lastState;
 };
 
+
 class ClientWrapper {
 public:
   ClientWrapper(std::string name);
@@ -76,6 +77,7 @@ public:
   void Update();
   void ClientDisconnect();
   void SendMessage(std::string msg);
+
 protected:
     int port;
     GameClient client;
@@ -88,7 +90,7 @@ public:
   void Update();
   void SendMessage(std::string msg);
   int GetCount() { return server.GetClientCount(); }
-
+  bool GetState() { return (sdPacketReceiver->GetState() == Shutdown); }
 protected:
     int port;
     GameServer server;

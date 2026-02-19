@@ -28,7 +28,11 @@ int main() {
         if (count > 0) {
 			host.SendMessage("ARE WE CONNECTED?\n");
 		}
+        if (host.GetState()) {
+            connectionOpen = false;
+		}
 	}
 	std::cout << "Host: Ending Server...\n";
+    std::cin;
 	return 0; 
 }

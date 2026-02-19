@@ -27,6 +27,8 @@ void ClientWrapper::SendMessage(std::string msg) {
 }
 
 void ClientWrapper::ClientDisconnect() { 
+    ShutdownPacket end;
+    client.SendPacket(end);
     if (client.Disconnect()) {
         std::cout << "Disconnected...\n";
     } 
@@ -42,7 +44,7 @@ ServerWrapper::ServerWrapper(std::string name)
       server(port, 2)
 {
     server.RegisterPacketHandler(String_Message, strPacketReceiver);
-    server.RegisterPacketHandler(Player_Disconnected, strPacketReceiver);
+    server.RegisterPacketHandler(Player_Disconnected, sdPacketReceiver);
 }
 
 void ServerWrapper::Update() { server.UpdateServer(); }
