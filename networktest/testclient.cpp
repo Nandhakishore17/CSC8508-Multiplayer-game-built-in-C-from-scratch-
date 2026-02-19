@@ -17,15 +17,18 @@
 using namespace NCL;
 
 int main() {
+	NetworkBase::Initialise();
 	ClientWrapper me = ClientWrapper("Cool Dude");
 	bool connected = false;
 
 	connected = me.AttemptConnection();
+    std::cout << connected;
 	if (!connected) { std::cout << "Did not connect!\n";}
 
 	while (connected) {
-		me.Update();
+        me.Update();
 	}
+
 	std::cout << "Disconnecting...\n";
 	return 0; 
 }

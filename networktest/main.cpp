@@ -17,8 +17,19 @@
 using namespace NCL;
 
 int main() {
-	std::cout << "fuck yeah\n";
-	std::string input;
-	std::cin >> input;
+	NetworkBase::Initialise();
+	ServerWrapper host = ServerWrapper("Host");
+	bool connectionOpen = true;
+ 
+	while (connectionOpen) {
+        int count = host.GetCount();
+        std::cout << "Number of Clients: " + std::to_string(count) + "\n";
+        if (count > 0) {
+			host.SendMessage("ARE WE CONNECTED?\n");
+		}
+        host.Update();
+	}
+
+	std::cout << "Host: Ending Server...\n";
 	return 0; 
 }
