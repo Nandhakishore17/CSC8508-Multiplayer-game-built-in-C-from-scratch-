@@ -26,7 +26,7 @@ bool GameClient::Connect(uint8_t a, uint8_t b, uint8_t c, uint8_t d, int portNum
 
 bool GameClient::Disconnect() {
 	if (netPeer != nullptr) {
-		enet_host_destroy(netHandle);
+		enet_peer_disconnect(netPeer,0);
         return true;
 	}
     return false;

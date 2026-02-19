@@ -19,17 +19,16 @@ using namespace NCL;
 int main() {
 	NetworkBase::Initialise();
 	ServerWrapper host = ServerWrapper("Host");
-	bool connectionOpen = true;
+	bool connectionOpen = true;	
  
 	while (connectionOpen) {
+        host.Update();
         int count = host.GetCount();
-        std::cout << "Number of Clients: " + std::to_string(count) + "\n";
+        //std::cout << "Number of Clients: " + std::to_string(count) + "\n";
         if (count > 0) {
 			host.SendMessage("ARE WE CONNECTED?\n");
 		}
-        host.Update();
 	}
-
 	std::cout << "Host: Ending Server...\n";
 	return 0; 
 }

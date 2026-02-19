@@ -36,5 +36,6 @@ int main() {
 	}
 
 	std::cout << "Disconnecting...\n";
+    std::cin;
 	return 0; 
 }
