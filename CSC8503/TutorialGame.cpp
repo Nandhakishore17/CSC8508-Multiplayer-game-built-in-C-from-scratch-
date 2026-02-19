@@ -220,9 +220,6 @@ void TutorialGame::InitWorld() {
 
   bodyInterface = &physics.GetBodyInterface();
 
-  physics.SetGravity({0.0f, -9.81f, 0.0f});
-  useGravity = false;
-
   // Camera
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
