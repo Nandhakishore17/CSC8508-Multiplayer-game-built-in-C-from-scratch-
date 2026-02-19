@@ -26,6 +26,12 @@ int main() {
 	if (!connected) { std::cout << "Did not connect!\n";}
 
 	while (connected) {
+		std::string input;
+        std::getline(std::cin, input);
+        if (input == "QUIT") {
+			me.ClientDisconnect();
+			connected = false;
+		}
         me.Update();
 	}
 
