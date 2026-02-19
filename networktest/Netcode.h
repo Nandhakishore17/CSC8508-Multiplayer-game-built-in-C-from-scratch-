@@ -28,6 +28,7 @@ public:
   ClientWrapper(std::string name);
   bool AttemptConnection();
   void Update();
+  void SendMessage(std::string msg);
 protected:
     int port;
     GameClient client;
@@ -38,6 +39,9 @@ class ServerWrapper {
 public:
   ServerWrapper(std::string name);
   void Update();
+  void SendMessage(std::string msg);
+  int GetCount() { return server.GetClientCount(); }
+
 protected:
     int port;
     GameServer server;

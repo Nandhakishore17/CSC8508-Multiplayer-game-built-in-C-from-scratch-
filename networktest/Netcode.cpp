@@ -10,7 +10,7 @@ ClientWrapper::ClientWrapper(std::string name)
       packetReceiver(new TestPacketReceiver(name)),
       client()
 {
-    NetworkBase::Initialise();
+    //NetworkBase::Initialise();
     client.RegisterPacketHandler(String_Message, packetReceiver);
 }
 
@@ -19,6 +19,11 @@ bool ClientWrapper::AttemptConnection() {
 }
 
 void ClientWrapper::Update() { client.UpdateClient(); }
+
+void ClientWrapper::SendMessage(std::string msg) {  
+    StringPacket stringMsg(msg);
+    client.SendPacket(stringMsg);
+}
 
 ServerWrapper::ServerWrapper(std::string name)
     : port(NetworkBase::GetDefaultPort()),
@@ -30,6 +35,11 @@ ServerWrapper::ServerWrapper(std::string name)
 }
 
 void ServerWrapper::Update() { server.UpdateServer(); }
+
+void ServerWrapper::SendMessage(std::string msg) {
+    StringPacket serverMsg(msg);
+    server.SendGlobalPacket(serverMsg);
+}
 
 //void TestSetUpNetworking() {
 //  NetworkBase::Initialise();
