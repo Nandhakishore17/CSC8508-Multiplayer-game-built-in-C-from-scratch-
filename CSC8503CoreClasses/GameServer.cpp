@@ -19,8 +19,10 @@ GameServer::~GameServer()	{
 
 void GameServer::Shutdown() {
 	SendGlobalPacket(BasicNetworkMessages::Shutdown);
-	//enet_host_destroy(netHandle);
-	netHandle = nullptr;
+	if (netHandle != nullptr) {
+        enet_host_destroy(netHandle);
+        netHandle = nullptr;
+	}
 }
 
 bool GameServer::Initialise() {
