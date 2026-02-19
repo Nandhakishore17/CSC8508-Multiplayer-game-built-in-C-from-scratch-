@@ -32,6 +32,8 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
+#include <Jolt/Physics/Collision/GroupFilterTable.h>
+#include <Jolt/Physics/Constraints/FixedConstraint.h>
 
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
@@ -259,6 +261,8 @@ void TutorialGame::InitWorld() {
 
   InitDefaultFloor();
 
+  InitFixedConstraint(4);
+
   physics.OptimizeBroadPhase();
 }
 
@@ -312,7 +316,7 @@ function for the creation of OBB cubes too.
 */
 ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
                                            const Vector3& position,
-                                           float radius, float inverseMass) {
+                                           float radius, float inverseMass, bool isStatic) {
   auto entity = scene.createEntity(name);
 
   auto& transform = entity.addComponent<components::Transform>();
@@ -326,20 +330,31 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 
   // TODO: Add material
 
+  EMotionType motionType =
+      isStatic ? EMotionType::Static : EMotionType::Dynamic;
+
+  auto layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+
   BodyCreationSettings sphereSettings(
       new SphereShape(radius), RVec3(position.x, position.y, position.z),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+      Quat::sIdentity(), motionType, layer);
 
-  sphereSettings.mOverrideMassProperties =
-      EOverrideMassProperties::CalculateInertia;
-  sphereSettings.mMassPropertiesOverride.mMass = settings::Tutorial::SphereMass;
-  sphereSettings.mRestitution = settings::Tutorial::SphereRestitution;
-  sphereSettings.mGravityFactor = settings::Tutorial::SphereGravityScale;
-  sphereSettings.mFriction = settings::Tutorial::SphereFriction;
+  if (!isStatic) {
+    sphereSettings.mOverrideMassProperties =
+        EOverrideMassProperties::CalculateInertia;
+    sphereSettings.mMassPropertiesOverride.mMass =
+        settings::Tutorial::SphereMass;
+    sphereSettings.mRestitution = settings::Tutorial::SphereRestitution;
+    sphereSettings.mGravityFactor = settings::Tutorial::SphereGravityScale;
+    sphereSettings.mFriction = settings::Tutorial::SphereFriction;
+  }
 
   Body* sphere = bodyInterface->CreateBody(sphereSettings);
 
-  bodyInterface->AddBody(sphere->GetID(), EActivation::Activate);
+  EActivation activationMode =
+      isStatic ? EActivation::DontActivate : EActivation::Activate;
+
+  bodyInterface->AddBody(sphere->GetID(), activationMode);
 
   entity.addComponent<JPH::BodyID>(sphere->GetID());
 
@@ -461,6 +476,84 @@ void TutorialGame::InitDefaultFloor() {
 void TutorialGame::InitGameExamples() {
   AddPlayerToWorld("Player", Vector3(0, 5, 0));
   AddEnemyToWorld("Enemy", Vector3(5, 5, 0));
+}
+
+void TutorialGame::InitFixedConstraint(int numBodies) {
+  Ref<GroupFilterTable> groupFilter = new GroupFilterTable(numBodies);
+  for (CollisionGroup::SubGroupID i = 0; i < numBodies - 1; ++i) {
+    groupFilter->DisableCollision(i, i + 1);
+  }
+
+  for (int randomness = 0; randomness < 2; ++randomness) {
+    CollisionGroup::GroupID groupId = randomness;
+
+    RVec3 position(0, 25.0f, -randomness * 20.0f);
+    ecs::Entity topEntity = AddSphereToWorld("Sphere", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+                     settings::Tutorial::SphereRadius, 1.0f, true);
+
+    default_random_engine random;
+    uniform_real_distribution<float> displacement(-1.0f, 1.0f);
+
+    std::vector<ecs::Entity> segmentEntities;
+    segmentEntities.push_back(topEntity);
+
+    for (int i = 1; i < numBodies; ++i) {
+      Quat rotation;
+      if (randomness == 0) {
+        position += Vec3(settings::Tutorial::SphereRadius, 0, 0);
+        rotation = Quat::sIdentity();
+      } else {
+        position +=
+            Vec3(settings::Tutorial::SphereRadius + abs(displacement(random)),
+                 displacement(random), displacement(random));
+        rotation = Quat::sRandom(random);
+      }
+
+      ecs::Entity segmentEntity = AddSphereToWorld(
+          "Sphere", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+          settings::Tutorial::SphereRadius, 1.0f);
+
+      segmentEntities.push_back(segmentEntity);
+    }
+
+    Body* prev = nullptr;
+
+    const BodyLockInterface& lockInterface = physics.GetBodyLockInterface();
+    {
+      BodyLockWrite lock(lockInterface, topEntity.getComponents<JPH::BodyID>());
+      if (lock.Succeeded())
+      {
+        Body& top = lock.GetBody();
+
+        prev = &top;
+      }
+    }
+
+    for (int i = 1; i < segmentEntities.size(); ++i) {
+      bodyInterface->SetCollisionGroup(
+          segmentEntities[i].getComponents<JPH::BodyID>(),
+          CollisionGroup(groupFilter, groupId, CollisionGroup::SubGroupID(i)));
+      const BodyLockInterface& segmentLockInterface =
+          physics.GetBodyLockInterface();
+      {
+        BodyLockWrite segmentLock(
+            segmentLockInterface,
+            segmentEntities[i].getComponents<JPH::BodyID>());
+
+        Body& segment = segmentLock.GetBody();
+
+        FixedConstraintSettings settings;
+        settings.mAutoDetectPoint = true;
+
+        JPH::TwoBodyConstraint* joltConstraint = settings.Create(
+            const_cast<Body&>(*prev), const_cast<Body&>(segment));
+
+        physics.AddConstraint(joltConstraint);
+
+        prev = &segment;
+      }
+    }
+  }
 }
 
 void TutorialGame::InitSphereGridWorld(int numRows, int numCols,

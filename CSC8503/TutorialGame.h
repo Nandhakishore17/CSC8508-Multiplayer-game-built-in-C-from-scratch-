@@ -69,11 +69,13 @@ namespace NCL::CSC8503 {
 
     void InitDefaultFloor();
 
+    void InitFixedConstraint(int numBodies);
+
     ecs::Entity AddFloorToWorld(std::string name,
                                 const NCL::Maths::Vector3& position);
     ecs::Entity AddSphereToWorld(std::string name,
                                  const NCL::Maths::Vector3& position,
-                                 float radius, float inverseMass = 10.0f);
+                                 float radius, float inverseMass = 10.0f, bool isStatic = false);
     ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
                                Maths::Vector3 dimensions,
                                float inverseMass = 10.0f);
