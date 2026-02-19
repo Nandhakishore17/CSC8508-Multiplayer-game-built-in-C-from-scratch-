@@ -9,7 +9,9 @@ GameClient::GameClient()	{
 }
 
 GameClient::~GameClient()	{
-	//enet_host_destroy(netHandle);
+	if (netPeer != nullptr) {
+		enet_host_destroy(netHandle);	
+	}
 }
 
 bool GameClient::Connect(uint8_t a, uint8_t b, uint8_t c, uint8_t d, int portNum) {
@@ -20,6 +22,14 @@ bool GameClient::Connect(uint8_t a, uint8_t b, uint8_t c, uint8_t d, int portNum
 	netPeer = enet_host_connect(netHandle, &address, 2, 0);
 
 	return netPeer != nullptr;
+}
+
+bool GameClient::Disconnect() {
+	if (netPeer != nullptr) {
+		enet_host_destroy(netHandle);
+        return true;
+	}
+    return false;
 }
 
 void GameClient::UpdateClient() {
