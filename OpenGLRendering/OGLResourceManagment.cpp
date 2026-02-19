@@ -512,6 +512,7 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   OGL_ASSERT(Assets::ReadTextFile(Assets::SHADERDIR + "glsl/cull.comp.glsl",
                                   cullComputeShaderSource),
              "Failed to read cull compute shader file!");
+  OGLShader::Preprocessor(cullComputeShaderSource);
   auto res = gl::Shader::fromSource(cullComputeShaderSource,
                                     gl::Shader::Type::COMPUTE);
   OGL_ASSERT(res.has_value(), "Failed to compile cull compute shader!");

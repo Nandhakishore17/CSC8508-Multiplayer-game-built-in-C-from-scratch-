@@ -1,14 +1,6 @@
 #version 460
 
-layout(std140, binding = 0) uniform CameraUniforms {
-  mat4 projectionMatrix;
-  mat4 viewMatrix;
-  mat4 viewProjectionMatrix;
-
-  mat4 invProjectionMatrix;
-  mat4 invViewMatrix;
-  mat4 invViewProjectionMatrix;
-} cam;
+#include "glsl/camMats.glsl"
 
 struct InstanceData {
   mat4 modelMatrix;
@@ -58,28 +50,60 @@ void main() {
   }
 
   MeshData data = meshData[instance.meshIndex];
+  vec4 corners[8] = vec4[](
+      vec4(data.minBounds, 1.0),
+      vec4(data.minBounds.x, data.minBounds.y, data.maxBounds.z, 1.0),
+      vec4(data.minBounds.x, data.maxBounds.y, data.minBounds.z, 1.0),
+      vec4(data.minBounds.x, data.maxBounds.y, data.maxBounds.z, 1.0),
+      vec4(data.maxBounds.x, data.minBounds.y, data.minBounds.z, 1.0),
+      vec4(data.maxBounds.x, data.minBounds.y, data.maxBounds.z, 1.0),
+      vec4(data.maxBounds.x, data.maxBounds.y, data.minBounds.z, 1.0),
+      vec4(data.maxBounds, 1.0));
 
-  vec4 localMin = vec4(data.minBounds, 1.0);
-  vec4 localMax = vec4(data.maxBounds, 1.0);
+  uint outOfBounds[6] = uint[](
+      0u, 0u, 0u, 0u, 0u, 0u);
 
-  vec4 worldMin = instance.modelMatrix * localMin;
-  vec4 worldMax = instance.modelMatrix * localMax;
+  for (int i = 0; i < 8; ++i) {
+    vec4 worldMin = instance.modelMatrix * corners[i];
+    vec4 worldMax = instance.modelMatrix * corners[i];
 
-  vec4 clipMin = cam.viewProjectionMatrix * worldMin;
-  vec4 clipMax = cam.viewProjectionMatrix * worldMax;
+    vec4 clipMin = cam.viewProjectionMatrix * worldMin;
+    vec4 clipMax = cam.viewProjectionMatrix * worldMax;
 
-  vec2 ndcMin = clipMin.xy / clipMin.w;
-  vec2 ndcMax = clipMax.xy / clipMax.w;
+    vec3 ndcMin = abs(clipMin.xyz / clipMin.w).xyz;
+    vec3 ndcMax = abs(clipMax.xyz / clipMax.w).xyz;
 
-  if (ndcMax.x < -1.0 || ndcMin.x > 1.0 || ndcMax.y < -1.0 || ndcMin.y > 1.0) {
-    DrawElementsIndirectCommand cmd;
-    cmd.count = 0;
-    cmd.instanceCount = 0;
-    cmd.firstIndex = 0;
-    cmd.baseVertex = 0;
-    cmd.baseInstance = 0;
-    drawCommands[instanceIndex] = cmd;
-    return;
+    if (ndcMin.x > 1.0) {
+      ++outOfBounds[0];
+    }
+    if (ndcMin.y > 1.0) {
+      ++outOfBounds[1];
+    }
+    if (ndcMin.z > 1.0) {
+      ++outOfBounds[2];
+    }
+    if (ndcMax.x < -1.0) {
+      ++outOfBounds[3];
+    }
+    if (ndcMax.y < -1.0) {
+      ++outOfBounds[4];
+    }
+    if (ndcMax.z < -1.0) {
+      ++outOfBounds[5];
+    }
+  }
+
+  for (int i = 0; i < 6; ++i) {
+    if (outOfBounds[i] == 8) {
+      DrawElementsIndirectCommand cmd;
+      cmd.count = 0;
+      cmd.instanceCount = 0;
+      cmd.firstIndex = 0;
+      cmd.baseVertex = 0;
+      cmd.baseInstance = 0;
+      drawCommands[instanceIndex] = cmd;
+      return;
+    }
   }
 
   DrawElementsIndirectCommand cmd;
