@@ -18,6 +18,7 @@ namespace NCL {
 			bool SendGlobalPacket(GamePacket& packet);
 
 			virtual void UpdateServer();
+            int GetClientCount() { return clientCount; };
 
 		protected:
 			int			port;
