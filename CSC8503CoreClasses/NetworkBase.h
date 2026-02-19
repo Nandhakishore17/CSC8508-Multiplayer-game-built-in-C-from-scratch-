@@ -53,6 +53,13 @@ struct StringPacket : public GamePacket {
 	}
 };
 
+struct ShutdownPacket : public GamePacket {
+	ShutdownPacket() {
+		type = BasicNetworkMessages::Shutdown;
+        size = sizeof(ShutdownPacket) - sizeof(GamePacket);
+	}
+};
+
 class PacketReceiver {
 public:
 	virtual void ReceivePacket(int type, GamePacket* payload, int source = -1) = 0;
