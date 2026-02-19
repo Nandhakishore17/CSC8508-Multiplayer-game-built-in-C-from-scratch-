@@ -5,22 +5,68 @@
 #include <iostream>
 #include <NetworkedGame.h>
 
-class TestPacketReceiver : public PacketReceiver {
+class StringPacketReceiver : public PacketReceiver {
 public:
-  TestPacketReceiver(std::string name) { this->name = name; }
+    StringPacketReceiver(std::string name) { this->name = name; }
 
-  void ReceivePacket(int type, GamePacket* payload, int source) {
-    if (type == String_Message) {
-      StringPacket* realPacket = (StringPacket*)payload;
+    void ReceivePacket(int type, GamePacket* payload, int source) {
 
-      std::string msg = realPacket->GetStringFromData();
+        if (type == String_Message) {
+            StringPacket* realPacket = (StringPacket*)payload;
 
-      std::cout << name << " - received message: " << msg << std::endl;
+            std::string msg = realPacket->GetStringFromData();
+
+            std::cout << name << " - received message: " << msg << std::endl;
+        }
     }
-  }
 
 protected:
-  std::string name;
+    std::string name;
+};
+
+
+class ShutdownPacketReceiver : public PacketReceiver {
+public:
+    ShutdownPacketReceiver(std::string name) {
+        this->name = name;
+        lastState = None;
+    }
+
+    void ReceivePacket(int type, GamePacket* payload, int source) {
+        if (type == Shutdown) {
+            std::cout << name << " - shutdown initiated." << std::endl;
+            lastState = Shutdown;
+        }
+    }
+
+    int GetState() { return lastState; }
+
+protected:
+    std::string name;
+    int lastState;
+};
+
+
+class CliDiscPacketReceiver : public PacketReceiver {
+public:
+    CliDiscPacketReceiver(std::string name) {
+        this->name = name;
+        lastState = None;
+    }
+
+    void ReceivePacket(int type, GamePacket* payload, int source) {
+
+        if (type == Shutdown) {
+            std::cout << name << " - shutdown initiated." << std::endl;
+            lastState = Shutdown;
+        }
+    }
+
+  int GetState() { return lastState; }
+
+protected:
+    std::string name;
+    int lastState;
 };
 
 class ClientWrapper {
@@ -28,11 +74,12 @@ public:
   ClientWrapper(std::string name);
   bool AttemptConnection();
   void Update();
+  void ClientDisconnect();
   void SendMessage(std::string msg);
 protected:
     int port;
     GameClient client;
-    TestPacketReceiver* packetReceiver;
+    StringPacketReceiver* strPacketReceiver;
 };
 
 class ServerWrapper {
@@ -45,5 +92,6 @@ public:
 protected:
     int port;
     GameServer server;
-    TestPacketReceiver* packetReceiver;
+    StringPacketReceiver* strPacketReceiver;
+    CliDiscPacketReceiver* sdPacketReceiver;
 };
