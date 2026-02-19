@@ -20,6 +20,30 @@ target_link_libraries(testserver
     CSC8503::CSC8503
 )
 
+target_precompile_headers(testserver PRIVATE
+    <memory>
+    <unordered_set>
+    <vector>
+    <map>
+    <set>
+
+    <string>
+    <fstream>
+    <iostream>
+    <iosfwd>
+
+    <Matrix.h>
+    <Vector.h>
+    <Quaternion.h>
+
+    <Plane.h>
+    <Frustum.h>
+
+    <Camera.h>
+    <GameTimer.h>
+    <TextureLoader.h>
+)
+
 add_executable(testclient)
 
 target_sources(testclient
@@ -31,4 +55,28 @@ target_sources(testclient
 target_link_libraries(testclient
   PRIVATE
     CSC8503::CSC8503
+)
+
+target_precompile_headers(testclient PRIVATE
+    <memory>
+    <unordered_set>
+    <vector>
+    <map>
+    <set>
+
+    <string>
+    <fstream>
+    <iostream>
+    <iosfwd>
+
+    <Matrix.h>
+    <Vector.h>
+    <Quaternion.h>
+
+    <Plane.h>
+    <Frustum.h>
+
+    <Camera.h>
+    <GameTimer.h>
+    <TextureLoader.h>
 )
