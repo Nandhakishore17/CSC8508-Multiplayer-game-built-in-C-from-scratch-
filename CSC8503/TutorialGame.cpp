@@ -110,6 +110,26 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
 #endif
 }
 
+TutorialGame::~TutorialGame() { 
+    ecs::Ecs& registry = scene.getEcs();
+    auto view = registry.view<JPH::BodyID>();
+    
+    view.each([&](JPH::BodyID& bodyId) {
+      bodyInterface->RemoveBody(bodyId);
+      bodyInterface->DestroyBody(bodyId);
+    });
+
+    UnregisterTypes();
+
+    delete Factory::sInstance;
+    Factory::sInstance = nullptr;
+
+    physics.SetContactListener(nullptr);
+
+    delete contactListener;
+    contactListener = nullptr;
+}
+
 /*
 
 Each of the little demo scenarios used in the game uses the same 2 meshes,
@@ -179,10 +199,6 @@ void TutorialGame::SyncPhysicsToTransforms() {
 }
 
 void TutorialGame::UpdateKeys() {
-  if (Window::GetKeyboard()->KeyPressed(KeyCodes::F1)) {
-    InitWorld(); // We can reset the simulation at any time with F1
-  }
-
   if (Window::GetKeyboard()->KeyPressed(KeyCodes::G)) {
     useGravity = !useGravity; // Toggle gravity!
     if (useGravity) {

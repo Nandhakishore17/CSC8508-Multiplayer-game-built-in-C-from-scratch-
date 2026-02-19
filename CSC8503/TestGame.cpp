@@ -122,6 +122,20 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   InitialiseAssets();
 }
 
+TestGame::~TestGame() {
+  ecs::Ecs& registry = scene.getEcs();
+  auto view = registry.view<JPH::BodyID>();
+
+  view.each([&](JPH::BodyID& bodyId) {
+    bodyInterface->RemoveBody(bodyId);
+    bodyInterface->DestroyBody(bodyId);
+  });
+
+  UnregisterTypes();
+
+  particles.clear();
+}
+
 void TestGame::InitialiseAssets() {
   cubeMesh = renderer.LoadMesh("cube.msh");
   capsuleMesh = renderer.LoadMesh("capsule.msh");

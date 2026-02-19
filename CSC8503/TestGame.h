@@ -24,7 +24,7 @@ namespace NCL::CSC8503 {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
              JPH::PhysicsSystem& physics);
-    ~TestGame() = default;
+    ~TestGame();
 
     void UpdateGame(float dt);
 

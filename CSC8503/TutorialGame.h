@@ -37,7 +37,7 @@ namespace NCL::CSC8503 {
   public:
     TutorialGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
                  JPH::PhysicsSystem& physics);
-    ~TutorialGame() = default;
+    ~TutorialGame();
 
     virtual void UpdateGame(float dt);
 
