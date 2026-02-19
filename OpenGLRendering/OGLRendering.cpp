@@ -1,10 +1,7 @@
 #include "OGLRenderer.h"
 
 #include "OGLShader.h"
-#include "components/camera.hpp"
-#include "components/color.hpp"
-#include "components/lights.hpp"
-#include "components/transform.hpp"
+#include "components.hpp"
 #include "gl/fence.hpp"
 #include "gl/structs.hpp"
 #include "scene.hpp"
@@ -149,13 +146,29 @@ namespace NCL::Rendering {
       if (entity.hasAllComponents<components::Color>()) {
         const auto& color = entity.getComponents<components::Color>().color;
         data.color = color;
+      } else {
+        data.color = Vector4{1.0f, 1.0f, 1.0f, 1.0f};
       }
 
-      for (const auto& submesh : mesh.subMeshes) {
+      auto material = entity.tryGetComponents<components::Material>();
+      OGL_ASSERT(material == nullptr ||
+                     material->indices.size() == mesh.subMeshes.size(),
+                 "Mesh has {} submeshes but material has {} layers",
+                 mesh.subMeshes.size(),
+                 material != nullptr ? material->indices.size() : 0);
+
+      for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
+        auto& submesh = mesh.subMeshes[i];
         OGL_TRACE("Drawing submesh (start={}, count={})", submesh.start,
                   submesh.count);
 
         data.meshIndex = submesh.index;
+
+        if (material != nullptr) {
+          data.materialIndex = material->indices[i];
+        } else {
+          data.materialIndex = ~0u;
+        }
 
         instanceData.push_back(data);
       }
@@ -171,6 +184,8 @@ namespace NCL::Rendering {
       buffers.instanceDataMapping = buffers.instanceData.map(
           gl::Buffer::Mapping::WRITE | gl::Buffer::Mapping::PERSISTENT |
           gl::Buffer::Mapping::FLUSH_EXPLICIT);
+      meshVao.bindVertexBuffer(1, buffers.instanceData.id(), 0,
+                               sizeof(InstanceData));
     }
 
     buffers.instanceDataMapping.write(instanceData.data(), instanceDataSize);
@@ -204,11 +219,14 @@ namespace NCL::Rendering {
                               size_t instanceCount) {
     constexpr std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
     constexpr std::array<float, 3> clearNormal = {0.0f, 0.0f, 0.0f};
-    constexpr std::array<float, 4> clearMaterial = {0.0f, 0.0f, 0.0f, 1.0f};
+    constexpr std::array<float, 4> clearEmissionAo = {0.0f, 0.0f, 0.0f, 1.0f};
+    constexpr std::array<float, 4> clearMetallicRoughness = {0.0f, 1.0f, 0.0f,
+                                                             1.0f};
     constexpr float clearDepth = 1.0f;
     gBuffer.fbo.clear(GL_COLOR, 0, clearColor.data());
     gBuffer.fbo.clear(GL_COLOR, 1, clearNormal.data());
-    gBuffer.fbo.clear(GL_COLOR, 2, clearMaterial.data());
+    gBuffer.fbo.clear(GL_COLOR, 2, clearEmissionAo.data());
+    gBuffer.fbo.clear(GL_COLOR, 3, clearMetallicRoughness.data());
     gBuffer.fbo.clear(GL_DEPTH, 0, &clearDepth);
     glDisable(GL_BLEND);
     glEnable(GL_CULL_FACE);
@@ -226,8 +244,8 @@ namespace NCL::Rendering {
 
     meshVao.bind();
     buffers.instanceData.bindBase(gl::Buffer::StorageTarget::STORAGE, 0);
-    buffers.materials.bindBase(gl::Buffer::StorageTarget::STORAGE, 1);
-    buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE, 2);
+    buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE, 1);
+    buffers.materials.bindBase(gl::Buffer::StorageTarget::STORAGE, 2);
     buffers.indirectDraw.bind(gl::Buffer::BasicTarget::DRAW_INDIRECT);
 
     for (size_t i = 0; i < cameraViewports.size(); ++i) {
@@ -242,8 +260,8 @@ namespace NCL::Rendering {
                                        i * sizePerCamera,
                                        sizeof(components::Camera::Uniforms));
       buffers.instanceData.bindBase(gl::Buffer::StorageTarget::STORAGE, 0);
-      buffers.materials.bindBase(gl::Buffer::StorageTarget::STORAGE, 1);
-      buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE, 2);
+      buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE, 1);
+      buffers.materials.bindBase(gl::Buffer::StorageTarget::STORAGE, 2);
 
       auto& viewport = cameraViewports[i];
       glViewport(viewport.offset.x, viewport.offset.y, viewport.size.x,
@@ -263,7 +281,7 @@ namespace NCL::Rendering {
   void Renderer::drawPointLights(std::vector<CameraData>& cameraViewports) {
     gBuffer.albedo.bind(0);
     gBuffer.normal.bind(1);
-    gBuffer.material.bind(2);
+    gBuffer.emissionAo.bind(2);
     gBuffer.depth.bind(3);
 
     auto view =

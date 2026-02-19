@@ -111,7 +111,7 @@ void main() {
   cmd.instanceCount = 1;
   cmd.firstIndex = data.firstIndex;
   cmd.baseVertex = data.firstVertex;
-  cmd.baseInstance = 0;
+  cmd.baseInstance = instanceIndex;
 
   drawCommands[instanceIndex] = cmd;
 }

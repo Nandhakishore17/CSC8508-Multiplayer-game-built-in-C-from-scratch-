@@ -117,6 +117,7 @@ set(Source_Files
  "RenderObject.cpp"
  "Transform.cpp"
  "components/transform.cpp"
+ "scene.cpp"
 )
 source_group("Sources" FILES ${Source_Files})
 
@@ -154,7 +155,7 @@ target_sources(${PROJECT_NAME}
   ${ALL_SOURCES}
 )
 add_subdirectory(enet)
-target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt enet::enet)
+target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt enet::enet gltf::loader)
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
 

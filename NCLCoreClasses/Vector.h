@@ -8,6 +8,7 @@ https://research.ncl.ac.uk/game/
 */
 #pragma once
 #include <algorithm>
+#include <string>
 
 namespace NCL {
   namespace Maths {
@@ -19,6 +20,19 @@ namespace NCL {
 
       inline T& operator[](int i) { return ((T*)this)[i]; }
     };
+
+    template <typename T, uint32_t n>
+    std::string format_as(VectorTemplate<T, n> v) {
+      std::string answer = "(";
+      for (int i = 0; i < n; ++i) {
+        answer += std::to_string(v[i]);
+        if (i != n - 1) {
+          answer += ", ";
+        }
+      }
+      answer += ")";
+      return answer;
+    }
 
     using Vector2 = VectorTemplate<float, 2>;
     using Vector3 = VectorTemplate<float, 3>;

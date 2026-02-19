@@ -1,4 +1,6 @@
 #include "PoolsSystem.h"
+#include "Events/PoolsEvents.h"
+
 using namespace components;
 PoolsSystem::PoolsSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {

@@ -1,6 +1,6 @@
 #include "editor.hpp"
 
-#include "components/transform.hpp"
+#include "components.hpp"
 #include "imgui/imgui.h"
 #include "imgui_internal.h"
 #include "scene.hpp"
@@ -27,8 +27,11 @@ struct fmt::formatter<Editor::ActiveDebugView>
     case Editor::ActiveDebugView::Normals:
       name = "Normals";
       break;
-    case Editor::ActiveDebugView::Material:
-      name = "Material";
+    case Editor::ActiveDebugView::EmissionAo:
+      name = "EmissionAO";
+      break;
+    case Editor::ActiveDebugView::MetallicRoughness:
+      name = "MetallicRoughness";
       break;
     case Editor::ActiveDebugView::Depth:
       name = "Depth";
@@ -56,7 +59,8 @@ namespace {
 } // namespace
 
 void Editor::initMeta() {
-  metaFunc<NCL::Rendering::Mesh>();
+  metaFunc<components::Mesh>();
+  metaFunc<components::Material>();
   metaFunc<components::PerspectiveCameraZO>();
   metaFunc<components::PointLight>();
 }
@@ -202,9 +206,14 @@ void Editor::drawViewport() {
                  {0, 1}, {1, 0});
     break;
 
-  case ActiveDebugView::Material:
-    ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().material.id(),
+  case ActiveDebugView::EmissionAo:
+    ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().emissionAo.id(),
                  size, {0, 1}, {1, 0});
+    break;
+  case ActiveDebugView::MetallicRoughness:
+    ImGui::Image(
+        (ImTextureID)(intptr_t)renderer.getGBuffer().metallicRoughness.id(),
+        size, {0, 1}, {1, 0});
     break;
   case ActiveDebugView::Depth:
     ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().depth.id(), size);
@@ -248,6 +257,14 @@ void Editor::drawToolbar() {
   }
   if (combo.item("Normals", activeDebugView == ActiveDebugView::Normals)) {
     activeDebugView = ActiveDebugView::Normals;
+  }
+  if (combo.item("EmissionAO",
+                 activeDebugView == ActiveDebugView::EmissionAo)) {
+    activeDebugView = ActiveDebugView::EmissionAo;
+  }
+  if (combo.item("MetallicRoughness",
+                 activeDebugView == ActiveDebugView::MetallicRoughness)) {
+    activeDebugView = ActiveDebugView::MetallicRoughness;
   }
   if (combo.item("Depth", activeDebugView == ActiveDebugView::Depth)) {
     activeDebugView = ActiveDebugView::Depth;
@@ -567,6 +584,14 @@ void Editor::drawLoadedAssetsPanel() {
 
 void Editor::inspectorUi(::gui::Frame& frame, NCL::Rendering::Mesh& mesh) {
   frame.separatorText("Mesh");
+}
+
+void Editor::inspectorUi(::gui::Frame& frame, components::Material& material) {
+  frame.separatorText("Material");
+
+  auto layersArrayStr = fmt::format("[{}]", fmt::join(material.indices, ", "));
+
+  frame.text("Layers: %s", layersArrayStr.c_str());
 }
 
 void Editor::inspectorUi(::gui::Frame& frame,

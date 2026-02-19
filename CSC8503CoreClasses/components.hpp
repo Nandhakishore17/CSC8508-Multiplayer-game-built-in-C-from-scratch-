@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Material.h"
 #include "components/camera.hpp"
 #include "components/color.hpp"
 #include "components/lights.hpp"
@@ -10,4 +11,5 @@
 
 namespace components {
   using Mesh = NCL::Rendering::Mesh;
+  using Material = NCL::Rendering::Material;
 } // namespace components

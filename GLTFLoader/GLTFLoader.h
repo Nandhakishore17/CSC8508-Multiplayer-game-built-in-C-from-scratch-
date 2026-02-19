@@ -51,16 +51,11 @@ namespace NCL {
       std::string name = "Unnamed Material Layer";
     };
 
-    struct GLTFMaterial {
-      std::vector<GLTFMaterialLayer> allLayers;
-    };
-
     struct GLTFNode {
       std::string name;
       uint32_t nodeID = 0;
 
       uint32_t mesh = ~0u;
-      uint32_t material = ~0u;
 
       Matrix4 localMatrix;
       Matrix4 worldMatrix;
@@ -74,7 +69,7 @@ namespace NCL {
       std::vector<SharedMeshAnim> animations;
       std::vector<SharedTexture> textures;
 
-      std::vector<GLTFMaterial> materials;
+      std::vector<Material> materials;
       std::vector<GLTFMaterialLayer> materialLayers;
 
       std::vector<std::shared_ptr<GLTFNode>> sceneNodes;
@@ -88,7 +83,6 @@ namespace NCL {
       std::optional<Material> material;
 
       Matrix4 localMatrix;
-      Matrix4 worldMatrix;
 
       std::vector<LoadedGLTFNode> children;
     };

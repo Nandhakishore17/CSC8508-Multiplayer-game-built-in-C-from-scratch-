@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GLTFLoader.h"
 #include <components/name.hpp>
 #include <ecs/entity.hpp>
 
@@ -21,6 +22,8 @@ namespace NCL {
       return entity;
     }
 
+    void destroyEntity(ecs::Entity entity) { ecs.destroy(entity.getHandle()); }
+
     void useCamera(ecs::EntityHandle cameraEntity) {
       activeCamera = cameraEntity;
     }
@@ -34,6 +37,9 @@ namespace NCL {
     }
 
     void clear() { ecs.clear(); }
+
+    void addGltfScene(const Rendering::LoadedGLTFScene& scene,
+                      ecs::Entity parent = {});
 
   private:
     ecs::Ecs ecs{};

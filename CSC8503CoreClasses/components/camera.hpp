@@ -4,6 +4,7 @@
 #include "Sizes.h"
 #include "Texture.h"
 #include "ncl-logger.hpp"
+#include <memory>
 
 namespace components {
   class Camera {

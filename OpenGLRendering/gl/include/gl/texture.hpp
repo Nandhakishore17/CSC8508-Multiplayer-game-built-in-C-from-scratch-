@@ -12,10 +12,11 @@ namespace gl {
 
   class TextureHandle {
   public:
+    inline constexpr TextureHandle() = default;
     inline constexpr TextureHandle(RawTextureHandle handle) : _handle(handle) {}
 
-    void use();
-    void unuse();
+    void use() const;
+    void unuse() const;
 
     inline const RawTextureHandle& handle() const { return _handle; }
     inline operator RawTextureHandle() const { return _handle; }
@@ -23,7 +24,7 @@ namespace gl {
     inline bool isValid() const { return _handle != 0; }
 
   protected:
-    RawTextureHandle _handle;
+    RawTextureHandle _handle = 0;
   };
 
   class Sampler {
