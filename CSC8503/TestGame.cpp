@@ -6,48 +6,40 @@
 #include "components/player.hpp"
 #include "components/transform.hpp"
 
+#include "settings/InputSettings.hpp"
+#include "settings/ParticleSettings.hpp"
 #include "settings/PhysicsSettings.hpp"
 #include "settings/PlayerSettings.hpp"
 #include "settings/WorldSettings.hpp"
-#include "settings/ParticleSettings.hpp"
-#include "settings/InputSettings.hpp"
 
 #include "Debug.h"
 #include "Window.h"
 
 #ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
 #include <Xinput.h>
-#pragma comment(lib, "xinput.lib")
+#include <windows.h>
 #endif
 
 #include <cmath>
 #include <cstdlib>
 
-
 #include <Jolt/Jolt.h>
 
-#include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>
-#include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
-#include <Jolt/Physics/Collision/Shape/BoxShape.h>
-#include <Jolt/Physics/Collision/Shape/SphereShape.h>
-#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
-#include <Jolt/Physics/Body/BodyCreationSettings.h>
-#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/RegisterTypes.h>
 
 JPH_SUPPRESS_WARNINGS
 
-using namespace JPH;    
+using namespace JPH;
 
 using namespace JPH::literals;
 
@@ -58,7 +50,7 @@ namespace Layers {
   static constexpr ObjectLayer NON_MOVING = 0;
   static constexpr ObjectLayer MOVING = 1;
   static constexpr ObjectLayer NUM_LAYERS = 2;
-} 
+} // namespace Layers
 namespace {
   float RandF(float lo, float hi) {
     return lo + static_cast<float>(rand()) /
@@ -80,8 +72,10 @@ namespace {
       gp.connected = true;
       float lx = state.Gamepad.sThumbLX / 32767.0f;
       float ly = state.Gamepad.sThumbLY / 32767.0f;
-      if (fabsf(lx) < settings::Input::GamepadDeadzone) lx = 0;
-      if (fabsf(ly) < settings::Input::GamepadDeadzone) ly = 0;
+      if (fabsf(lx) < settings::Input::GamepadDeadzone)
+        lx = 0;
+      if (fabsf(ly) < settings::Input::GamepadDeadzone)
+        ly = 0;
       gp.leftX = lx;
       gp.leftY = ly;
       gp.aButton = (state.Gamepad.wButtons & XINPUT_GAMEPAD_A) != 0;
@@ -140,8 +134,12 @@ void TestGame::InitialiseAssets() {
   cubeMesh = renderer.LoadMesh("cube.msh");
   capsuleMesh = renderer.LoadMesh("capsule.msh");
   sphereMesh = renderer.LoadMesh("sphere.msh");
-  basicShader =
-      renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
+  basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
+  auto skyboxCubemap = renderer.LoadCubemap(
+      "Cubemap/skyrender0004.png", "Cubemap/skyrender0001.png",
+      "Cubemap/skyrender0003.png", "Cubemap/skyrender0006.png",
+      "Cubemap/skyrender0002.png", "Cubemap/skyrender0005.png");
+  skyboxCubemap->label("Skybox cubemap");
   InitWorld();
 }
 
@@ -161,11 +159,12 @@ void TestGame::InitWorld() {
                     settings::World::CameraStartZ})
       .SetOrientation(Quaternion::AxisAngleToQuaterion(
           Vector3(1, 0, 0), settings::World::CameraStartPitch));
-  cameraEntity.addComponent<components::PerspectiveCameraZO>(
-      components::PerspectiveCamera::PerspectiveParams{
+  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+      components::PerspectiveCamera::Params{
           .fov = settings::World::CameraFov,
           .aspect = Window::GetWindow()->GetScreenAspect(),
       });
+  camComp.setSkybox(skybox);
 
   // Directional light (sun)
   auto lightEntity = scene.createEntity("DirectionalLight");
@@ -181,14 +180,13 @@ void TestGame::InitWorld() {
   auto& floorTransform = floorEntity.addComponent<components::Transform>();
   floorTransform.getLocalMut()
       .SetPosition({0, settings::World::FloorPosY, 0})
-      .SetScale({settings::World::FloorScaleX,
-                 settings::World::FloorScaleY,
+      .SetScale({settings::World::FloorScaleX, settings::World::FloorScaleY,
                  settings::World::FloorScaleZ});
   floorEntity.addComponent<Rendering::Mesh>(cubeMesh);
   floorEntity.addComponent<components::Color>(settings::World::FloorColor);
- 
-   BoxShapeSettings floorShapeSettings(Vec3(settings::World::FloorScaleX * 0.5f,
-                                           settings::World::FloorScaleY * 0.5f,
+
+  BoxShapeSettings floorShapeSettings(Vec3(
+      settings::World::FloorScaleX * 0.5f, settings::World::FloorScaleY * 0.5f,
       settings::World::FloorScaleZ * 0.5f));
   floorShapeSettings.SetEmbedded();
 
@@ -210,13 +208,12 @@ void TestGame::InitWorld() {
   auto& pTransform = playerEntity.addComponent<components::Transform>();
   pTransform.getLocalMut()
       .SetPosition({0, settings::Player::GroundY, 0})
-      .SetScale({settings::Player::ScaleX,
-                 settings::Player::ScaleY,
+      .SetScale({settings::Player::ScaleX, settings::Player::ScaleY,
                  settings::Player::ScaleZ});
   playerEntity.addComponent<Rendering::Mesh>(capsuleMesh);
   playerEntity.addComponent<components::Color>(settings::Player::Color);
   playerEntity.addComponent<components::PlayerTag>();
-  
+
   BodyCreationSettings playerSettings(
       new CapsuleShape(0.5f, 1.0f), RVec3(0, settings::Player::GroundY, 0),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
@@ -272,8 +269,8 @@ void TestGame::SpawnRandomObjects() {
                    rand() % settings::World::SpawnMaxExtraSpheres;
 
   for (int i = 0; i < numCubes; ++i) {
-    float size = RandF(settings::World::CubeSizeMin,
-                       settings::World::CubeSizeMax);
+    float size =
+        RandF(settings::World::CubeSizeMin, settings::World::CubeSizeMax);
     float halfExt = size * 0.5f;
     float limit = FLOOR_HALF - halfExt;
     float groundY = halfExt;
@@ -283,9 +280,13 @@ void TestGame::SpawnRandomObjects() {
     for (int attempt = 0; attempt < MAX_PLACE_ATTEMPTS; ++attempt) {
       x = RandF(-limit, limit);
       z = RandF(-limit, limit);
-      if (!overlaps(x, z, halfExt, halfExt)) { found = true; break; }
+      if (!overlaps(x, z, halfExt, halfExt)) {
+        found = true;
+        break;
+      }
     }
-    if (!found) continue;
+    if (!found)
+      continue;
 
     placed.push_back({x, z, halfExt, halfExt});
 
@@ -305,9 +306,9 @@ void TestGame::SpawnRandomObjects() {
 
     ShapeSettings::ShapeResult cubeShapeResult = cubeShapeSettings.Create();
     ShapeRefC cubeShape = cubeShapeResult.Get();
-    BodyCreationSettings cubeSettings(
-        cubeShape, RVec3(x, groundY, z), Quat::sIdentity(),
-        EMotionType::Dynamic, Layers::MOVING);
+    BodyCreationSettings cubeSettings(cubeShape, RVec3(x, groundY, z),
+                                      Quat::sIdentity(), EMotionType::Dynamic,
+                                      Layers::MOVING);
 
     cubeSettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
@@ -335,16 +336,21 @@ void TestGame::SpawnRandomObjects() {
     for (int attempt = 0; attempt < MAX_PLACE_ATTEMPTS; ++attempt) {
       x = RandF(-limit, limit);
       z = RandF(-limit, limit);
-      if (!overlaps(x, z, radius, radius)) { found = true; break; }
+      if (!overlaps(x, z, radius, radius)) {
+        found = true;
+        break;
+      }
     }
-    if (!found) continue;
+    if (!found)
+      continue;
 
     placed.push_back({x, z, radius, radius});
 
     auto e = scene.createEntity("Sphere_" + std::to_string(i));
     auto& t = e.addComponent<components::Transform>();
-    t.getLocalMut().SetPosition({x, groundY, z}).SetScale(
-        {radius, radius, radius});
+    t.getLocalMut()
+        .SetPosition({x, groundY, z})
+        .SetScale({radius, radius, radius});
     e.addComponent<Rendering::Mesh>(sphereMesh);
     e.addComponent<components::Color>(NCL::Maths::Vector4{
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
@@ -352,14 +358,13 @@ void TestGame::SpawnRandomObjects() {
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         1.0f});
 
-    BodyCreationSettings sphereSettings(
-        new SphereShape(radius), RVec3(x, groundY, z),
-        Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+    BodyCreationSettings sphereSettings(new SphereShape(radius),
+                                        RVec3(x, groundY, z), Quat::sIdentity(),
+                                        EMotionType::Dynamic, Layers::MOVING);
 
     sphereSettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
-    sphereSettings.mMassPropertiesOverride.mMass =
-        radius * radius * radius;
+    sphereSettings.mMassPropertiesOverride.mMass = radius * radius * radius;
     sphereSettings.mRestitution = settings::Physics::Restitution;
     sphereSettings.mGravityFactor = settings::World::ObjectGravityScale;
     sphereSettings.mFriction = settings::Physics::ObjectFriction;
@@ -374,7 +379,8 @@ void TestGame::SpawnRandomObjects() {
 }
 
 void TestGame::HandlePlayerInput(float dt) {
-  if (!playerEntity.isValid()) return;
+  if (!playerEntity.isValid())
+    return;
 
   JPH::BodyID playerBodyID = playerEntity.getComponents<JPH::BodyID>();
 
@@ -388,11 +394,26 @@ void TestGame::HandlePlayerInput(float dt) {
   const Keyboard* kb = Window::GetKeyboard();
   bool kbActive = false;
   if (kb) {
-    if (kb->KeyDown(KeyCodes::W)) { moveZ += 1.0f; kbActive = true; }
-    if (kb->KeyDown(KeyCodes::S)) { moveZ -= 1.0f; kbActive = true; }
-    if (kb->KeyDown(KeyCodes::A)) { moveX -= 1.0f; kbActive = true; }
-    if (kb->KeyDown(KeyCodes::D)) { moveX += 1.0f; kbActive = true; }
-    if (kb->KeyPressed(KeyCodes::SPACE)) { jump = true; kbActive = true; }
+    if (kb->KeyDown(KeyCodes::W)) {
+      moveZ += 1.0f;
+      kbActive = true;
+    }
+    if (kb->KeyDown(KeyCodes::S)) {
+      moveZ -= 1.0f;
+      kbActive = true;
+    }
+    if (kb->KeyDown(KeyCodes::A)) {
+      moveX -= 1.0f;
+      kbActive = true;
+    }
+    if (kb->KeyDown(KeyCodes::D)) {
+      moveX += 1.0f;
+      kbActive = true;
+    }
+    if (kb->KeyPressed(KeyCodes::SPACE)) {
+      jump = true;
+      kbActive = true;
+    }
   }
 
   // Gamepad input (seamless switch)
@@ -408,7 +429,8 @@ void TestGame::HandlePlayerInput(float dt) {
     if (activeInput == InputDevice::Gamepad) {
       moveX = gp.leftX;
       moveZ = gp.leftY;
-      if (gp.aButton) jump = true;
+      if (gp.aButton)
+        jump = true;
     }
   } else {
     activeInput = InputDevice::Keyboard;
@@ -429,23 +451,25 @@ void TestGame::HandlePlayerInput(float dt) {
 
   bodyInterface->SetLinearVelocity(playerBodyID, newVel);
 
-  bool grounded = fabsf(currentVel.GetY()) < 0.01f; 
+  bool grounded = fabsf(currentVel.GetY()) < 0.01f;
 
   // Jump
   if (jump && grounded) {
     bodyInterface->AddImpulse(playerBodyID,
-                            Vec3::sAxisY() * settings::Player::JumpForce);
+                              Vec3::sAxisY() * settings::Player::JumpForce);
   }
 }
 
 void TestGame::UpdateParticles(float dt) {
-  if (!playerEntity.isValid()) return;
-  if (!playerEntity.hasAllComponents<components::ParticleEmitter>()) return;
+  if (!playerEntity.isValid())
+    return;
+  if (!playerEntity.hasAllComponents<components::ParticleEmitter>())
+    return;
 
-  auto& emitter =
-      playerEntity.getComponents<components::ParticleEmitter>();
-  auto playerPos =
-      playerEntity.getComponents<components::Transform>().getLocal().GetPosition();
+  auto& emitter = playerEntity.getComponents<components::ParticleEmitter>();
+  auto playerPos = playerEntity.getComponents<components::Transform>()
+                       .getLocal()
+                       .GetPosition();
 
   JPH::BodyID playerBodyID = playerEntity.getComponents<JPH::BodyID>();
   Vec3 vel = bodyInterface->GetLinearVelocity(playerBodyID);
@@ -463,13 +487,12 @@ void TestGame::UpdateParticles(float dt) {
       auto particle = scene.createEntity("Particle");
       Vector3 spawnPos = playerPos;
       spawnPos.x += RandF(-settings::Particle::SpawnOffsetXZ,
-                           settings::Particle::SpawnOffsetXZ);
+                          settings::Particle::SpawnOffsetXZ);
       spawnPos.y += RandF(settings::Particle::SpawnOffsetYMin,
                           settings::Particle::SpawnOffsetYMax);
       spawnPos.z += RandF(-settings::Particle::SpawnOffsetXZ,
-                           settings::Particle::SpawnOffsetXZ);
+                          settings::Particle::SpawnOffsetXZ);
 
-      
       auto& particleTransform = particle.addComponent<components::Transform>();
       particleTransform.getLocalMut().SetPosition(spawnPos).SetScale(
           {emitter.particleSize, emitter.particleSize, emitter.particleSize});
@@ -477,9 +500,9 @@ void TestGame::UpdateParticles(float dt) {
       particle.addComponent<Rendering::Mesh>(cubeMesh);
 
       float alpha = RandF(0.5f, 1.0f);
-      particle.addComponent<components::Color>(NCL::Maths::Vector4{
-          emitter.particleColor.x, emitter.particleColor.y,
-          emitter.particleColor.z, alpha});
+      particle.addComponent<components::Color>(
+          NCL::Maths::Vector4{emitter.particleColor.x, emitter.particleColor.y,
+                              emitter.particleColor.z, alpha});
 
       JPH::BodyCreationSettings particleSettings(
           new BoxShape(Vec3(emitter.particleSize * 0.5f,
@@ -496,7 +519,7 @@ void TestGame::UpdateParticles(float dt) {
       JPH::Body* particleBody = bodyInterface->CreateBody(particleSettings);
       bodyInterface->AddBody(particleBody->GetID(), EActivation::Activate);
 
-       Vector3 pVel{
+      Vector3 pVel{
           RandF(-settings::Particle::VelXZRange,
                 settings::Particle::VelXZRange) *
               emitter.particleSpeed,
@@ -506,9 +529,8 @@ void TestGame::UpdateParticles(float dt) {
                 settings::Particle::VelXZRange) *
               emitter.particleSpeed};
 
-
       bodyInterface->SetLinearVelocity(particleBody->GetID(),
-                                        JPH::Vec3(pVel.x, pVel.y, pVel.z));
+                                       JPH::Vec3(pVel.x, pVel.y, pVel.z));
 
       particle.addComponent<JPH::BodyID>(particleBody->GetID());
 
@@ -523,7 +545,7 @@ void TestGame::UpdateParticles(float dt) {
     emitter.spawnTimer = 0;
   }
 
-   // Update existing particles
+  // Update existing particles
   auto& ecs = scene.getEcs();
   for (int i = static_cast<int>(particles.size()) - 1; i >= 0; --i) {
     auto& p = particles[i];
@@ -553,10 +575,12 @@ void TestGame::UpdateParticles(float dt) {
 }
 
 void TestGame::UpdateCamera(float dt) {
-  if (!playerEntity.isValid() || !cameraEntity.isValid()) return;
+  if (!playerEntity.isValid() || !cameraEntity.isValid())
+    return;
 
-  auto playerPos =
-      playerEntity.getComponents<components::Transform>().getLocal().GetPosition();
+  auto playerPos = playerEntity.getComponents<components::Transform>()
+                       .getLocal()
+                       .GetPosition();
 
   Vector3 camOffset{settings::World::CameraOffsetX,
                     settings::World::CameraOffsetY,
@@ -573,11 +597,9 @@ void TestGame::UpdateCamera(float dt) {
       currentPos.z + (targetCamPos.z - currentPos.z) * smoothSpeed,
   };
 
-  camTransform.getLocalMut()
-      .SetPosition(newPos)
-      .SetOrientation(
-          Quaternion::AxisAngleToQuaterion(Vector3(1, 0, 0),
-                                          settings::World::CameraFollowPitch));
+  camTransform.getLocalMut().SetPosition(newPos).SetOrientation(
+      Quaternion::AxisAngleToQuaterion(Vector3(1, 0, 0),
+                                       settings::World::CameraFollowPitch));
 }
 
 void TestGame::UpdateGame(float dt) {
@@ -589,15 +611,15 @@ void TestGame::UpdateGame(float dt) {
   const char* inputStr =
       (activeInput == InputDevice::Gamepad) ? "Gamepad" : "Keyboard";
   Debug::Print(std::string("Input: ") + inputStr, Vector2(5, 5), Debug::WHITE);
-  Debug::Print("WASD: Move | Space: Jump | Gamepad: LStick+A",
-               Vector2(5, 10), Debug::WHITE);
+  Debug::Print("WASD: Move | Space: Jump | Gamepad: LStick+A", Vector2(5, 10),
+               Debug::WHITE);
 
   if (playerEntity.isValid()) {
-    auto pos =
-        playerEntity.getComponents<components::Transform>().getLocal().GetPosition();
+    auto pos = playerEntity.getComponents<components::Transform>()
+                   .getLocal()
+                   .GetPosition();
     char buf[128];
-    snprintf(buf, sizeof(buf), "Player: %.1f, %.1f, %.1f", pos.x, pos.y,
-             pos.z);
+    snprintf(buf, sizeof(buf), "Player: %.1f, %.1f, %.1f", pos.x, pos.y, pos.z);
     Debug::Print(buf, Vector2(5, 15), Debug::YELLOW);
   }
 

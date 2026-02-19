@@ -96,7 +96,7 @@ namespace gl {
                "Called storage on a buffer that already has storage.");
     OGL_ASSERT(size > 0, "Attempted to create a buffer with zero size.");
 
-    OGL_DEBUG("Creating buffer {} (id={}) with size {} and flags {}", m_label,
+    OGL_TRACE("Creating buffer {} (id={}) with size {} and flags {}", m_label,
               m_id, size, flags);
 
     m_size = size;
@@ -112,7 +112,7 @@ namespace gl {
 
     auto f = flags.as_underlying();
 
-    OGL_DEBUG("Mapping buffer {} (id={}, offset={}, length={}, {} {:b})",
+    OGL_TRACE("Mapping buffer {} (id={}, offset={}, length={}, {} {:b})",
               m_label, m_id, offset, length, flags, f);
 
     auto ptr = glMapNamedBufferRange(m_id, offset, length, f);
@@ -123,8 +123,15 @@ namespace gl {
 
   inline bool gl::Buffer::unmap() {
     OGL_ASSERT(m_id != 0, "Attempted to unmap an uncreated buffer")
-    OGL_DEBUG("Unmapping buffer {} (id={})", m_label, m_id);
+    OGL_TRACE("Unmapping buffer {} (id={})", m_label, m_id);
     return glUnmapNamedBuffer(m_id);
+  }
+
+  void gl::Buffer::flush(GLuint length, GLuint offset) const {
+    OGL_ASSERT(m_id != 0, "Attempted to flush an uncreated buffer")
+    OGL_TRACE("Flushing buffer {} (id={}, offset={}, length={})", m_label, m_id,
+              offset, length);
+    glFlushMappedNamedBufferRange(m_id, offset, length);
   }
 
   void gl::Buffer::unbind(GLenum target) { glBindBuffer(target, 0); }

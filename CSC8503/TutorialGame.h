@@ -5,22 +5,23 @@
 #include "Shader.h"
 #include "scene.hpp"
 
-#include <Vector.h>
+#include "Controller.h"
 #include "Mesh.h"
 #include "Texture.h"
-#include "Controller.h"
+#include <Vector.h>
 
 #include <Jolt/Jolt.h>
-#include <Jolt/RegisterTypes.h>
+
 #include <Jolt/Core/Factory.h>
-#include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
-#include <Jolt/Physics/PhysicsSettings.h>
-#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
-#include <Jolt/Physics/Body/BodyCreationSettings.h>
-#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/RegisterTypes.h>
 
 JPH_SUPPRESS_WARNINGS
 
@@ -62,21 +63,25 @@ namespace NCL::CSC8503 {
                              float colSpacing, float radius);
     void InitMixedGridWorld(int numRows, int numCols, float rowSpacing,
                             float colSpacing);
-    
+
     void InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
                            float colSpacing, const Maths::Vector3& cubeDims);
 
     void InitDefaultFloor();
 
-    ecs::Entity AddFloorToWorld(std::string name, const NCL::Maths::Vector3& position);
+    ecs::Entity AddFloorToWorld(std::string name,
+                                const NCL::Maths::Vector3& position);
     ecs::Entity AddSphereToWorld(std::string name,
                                  const NCL::Maths::Vector3& position,
                                  float radius, float inverseMass = 10.0f);
     ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
-                               Maths::Vector3 dimensions, float inverseMass = 10.0f);
+                               Maths::Vector3 dimensions,
+                               float inverseMass = 10.0f);
 
-    ecs::Entity AddPlayerToWorld(std::string name, const Maths::Vector3& position);
-    ecs::Entity AddEnemyToWorld(std::string name, const Maths::Vector3& position);
+    ecs::Entity AddPlayerToWorld(std::string name,
+                                 const Maths::Vector3& position);
+    ecs::Entity AddEnemyToWorld(std::string name,
+                                const Maths::Vector3& position);
 
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
@@ -96,6 +101,7 @@ namespace NCL::CSC8503 {
 
     NCL::Rendering::SharedTexture basicTex = nullptr;
     NCL::Rendering::SharedShader basicShader = nullptr;
+    NCL::Rendering::SharedTexture skybox = nullptr;
 
     // Coursework Meshes
     NCL::Rendering::LoadedGLTFScene charMesh{};
@@ -106,7 +112,9 @@ namespace NCL::CSC8503 {
   private:
     JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-    JPH::JobSystemThreadPool jobSystem{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, static_cast<int>(std::thread::hardware_concurrency() - 1)};
+    JPH::JobSystemThreadPool jobSystem{
+        JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+        static_cast<int>(std::thread::hardware_concurrency() - 1)};
 
     JPH::BodyInterface* bodyInterface;
 

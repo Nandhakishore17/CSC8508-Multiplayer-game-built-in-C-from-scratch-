@@ -14,7 +14,7 @@ source_group("Header Files" FILES ${Header_Files})
 set(Source_Files
     "OGLTexture.cpp"
     "OGLShader.cpp"
-    "OGLRenderer.cpp"
+    "OGLResourceManagment.cpp"
     "OGLRendering.cpp"
     "OGLComputeShader.cpp"
 )
