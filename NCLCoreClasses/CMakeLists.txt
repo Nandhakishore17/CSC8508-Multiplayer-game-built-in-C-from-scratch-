@@ -68,7 +68,6 @@ source_group("Rendering\\Sources" FILES ${Rendering_Sources})
 
 set(Source_Files
     "Camera.cpp"
-    "ncl-logger.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})
 
@@ -167,5 +166,4 @@ if(MSVC)
     )
 endif()
 
-include(spdlog)
-link_spdlog(${PROJECT_NAME} PUBLIC)
+target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Loggers)

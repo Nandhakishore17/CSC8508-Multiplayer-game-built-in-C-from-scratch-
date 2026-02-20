@@ -1,0 +1,76 @@
+#pragma once
+
+#include "GameTechRendererInterface.h"
+#include "Shader.h"
+#include "scene.hpp"
+
+#include <ecs/entity.hpp>
+#include <vector>
+
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/RegisterTypes.h>
+
+namespace NCL::CSC8503 {
+  class TestGame {
+  public:
+    TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
+             JPH::PhysicsSystem& physics);
+    ~TestGame();
+
+    void UpdateGame(float dt);
+
+  private:
+    void InitialiseAssets();
+    void InitWorld();
+    void SpawnRandomObjects();
+
+    void HandlePlayerInput(float dt);
+    void UpdateParticles(float dt);
+    void UpdateCamera(float dt);
+
+    void SyncPhysicsToTransforms();
+
+    NCL::Scene& scene;
+    GameTechRendererInterface& renderer;
+    JPH::PhysicsSystem& physics;
+    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+
+    JPH::JobSystemThreadPool jobSystem{
+        JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+        static_cast<int>(std::thread::hardware_concurrency() - 1)};
+
+    JPH::BodyInterface* bodyInterface;
+
+    NCL::Rendering::Mesh cubeMesh{};
+    NCL::Rendering::Mesh capsuleMesh{};
+    NCL::Rendering::Mesh sphereMesh{};
+    NCL::Rendering::SharedShader basicShader = nullptr;
+    NCL::Rendering::SharedTexture skybox = nullptr;
+
+    ecs::Entity playerEntity{};
+    ecs::Entity cameraEntity{};
+
+    // Input state
+    enum class InputDevice { Keyboard, Gamepad };
+    InputDevice activeInput = InputDevice::Keyboard;
+
+    // Particle tracking
+    struct ParticleInfo {
+      ecs::EntityHandle handle;
+      JPH::BodyID bodyID;
+      float lifetime;
+      float maxLifetime;
+    };
+    std::vector<ParticleInfo> particles;
+  };
+} // namespace NCL::CSC8503

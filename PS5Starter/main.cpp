@@ -1,7 +1,5 @@
 #include "Window.h"
 
-#include "NetworkBase.h"
-#include "GameServer.h"
 #include "GameClient.h"
 #include <iostream>
 
@@ -27,9 +25,12 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 
 #include "GameTechRendererInterface.h"
 #include "GameWorld.h"
-#include "PhysicsSystem.h"
+#include "MainMenu.h"
+#include "TestGame.h"
 #include "TutorialGame.h"
 #include "scene.hpp"
+
+#include "components/camera.hpp"
 
 using namespace NCL;
 
@@ -54,7 +55,13 @@ int main() {
 #endif
 
   GameWorld world{};
-  PhysicsSystem physics{world};
+
+  NCL::Physics::InitializeJolt();
+  NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
+  NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
+  NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
+  JPH::PhysicsSystem* physics = NCL::Physics::CreatePhysicsSystem(
+      {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
 
   NCL::Scene scene{};
 
@@ -102,12 +109,58 @@ int main() {
 
   GameTechRendererInterface& rendererInterface = renderer;
 
-  TutorialGame g(scene, rendererInterface, physics);
+  MainMenu menu;
+  std::unique_ptr<TutorialGame> game = nullptr;
+  std::unique_ptr<TestGame> testGame = nullptr;
 
   while (window->UpdateWindow()) {
     float dt = window->GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
-    g.UpdateGame(dt);
+
+    auto state = menu.GetState();
+
+    if (menu.ShouldExit()) {
+      break;
+    }
+
+    // ESC toggles pause when in gameplay
+    if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
+      if (state == GameState::TestMode) {
+        menu.TogglePause(GameState::TestMode);
+      } else if (state == GameState::Playing) {
+        menu.TogglePause(GameState::Playing);
+      } else if (state == GameState::Paused) {
+        menu.TogglePause(GameState::Paused);
+      }
+    }
+
+    // Re-read state after potential toggle
+    state = menu.GetState();
+
+    if (state == GameState::MainMenu) {
+      // Destroy game instances when returning to menu
+      game.reset();
+      testGame.reset();
+      menu.Update(dt);
+    } else if (state == GameState::Paused) {
+      // Game is paused: render the scene but don't update game logic
+      menu.UpdatePauseMenu(dt);
+    } else if (state == GameState::TestMode) {
+      if (!testGame) {
+        game.reset();
+        testGame =
+            std::make_unique<TestGame>(scene, rendererInterface, *physics);
+      }
+      testGame->UpdateGame(dt);
+    } else {
+      if (!game) {
+        testGame.reset();
+        game =
+            std::make_unique<TutorialGame>(scene, rendererInterface, *physics);
+      }
+      game->UpdateGame(dt);
+    }
+
     renderer.Render();
     Debug::UpdateRenderables(dt);
   }

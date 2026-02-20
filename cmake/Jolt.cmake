@@ -44,6 +44,9 @@ set(USE_TZCNT ON)
 set(USE_F16C ON)
 set(USE_FMADD ON)
 
+# Use dynamic runtime library to match rest of the project (MDd for debug, MD for release)
+set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF)
+
 # Include Jolt
 FetchContent_Declare(
         JoltPhysics

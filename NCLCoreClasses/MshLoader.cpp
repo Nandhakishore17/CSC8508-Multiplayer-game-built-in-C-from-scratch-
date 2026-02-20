@@ -127,7 +127,7 @@ bool MshLoader::LoadMesh(const std::string& filename,
       vector<SubMesh> subMeshes;
       ReadSubMeshes(file, numMeshes, subMeshes);
 
-      destinationMesh.SetSubMeshes(subMeshes);
+      destinationMesh.SetSubMeshes(std::move(subMeshes));
     } break;
     case GeometryChunkTypes::SubMeshNames: {
       std::vector<std::string> subMeshNames;
@@ -174,7 +174,42 @@ bool MshLoader::LoadMesh(const std::string& filename,
         skinIndices.empty() ? Vector4i{~0, ~0, ~0, ~0} : skinIndices[i];
   }
 
+  std::vector<MeshData::Bounds> subMeshBounds{};
+  subMeshBounds.reserve(destinationMesh.GetSubMeshes().size());
+  for (const auto& subMesh : destinationMesh.GetSubMeshes()) {
+    MeshData::Bounds b{
+        .min = Vector3{std::numeric_limits<float>::max(),
+                       std::numeric_limits<float>::max(),
+                       std::numeric_limits<float>::max()},
+        .max = Vector3{std::numeric_limits<float>::lowest(),
+                       std::numeric_limits<float>::lowest(),
+                       std::numeric_limits<float>::lowest()},
+    };
+    for (int i = subMesh.start; i < subMesh.start + subMesh.count; ++i) {
+      auto index = destinationMesh.GetIndexData()[i];
+      const MeshData::SkinnedVertex& v = vertices[index];
+      if (v.position.x < b.min.x) {
+        b.min.x = v.position.x;
+      } else if (v.position.x > b.max.x) {
+        b.max.x = v.position.x;
+      }
+      if (v.position.y < b.min.y) {
+        b.min.y = v.position.y;
+      } else if (v.position.y > b.max.y) {
+        b.max.y = v.position.y;
+      }
+      if (v.position.z < b.min.z) {
+        b.min.z = v.position.z;
+      } else if (v.position.z > b.max.z) {
+        b.max.z = v.position.z;
+      }
+    }
+    subMeshBounds.emplace_back(b);
+  }
+
   destinationMesh.SetVertices(std::move(vertices));
+
+  destinationMesh.SetSubMeshBounds(subMeshBounds);
 
   if (!destinationMesh.GetBindPose().empty() &&
       destinationMesh.GetInverseBindPose().empty()) {
