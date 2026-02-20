@@ -321,6 +321,9 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 
   entity.addComponent<Rendering::Mesh>(sphereMesh);
 
+  entity.addComponent<components::Color>(
+      NCL::Maths::Vector4(1.0f, 0.0f, 0.0f, 1.0f));
+
   // TODO: Add material
 
   BodyCreationSettings sphereSettings(
@@ -353,6 +356,9 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
   transform.getLocalMut().SetPosition(position).SetScale(dimensions);
 
   entity.addComponent<Rendering::Mesh>(cubeMesh);
+
+  entity.addComponent<components::Color>(
+      NCL::Maths::Vector4(0.0f, 0.0f, 1.0f, 1.0f));
 
   // TODO: Add material
 
