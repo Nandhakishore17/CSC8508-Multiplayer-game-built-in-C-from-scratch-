@@ -69,7 +69,7 @@ namespace NCL::CSC8503 {
 
     void InitDefaultFloor();
 
-    void InitFixedConstraint(int numBodies);
+    void InitFixedConstraint(int numBodies, const Maths::Vector3& startPosition);
 
     ecs::Entity AddFloorToWorld(std::string name,
                                 const NCL::Maths::Vector3& position);

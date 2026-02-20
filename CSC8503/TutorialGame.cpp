@@ -261,7 +261,7 @@ void TutorialGame::InitWorld() {
 
   InitDefaultFloor();
 
-  InitFixedConstraint(4);
+  InitFixedConstraint(4, Vector3(10.0f, 15.0f, 0.0f));
 
   physics.OptimizeBroadPhase();
 }
@@ -343,7 +343,7 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
     sphereSettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
     sphereSettings.mMassPropertiesOverride.mMass =
-        settings::Tutorial::SphereMass;
+        1 / inverseMass;
     sphereSettings.mRestitution = settings::Tutorial::SphereRestitution;
     sphereSettings.mGravityFactor = settings::Tutorial::SphereGravityScale;
     sphereSettings.mFriction = settings::Tutorial::SphereFriction;
@@ -389,7 +389,7 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
 
   cubeSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
-  cubeSettings.mMassPropertiesOverride.mMass = settings::Tutorial::CubeMass;
+  cubeSettings.mMassPropertiesOverride.mMass = 1 / inverseMass;
   cubeSettings.mGravityFactor = settings::Tutorial::CubeGravityScale;
   cubeSettings.mFriction = settings::Tutorial::CubeFriction;
   cubeSettings.mRestitution = settings::Tutorial::CubeRestitution;
@@ -478,7 +478,7 @@ void TutorialGame::InitGameExamples() {
   AddEnemyToWorld("Enemy", Vector3(5, 5, 0));
 }
 
-void TutorialGame::InitFixedConstraint(int numBodies) {
+void TutorialGame::InitFixedConstraint(int numBodies, const Vector3& startPosition) {
   Ref<GroupFilterTable> groupFilter = new GroupFilterTable(numBodies);
   for (CollisionGroup::SubGroupID i = 0; i < numBodies - 1; ++i) {
     groupFilter->DisableCollision(i, i + 1);
@@ -487,9 +487,9 @@ void TutorialGame::InitFixedConstraint(int numBodies) {
   for (int randomness = 0; randomness < 2; ++randomness) {
     CollisionGroup::GroupID groupId = randomness;
 
-    RVec3 position(0, 25.0f, -randomness * 20.0f);
+    RVec3 position(startPosition.x, startPosition.y, startPosition.z -randomness * 5.0f);
     ecs::Entity topEntity = AddSphereToWorld("Sphere", Vector3(position.GetX(), position.GetY(), position.GetZ()),
-                     settings::Tutorial::SphereRadius, 1.0f, true);
+                     settings::Tutorial::SphereRadius, 0.1f, true);
 
     default_random_engine random;
     uniform_real_distribution<float> displacement(-1.0f, 1.0f);
@@ -511,7 +511,7 @@ void TutorialGame::InitFixedConstraint(int numBodies) {
 
       ecs::Entity segmentEntity = AddSphereToWorld(
           "Sphere", Vector3(position.GetX(), position.GetY(), position.GetZ()),
-          settings::Tutorial::SphereRadius, 1.0f);
+          settings::Tutorial::SphereRadius, 0.1f);
 
       segmentEntities.push_back(segmentEntity);
     }
@@ -580,9 +580,9 @@ void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
           x * colSpacing, settings::Tutorial::SpawnHeight, z * rowSpacing);
 
       if (rand() % 2) {
-        AddCubeToWorld("Cube", position, cubeDims);
+        AddCubeToWorld("Cube", position, cubeDims, settings::Tutorial::CubeMass);
       } else {
-        AddSphereToWorld("Sphere", position, sphereRadius);
+        AddSphereToWorld("Sphere", position, sphereRadius, settings::Tutorial::SphereMass);
       }
     }
   }
