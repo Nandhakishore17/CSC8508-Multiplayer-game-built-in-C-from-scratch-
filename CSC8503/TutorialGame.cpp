@@ -115,6 +115,13 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
 
 TutorialGame::~TutorialGame() { 
     ecs::Ecs& registry = scene.getEcs();
+
+    auto constraints = physics.GetConstraints();
+    for (JPH::Ref<JPH::Constraint>& constraintRef : constraints) {
+      physics.RemoveConstraint(constraintRef.GetPtr());
+    }
+    constraints.clear();
+
     auto view = registry.view<JPH::BodyID>();
     
     view.each([&](JPH::BodyID& bodyId) {
