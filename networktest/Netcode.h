@@ -21,8 +21,8 @@ public:
             std::vector<std::string> msgList = tokenise(msg, " ");
             // if it contains SAVE, then store the next word of the line as a username within it
 
-            if (true) {
-                std::string token;
+            if (findToken(msgList, "--SAVE")) {
+                std::string token = returnToken(msgList, "--SAVE");
                 float time = 0.f;
                 std::ofstream scoreboard("scoreboard.txt", std::ios_base::app | std::ios_base::out);
                 scoreboard << token << "," << time;
