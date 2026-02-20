@@ -53,3 +53,32 @@ void ServerWrapper::SendMessage(std::string msg) {
     StringPacket serverMsg(msg);
     server.SendGlobalPacket(serverMsg);
 }
+
+
+std::vector<std::string> StringPacketReceiver::tokenise(std::string& rawList, std::string delim) {
+    size_t pos = 0;
+    std::string token;
+    std::vector<std::string> tokens;
+
+    while ((pos = rawList.find(delim)) != std::string::npos) {
+      token = rawList.substr(0, pos);
+      tokens.push_back(token);
+      rawList.erase(0, pos + delim.length());
+    }
+
+    return tokens;
+}
+
+bool StringPacketReceiver::findToken(std::vector<std::string> tokens,const std::string& option) {
+    return std::find(tokens.begin(), tokens.end(), option) != tokens.end();
+}
+
+const std::string& StringPacketReceiver::returnToken(std::vector<std::string>& tokens ,const std::string& option) {
+    std::vector<std::string>::const_iterator itr;
+    itr = std::find(tokens.begin(), tokens.end(), option);
+    if (itr != tokens.end() && ++itr != tokens.end()) {
+        return *itr;
+    }
+    static const std::string empty_string("");
+    return empty_string;
+}

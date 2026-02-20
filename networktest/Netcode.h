@@ -3,6 +3,8 @@
 #include "GameServer.h"
 #include "GameClient.h"
 #include <iostream>
+#include <fstream>
+#include <vector>
 #include <NetworkedGame.h>
 
 class StringPacketReceiver : public PacketReceiver {
@@ -16,9 +18,24 @@ public:
 
             std::string msg = realPacket->GetStringFromData();
 
+            std::vector<std::string> msgList = tokenise(msg, " ");
+            // if it contains SAVE, then store the next word of the line as a username within it
+
+            if (true) {
+                std::string token;
+                float time = 0.f;
+                std::ofstream scoreboard("scoreboard.txt", std::ios_base::app | std::ios_base::out);
+                scoreboard << token << "," << time;
+                scoreboard.close();
+            }
+
             std::cout << name << " - received message: " << msg << std::endl;
         }
     }
+
+    std::vector<std::string> tokenise(std::string& rawList, std::string delim);
+    bool findToken(std::vector<std::string> tokens,const std::string& option);
+    const std::string& returnToken(std::vector<std::string>& tokens, const std::string& option);
 
 protected:
     std::string name;
