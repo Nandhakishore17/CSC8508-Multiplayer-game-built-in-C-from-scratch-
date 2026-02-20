@@ -1,6 +1,6 @@
 #include "PlatformSystem.h"
-#include "PlatformComponent.h"
-
+#include "Components/PlatformComponent.h"
+using namespace components;
 PlatformSystem::PlatformSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {
 
@@ -39,9 +39,7 @@ void PlatformSystem::OnSignal(const PuzzleSignalEvent& e) {
 
 void PlatformSystem::Update(float dt) {
   auto view = registry.view<PlatformComponent, NeedsUpdateTag>();
-
-  for (auto entity : view) {
-    auto& p = view.get<PlatformComponent>(entity);
+    view.each([&](auto entity, PlatformComponent& p) {
 
     // FSM
     switch (p.state) {
@@ -88,5 +86,5 @@ void PlatformSystem::Update(float dt) {
       }
     }
     // If inactive, do not modify currentPosition, achieving "freeze in place"
-  }
+  });
 }

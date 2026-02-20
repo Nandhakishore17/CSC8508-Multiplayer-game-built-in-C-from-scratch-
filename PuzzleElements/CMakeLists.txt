@@ -9,5 +9,6 @@ target_include_directories(PuzzleElements PUBLIC
 
 target_link_libraries(PuzzleElements PUBLIC
     NCLCoreClasses   
-    ecs              
+    ecs             
+    EnTT::EnTT
 )

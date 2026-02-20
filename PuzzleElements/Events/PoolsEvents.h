@@ -1,6 +1,8 @@
 #pragma once
+#include <entt/entt.hpp>
+#include "Components/PoolsComponent.h"
 
 struct PoolsStateChangedEvent {
   entt::entity poolEntity;
-  PoolState newState;
+  components::PoolState newState;
 };

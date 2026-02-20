@@ -1,15 +1,12 @@
 #include "ButtonSystem.h"
-#include "../Components/ButtonComponent.h"
-
+#include "Components/ButtonComponent.h"
+using namespace components;
 ButtonSystem::ButtonSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {}
 
 void ButtonSystem::Update(float dt) {
   auto view = registry.view<ButtonComponent, NeedsUpdateTag>();
-
-  for (auto entity : view) {
-    auto& button = view.get<ButtonComponent>(entity);
-
+  view.each([&](auto entity, ButtonComponent& button) {
     switch (button.state) {
     case ButtonState::Inactive:
       if (button.isPressed) {
@@ -28,5 +25,5 @@ void ButtonSystem::Update(float dt) {
       }
       break;
     }
-  }
+  });
 }

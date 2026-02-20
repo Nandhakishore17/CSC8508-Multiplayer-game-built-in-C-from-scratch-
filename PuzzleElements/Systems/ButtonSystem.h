@@ -1,7 +1,6 @@
 #pragma once
 #include <entt/entt.hpp>
-#include "../Events/PuzzleEvents.h"
-
+#include "Events/PuzzleEvents.h"
 class ButtonSystem {
 public:
   ButtonSystem(entt::registry& r, entt::dispatcher& d);

@@ -1,5 +1,5 @@
 #include "PoolsSystem.h"
-
+using namespace components;
 PoolsSystem::PoolsSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {
   dispatcher.sink<PuzzleSignalEvent>().connect<&PoolsSystem::OnSignal>(*this);
@@ -41,8 +41,7 @@ void PoolsSystem::OnSignal(const PuzzleSignalEvent& e) {
 void PoolsSystem::Update(float dt) {
   auto view = registry.view<PoolsComponent, NeedsUpdateTag>();
 
-  for (auto entity : view) {
-    auto& pool = view.get<PoolsComponent>(entity);
+  view.each([&](auto entity, PoolsComponent& pool) {
     PoolState oldState = pool.state;
 
     // fsm
@@ -80,5 +79,5 @@ void PoolsSystem::Update(float dt) {
       //     player.health -= pool.damagePerSecond * dt;
       // }
     }
-  }
+  });
 }

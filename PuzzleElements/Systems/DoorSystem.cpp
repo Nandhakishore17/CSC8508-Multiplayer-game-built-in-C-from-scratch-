@@ -1,5 +1,6 @@
 #include "DoorSystem.h"
-#include "../Components/DoorComponent.h"
+#include "Components/DoorComponent.h"
+using namespace components;
 
 DoorSystem::DoorSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {
@@ -42,8 +43,7 @@ void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
 void DoorSystem::Update(float dt) {
 
   auto view = registry.view<DoorComponent,NeedsUpdateTag>();
-
-  for (auto entity : view) {
+  view.each([this](auto entity, DoorComponent& door) {
     switch (door.state) {
     case DoorState::Inactive:
       if (door.puzzleSolved) {
@@ -51,7 +51,7 @@ void DoorSystem::Update(float dt) {
         registry.remove<NeedsUpdateTag>(entity);
       }
       if (door.hasPower) {
-        door.state = DoorState::Active; 
+        door.state = DoorState::Active;
       }
       // TODO: set physics to block player from passing through
       break;
@@ -62,7 +62,7 @@ void DoorSystem::Update(float dt) {
         registry.remove<NeedsUpdateTag>(entity);
       }
       if (!door.hasPower) {
-        door.state = DoorState::Inactive; 
+        door.state = DoorState::Inactive;
       }
       // TODO: set physics to allow player to pass through
       break;
@@ -71,5 +71,5 @@ void DoorSystem::Update(float dt) {
       registry.remove<NeedsUpdateTag>(entity);
       break;
     }
-  }
+  });
 }

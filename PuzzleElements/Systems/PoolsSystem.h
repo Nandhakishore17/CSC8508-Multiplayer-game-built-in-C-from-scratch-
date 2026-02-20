@@ -1,6 +1,6 @@
 #pragma once
-#include "PoolsComponent.h"
-#include "PuzzleEvents.h"
+#include "Components/PoolsComponent.h"
+#include "Events/PuzzleEvents.h"
 #include <entt/entt.hpp>
 #include <unordered_map>
 #include <vector>
