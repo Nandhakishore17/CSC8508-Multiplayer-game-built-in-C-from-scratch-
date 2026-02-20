@@ -97,7 +97,7 @@ public:
 
 protected:
     int port;
-    GameClient client;
+    NCL::CSC8503::GameClient client;
     StringPacketReceiver* strPacketReceiver;
 };
 
@@ -110,7 +110,7 @@ public:
   bool GetState() { return (sdPacketReceiver->GetState() == Shutdown); }
 protected:
     int port;
-    GameServer server;
+    NCL::CSC8503::GameServer server;
     StringPacketReceiver* strPacketReceiver;
     CliDiscPacketReceiver* sdPacketReceiver;
 };

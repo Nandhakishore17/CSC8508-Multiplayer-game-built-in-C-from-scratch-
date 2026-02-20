@@ -7,8 +7,8 @@
 
 ClientWrapper::ClientWrapper(std::string name)
     : port(NetworkBase::GetDefaultPort()),
-      strPacketReceiver(new StringPacketReceiver(name)),
-      client()
+      client(),
+      strPacketReceiver(new StringPacketReceiver(name))
 {
     client.RegisterPacketHandler(String_Message, strPacketReceiver);
 }
@@ -39,9 +39,9 @@ void ClientWrapper::ClientDisconnect() {
 
 ServerWrapper::ServerWrapper(std::string name)
     : port(NetworkBase::GetDefaultPort()),
+      server(port, 2),
       strPacketReceiver(new StringPacketReceiver(name)),
-      sdPacketReceiver(new CliDiscPacketReceiver(name)),
-      server(port, 2)
+      sdPacketReceiver(new CliDiscPacketReceiver(name))
 {
     server.RegisterPacketHandler(String_Message, strPacketReceiver);
     server.RegisterPacketHandler(Player_Disconnected, sdPacketReceiver);

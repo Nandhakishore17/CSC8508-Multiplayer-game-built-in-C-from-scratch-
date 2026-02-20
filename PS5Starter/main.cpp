@@ -2,7 +2,7 @@
 
 #include "GameClient.h"
 #include <iostream>
-
+#include "PhysicsSetup.h"
 
 #ifdef _PS5
 #include "GameTechAGCRenderer.h"
