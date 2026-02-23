@@ -26,6 +26,7 @@ namespace gl {
       COMPUTE = GL_COMPUTE_SHADER
     };
 
+    Shader() = default;
     Shader(Type type, GLuint id) : m_id(gl::Id(id)) {}
     ~Shader();
 
@@ -50,6 +51,11 @@ namespace gl {
     }
 
     const gl::Id& id() const { return m_id; }
+
+    void label(std::string_view label) const {
+      glObjectLabel(GL_SHADER, m_id, static_cast<GLsizei>(label.size()),
+                    label.data());
+    }
 
     /// <summary>
     /// Creates a shader from a string.
@@ -105,6 +111,11 @@ namespace gl {
     inline bool isValid() const { return m_id != 0; }
     inline GLuint id() const { return m_id; }
 
+    void label(std::string_view label) const {
+      glObjectLabel(GL_PROGRAM, m_id, static_cast<GLsizei>(label.size()),
+                    label.data());
+    }
+
     /// <summary>
     /// Creates a program from the given shaders.
     /// </summary>
@@ -144,5 +155,10 @@ namespace gl {
     /// Binds the current program.
     /// </summary>
     void bind() const { glUseProgram(m_id); }
+
+    void dispatchCompute(GLuint numGroupsX, GLuint numGroupsY,
+                         GLuint numGroupsZ) const {
+      glDispatchCompute(numGroupsX, numGroupsY, numGroupsZ);
+    }
   };
 } // namespace gl

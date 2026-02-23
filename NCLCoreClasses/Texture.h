@@ -28,6 +28,8 @@ namespace NCL::Rendering {
     [[nodiscard]] uint32_t GetIndex() const { return index; }
     void SetIndex(uint32_t newIndex) { index = newIndex; }
 
+    virtual void label(const std::string& label) {}
+
   protected:
     Texture();
 
