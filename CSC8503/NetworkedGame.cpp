@@ -57,24 +57,24 @@ void NetworkedGame::StartAsClient(char a, char b, char c, char d) {
 }
 
 void NetworkedGame::UpdateGame(float dt) {
-  timeToNextPacket -= dt;
-  if (timeToNextPacket < 0) {
-    if (thisServer) {
-      UpdateAsServer(dt);
-    } else if (thisClient) {
-      UpdateAsClient(dt);
+    timeToNextPacket -= dt;
+    if (timeToNextPacket < 0) {
+        if (thisServer) {
+            UpdateAsServer(dt);
+        } else if (thisClient) {
+            UpdateAsClient(dt);
+        }
+        timeToNextPacket += 1.0f / 20.0f; // 20hz server/client update
     }
-    timeToNextPacket += 1.0f / 20.0f; // 20hz server/client update
-  }
 
-  if (!thisServer && Window::GetKeyboard()->KeyPressed(KeyCodes::F9)) {
-    StartAsServer();
-  }
-  if (!thisClient && Window::GetKeyboard()->KeyPressed(KeyCodes::F10)) {
-    StartAsClient(127, 0, 0, 1);
-  }
+    if (!thisServer && Window::GetKeyboard()->KeyPressed(KeyCodes::F9)) {
+        StartAsServer();
+    }
+    if (!thisClient && Window::GetKeyboard()->KeyPressed(KeyCodes::F10)) {
+        StartAsClient(127, 0, 0, 1);
+    }
 
-  TutorialGame::UpdateGame(dt);
+    TutorialGame::UpdateGame(dt);
 }
 
 void NetworkedGame::UpdateAsServer(float dt) {
@@ -101,6 +101,9 @@ void NetworkedGame::UpdateAsClient(float dt) {
 void NetworkedGame::BroadcastSnapshot(bool deltaFrame) {
   std::vector<GameObject*>::const_iterator first;
   std::vector<GameObject*>::const_iterator last;
+
+  ecs::Ecs& registry = scene.getEcs();
+
 
   // TODO: Convert to ECS
   /*
