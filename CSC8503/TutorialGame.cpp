@@ -34,6 +34,7 @@
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Physics/Collision/GroupFilterTable.h>
 #include <Jolt/Physics/Constraints/FixedConstraint.h>
+#include <Jolt/Physics/Constraints/HingeConstraint.h>
 
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
@@ -268,7 +269,7 @@ void TutorialGame::InitWorld() {
 
   InitDefaultFloor();
 
-  InitFixedConstraint(4, Vector3(10.0f, 15.0f, 0.0f));
+  InitHingeConstraint(5, Vector3(0, 20, 0), -45.0f, 45.0f);
 
   physics.OptimizeBroadPhase();
 }
@@ -371,7 +372,7 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
                                          const Vector3& position,
                                          Vector3 dimensions,
-                                         float inverseMass) {
+                                         float inverseMass, bool isStatic) {
   auto entity = scene.createEntity(name);
 
   auto& transform = entity.addComponent<components::Transform>();
@@ -390,20 +391,31 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
 
   ShapeSettings::ShapeResult cubeShapeResult = cubeShapeSettings.Create();
   ShapeRefC cubeShape = cubeShapeResult.Get();
+
+  EMotionType motionType =
+      isStatic ? EMotionType::Static : EMotionType::Dynamic;
+
+  auto layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+
   BodyCreationSettings cubeSettings(
       cubeShape, RVec3(position.x, position.y, position.z), Quat::sIdentity(),
-      EMotionType::Dynamic, Layers::MOVING);
+      motionType, layer);
 
-  cubeSettings.mOverrideMassProperties =
-      EOverrideMassProperties::CalculateInertia;
-  cubeSettings.mMassPropertiesOverride.mMass = 1 / inverseMass;
-  cubeSettings.mGravityFactor = settings::Tutorial::CubeGravityScale;
-  cubeSettings.mFriction = settings::Tutorial::CubeFriction;
-  cubeSettings.mRestitution = settings::Tutorial::CubeRestitution;
+  if (!isStatic) {
+    cubeSettings.mOverrideMassProperties =
+        EOverrideMassProperties::CalculateInertia;
+    cubeSettings.mMassPropertiesOverride.mMass = 1 / inverseMass;
+    cubeSettings.mGravityFactor = settings::Tutorial::CubeGravityScale;
+    cubeSettings.mFriction = settings::Tutorial::CubeFriction;
+    cubeSettings.mRestitution = settings::Tutorial::CubeRestitution;
+  }
 
   Body* cube = bodyInterface->CreateBody(cubeSettings);
 
-  bodyInterface->AddBody(cube->GetID(), EActivation::Activate);
+  EActivation activationMode =
+      isStatic ? EActivation::DontActivate : EActivation::Activate;
+
+  bodyInterface->AddBody(cube->GetID(), activationMode);
 
   entity.addComponent<JPH::BodyID>(cube->GetID());
 
@@ -556,6 +568,113 @@ void TutorialGame::InitFixedConstraint(int numBodies, const Vector3& startPositi
             const_cast<Body&>(*prev), const_cast<Body&>(segment));
 
         physics.AddConstraint(joltConstraint);
+
+        prev = &segment;
+      }
+    }
+  }
+}
+
+void TutorialGame::InitHingeConstraint(int numBodies, const Vector3& startPosition,
+                         float MinAngle, float MaxAngle) {
+  Ref<GroupFilterTable> groupFilter = new GroupFilterTable(numBodies);
+  for (CollisionGroup::SubGroupID i = 0; i < numBodies - 1; ++i) {
+    groupFilter->DisableCollision(i, i + 1);
+  }
+
+  CollisionGroup::GroupID groupId;
+
+
+  for (int randomness = 0; randomness < 2; ++randomness) {
+    groupId = CollisionGroup::GroupID(randomness);
+
+    RVec3 position(startPosition.x, startPosition.y, startPosition.z -randomness * 5.0f);
+
+    std::vector<ecs::Entity> segmentEntities;
+    ecs::Entity topEntity;
+
+    topEntity = AddCubeToWorld("Top", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+                     Vector3(settings::Tutorial::CubeDimension, settings::Tutorial::CubeDimension, settings::Tutorial::CubeDimension),
+        0.1f, true);
+
+    segmentEntities.push_back(topEntity);
+
+    default_random_engine random;
+    uniform_real_distribution<float> displacement(-1.0f, 1.0f);
+
+    for (int i = 1; i < numBodies; ++i)
+    {
+      Quat rotation;
+      if (randomness == 0)
+      {
+        position += Vec3(settings::Tutorial::CubeDimension, 0, 0);
+        rotation = Quat::sIdentity();
+      }
+      else
+      {
+          position += Vec3(settings::Tutorial::CubeDimension + abs(displacement(random)),
+                         displacement(random), displacement(random));
+        rotation = Quat::sRandom(random);
+      }
+
+      ecs::Entity segmentEntity =
+          AddCubeToWorld("Segment", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+                         Vector3(settings::Tutorial::CubeDimension,
+                                 settings::Tutorial::CubeDimension,
+                                 settings::Tutorial::CubeDimension));
+
+      segmentEntities.push_back(segmentEntity);
+    }
+
+    
+    Body* prev = nullptr;
+
+    const BodyLockInterface& lockInterface = physics.GetBodyLockInterface();
+    {
+      BodyLockWrite lock(lockInterface, topEntity.getComponents<JPH::BodyID>());
+      if (lock.Succeeded()) {
+        Body& top = lock.GetBody();
+
+        prev = &top;
+      }
+    }
+
+    for (int i = 1; i < segmentEntities.size(); ++i) {
+      bodyInterface->SetCollisionGroup(
+          segmentEntities[i].getComponents<JPH::BodyID>(),
+          CollisionGroup(groupFilter, groupId, CollisionGroup::SubGroupID(i)));
+      const BodyLockInterface& segmentLockInterface =
+          physics.GetBodyLockInterface();
+      {
+        BodyLockWrite segmentLock(
+            segmentLockInterface,
+            segmentEntities[i].getComponents<JPH::BodyID>());
+
+        Body& segment = segmentLock.GetBody();
+
+        HingeConstraintSettings settings;
+
+        Vec3 position = segment.GetPosition();
+
+        if ((i & 1) == 0) {
+          settings.mPoint1 = settings.mPoint2 =
+              position + Vec3(-0.5f * settings::Tutorial::CubeDimension, 0,
+                              0.5f * settings::Tutorial::CubeDimension);
+          settings.mHingeAxis1 = settings.mHingeAxis2 = Vec3::sAxisY();
+          settings.mNormalAxis1 = settings.mNormalAxis2 = Vec3::sAxisX();
+        } else {
+          settings.mPoint1 = settings.mPoint2 =
+              position + Vec3(-0.5f * settings::Tutorial::CubeDimension,
+                              -0.5f * settings::Tutorial::CubeDimension, 0);
+          settings.mHingeAxis1 = settings.mHingeAxis2 = Vec3::sAxisZ();
+          settings.mNormalAxis1 = settings.mNormalAxis2 = Vec3::sAxisX();
+        }
+
+        settings.mLimitsMin = MinAngle * (JPH_PI / 180.0f);
+        settings.mLimitsMax = MaxAngle * (JPH_PI / 180.0f);
+
+        physics.AddConstraint(settings.Create(const_cast<Body&>(*prev),
+                                              const_cast<Body&>(segment)));
 
         prev = &segment;
       }

@@ -71,6 +71,9 @@ namespace NCL::CSC8503 {
 
     void InitFixedConstraint(int numBodies, const Maths::Vector3& startPosition);
 
+    void InitHingeConstraint(int numBodies,
+                             const Maths::Vector3& startPosition, float MinAngle, float MaxAngle);
+
     ecs::Entity AddFloorToWorld(std::string name,
                                 const NCL::Maths::Vector3& position);
     ecs::Entity AddSphereToWorld(std::string name,
@@ -78,7 +81,7 @@ namespace NCL::CSC8503 {
                                  float radius, float inverseMass = 10.0f, bool isStatic = false);
     ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
                                Maths::Vector3 dimensions,
-                               float inverseMass = 10.0f);
+                               float inverseMass = 10.0f, bool isStatic = false);
 
     ecs::Entity AddPlayerToWorld(std::string name,
                                  const Maths::Vector3& position);
