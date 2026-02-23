@@ -57,6 +57,7 @@ void DoorSystem::Update(float dt) {
       break;
 
     case DoorState::Active:
+        
       if (door.puzzleSolved) {
         door.state = DoorState::Completed;
         registry.remove<NeedsUpdateTag>(entity);
