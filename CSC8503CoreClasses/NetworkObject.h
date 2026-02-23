@@ -7,7 +7,7 @@ namespace NCL::CSC8503 {
 	class GameObject;
 
 	struct FullPacket : public GamePacket {
-		int		objectID = -1;
+		int	objectID;
 		NetworkState fullState;
 
 		FullPacket() {
@@ -17,8 +17,8 @@ namespace NCL::CSC8503 {
 	};
 
 	struct DeltaPacket : public GamePacket {
-		int		fullID		= -1;
-		int		objectID	= -1;
+		int		fullID;
+		int		objectID;
 		char	pos[3];
 		char	orientation[4];
 

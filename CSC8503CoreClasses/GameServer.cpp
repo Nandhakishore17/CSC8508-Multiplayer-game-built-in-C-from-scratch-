@@ -17,9 +17,12 @@ GameServer::GameServer(int onPort, int maxClients) {
 GameServer::~GameServer() { Shutdown(); }
 
 void GameServer::Shutdown() {
-  // SendGlobalPacket(BasicNetworkMessages::Shutdown);
-  // enet_host_destroy(netHandle);
-  netHandle = nullptr;
+	SendGlobalPacket(BasicNetworkMessages::Shutdown);
+	UpdateServer();
+	if (netHandle != nullptr) {
+        enet_host_destroy(netHandle);
+        netHandle = nullptr;
+	}
 }
 
 bool GameServer::Initialise() {
@@ -60,16 +63,21 @@ void GameServer::UpdateServer() {
     ENetPeer* p = event.peer;
     int peer = p->incomingPeerID;
 
-    if (type == ENetEventType::ENET_EVENT_TYPE_CONNECT) {
-      NET_DEBUG("Server: New client connected");
-    } else if (type == ENetEventType::ENET_EVENT_TYPE_DISCONNECT) {
-      NET_DEBUG("Server: A client has disconnected");
-    } else if (type == ENetEventType::ENET_EVENT_TYPE_RECEIVE) {
-      GamePacket* packet = (GamePacket*)event.packet->data;
-      ProcessPacket(packet, peer);
-    }
-    enet_packet_destroy(event.packet);
-  }
+		if (type == ENetEventType::ENET_EVENT_TYPE_CONNECT) {
+            std::cout << "Server: New client connected" << std::endl;
+			clientCount++;
+		} 
+		else if (type == ENetEventType::ENET_EVENT_TYPE_DISCONNECT) {
+		    std::cout << "Server: A client has disconnected" << std::endl;
+		    clientCount++;
+			
+		}
+		else if (type == ENetEventType::ENET_EVENT_TYPE_RECEIVE) {
+            GamePacket* packet = (GamePacket*)event.packet->data;
+            ProcessPacket(packet, peer);
+		}
+        enet_packet_destroy(event.packet);
+	}
 }
 
 void GameServer::SetGameWorld(GameWorld& g) { gameWorld = &g; }
