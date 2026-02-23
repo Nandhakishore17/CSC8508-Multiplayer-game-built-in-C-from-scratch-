@@ -13,7 +13,6 @@ namespace components {
     int PlayerIndex = 0; // for exit doors, which player can use it(Zeta = 0,Theta = 1)
     bool PlayerExited = false; // for exit doors, has the player exited through it
 
-
     // signal listeners
     int powerSignalID = -1;
     int solveSignalID = -1;
