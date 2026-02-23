@@ -13,5 +13,6 @@ namespace components {
     // signal listeners
     int powerSignalID = -1;
     int solveSignalID = -1;
+    int ExitSignalID = -1;
   };
 } // namespace components
