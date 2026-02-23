@@ -18,6 +18,7 @@ GameServer::~GameServer() { Shutdown(); }
 
 void GameServer::Shutdown() {
 	SendGlobalPacket(BasicNetworkMessages::Shutdown);
+	UpdateServer();
 	if (netHandle != nullptr) {
         enet_host_destroy(netHandle);
         netHandle = nullptr;
