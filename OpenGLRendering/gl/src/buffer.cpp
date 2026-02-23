@@ -38,9 +38,8 @@ namespace {
 
 namespace gl {
 
-  Mapping::Mapping(gl::Buffer* buffer, void* ptr, GLuint size, GLuint offset,
-                   bool persistent)
-      : buffer(buffer), ptr(ptr), m_size(size), m_offset(offset) {
+  Mapping::Mapping(gl::Buffer* buffer, void* ptr, GLuint size, bool persistent)
+      : buffer(buffer), ptr(ptr), m_size(size) {
     if (persistent) {
       this->ptr = setPersistentBit(ptr);
     }
@@ -50,6 +49,21 @@ namespace gl {
     if (isValid() && !isPersistent()) {
       buffer->unmap();
     }
+  }
+
+  bool Mapping::unmap() {
+    OGL_ASSERT(!isPersistent(), "Attempted to unmap a persistent mapping.");
+
+    if (!isValid()) {
+      OGL_WARN("Attempted to unmap an invalid mapping.");
+      return false;
+    }
+
+    bool result = buffer->unmap();
+    buffer = nullptr;
+    ptr = nullptr;
+    m_size = 0;
+    return result;
   }
 
   bool Mapping::isValid() const {
@@ -77,15 +91,13 @@ namespace gl {
     memcpy(dst, data, length);
   }
 
-  void Mapping::flush(GLuint length, GLuint offset) const {
-    glFlushMappedNamedBufferRange(buffer->id(), offset + this->m_offset,
-                                  length);
-  }
-
   void gl::Buffer::storage(GLuint size, const void* data, UsageBitFlag flags) {
     OGL_ASSERT(m_size == 0,
                "Called storage on a buffer that already has storage.");
     OGL_ASSERT(size > 0, "Attempted to create a buffer with zero size.");
+
+    OGL_TRACE("Creating buffer {} (id={}) with size {} and flags {}", m_label,
+              m_id, size, flags);
 
     m_size = size;
     m_usage = flags;
@@ -96,16 +108,30 @@ namespace gl {
                               GLuint length) {
     OGL_ASSERT(m_id != 0, "Attempted to map an uncreated buffer.")
 
-    length = length == std::numeric_limits<GLuint>::max() ? m_size : length;
+    length = (length == ~0u) ? m_size : length;
 
-    auto ptr = glMapNamedBufferRange(m_id, offset, length, flags);
+    auto f = flags.as_underlying();
 
-    return {this, ptr, length, offset, flags.has(Mapping::PERSISTENT)};
+    OGL_TRACE("Mapping buffer {} (id={}, offset={}, length={}, {} {:b})",
+              m_label, m_id, offset, length, flags, f);
+
+    auto ptr = glMapNamedBufferRange(m_id, offset, length, f);
+
+    return {this, static_cast<uint8_t*>(ptr) + offset, length,
+            flags.has(Mapping::PERSISTENT)};
   }
 
-  inline void gl::Buffer::unmap() {
+  inline bool gl::Buffer::unmap() {
     OGL_ASSERT(m_id != 0, "Attempted to unmap an uncreated buffer")
-    glUnmapNamedBuffer(m_id);
+    OGL_TRACE("Unmapping buffer {} (id={})", m_label, m_id);
+    return glUnmapNamedBuffer(m_id);
+  }
+
+  void gl::Buffer::flush(GLuint length, GLuint offset) const {
+    OGL_ASSERT(m_id != 0, "Attempted to flush an uncreated buffer")
+    OGL_TRACE("Flushing buffer {} (id={}, offset={}, length={})", m_label, m_id,
+              offset, length);
+    glFlushMappedNamedBufferRange(m_id, offset, length);
   }
 
   void gl::Buffer::unbind(GLenum target) { glBindBuffer(target, 0); }

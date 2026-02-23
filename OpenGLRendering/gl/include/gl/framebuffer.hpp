@@ -3,6 +3,7 @@
 #include <gl/id.hpp>
 #include <gl/texture.hpp>
 #include <glad/glad.h>
+#include <span>
 
 namespace gl {
   /// <summary>
@@ -43,6 +44,12 @@ namespace gl {
     }
 
     static Framebuffer uninitialized() { return Framebuffer(0); }
+
+    void init() {
+      OGL_ASSERT(m_id == 0,
+                 "Attempted to initialize a framebuffer more than once");
+      glCreateFramebuffers(1, m_id);
+    }
 
     /// <summary>
     /// Gets the framebuffer ID.
@@ -100,6 +107,21 @@ namespace gl {
     /// <param name="target"></param>
     static void unbind(GLenum target = GL_FRAMEBUFFER) {
       glBindFramebuffer(target, 0);
+    }
+
+    void label(const std::string& name) {
+      glObjectLabel(GL_FRAMEBUFFER, m_id, static_cast<GLsizei>(name.size()),
+                    name.c_str());
+    }
+
+    template <typename... Args> void drawBuffers(Args... arg) const {
+      std::array<GLenum, sizeof...(Args)> buffers{static_cast<GLenum>(arg)...};
+      glNamedFramebufferDrawBuffers(m_id, static_cast<GLsizei>(buffers.size()),
+                                    buffers.data());
+    }
+
+    void clear(GLenum buffer, GLint drawBuffer, const float* value) const {
+      glClearNamedFramebufferfv(m_id, buffer, drawBuffer, value);
     }
 
     /// <summary>

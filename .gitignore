@@ -54,3 +54,5 @@ __cmake_systeminformation/
 /CSC8503/.vs/CSC8503/v17/Solution.VC.db
 /CSC8503/.vs/CSC8503/v17/Solution.VC.db-shm
 /CSC8503/.vs/CSC8503/v17/Solution.VC.db-wal
+
+/imgui.ini

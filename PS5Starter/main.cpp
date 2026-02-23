@@ -1,8 +1,8 @@
 #include "Window.h"
 
-#include "NetworkBase.h"
-#include "GameServer.h"
 #include "GameClient.h"
+#include <iostream>
+#include "PhysicsSetup.h"
 
 #ifdef _PS5
 #include "GameTechAGCRenderer.h"
@@ -30,65 +30,16 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "TutorialGame.h"
 #include "scene.hpp"
 
+#include "components/camera.hpp"
+
 using namespace NCL;
 
 #ifdef _PS5
 using namespace PS5;
 #endif
 
-class TestPacketReceiver : public PacketReceiver {
-public:
-	TestPacketReceiver(std::string name) {
-		this->name = name;
-	}
-
-	void ReceivePacket(int type, GamePacket* payload, int source) {
-          if (type == String_Message) {
-            StringPacket* realPacket = (StringPacket*) payload;
-
-			std::string msg;
-
-			std::cout << name << " received mssage: " << msg << std::endl;
-		  }
-	}
-
-protected:
-	std::string name;
-};
-
-void TestNetworking() { 
-	NetworkBase::Initialise();
-
-	TestPacketReceiver serverReceiver("Server");
-    TestPacketReceiver clientReceiver("Client");
-
-	int port = NetworkBase::GetDefaultPort();
-
-	GameServer* server = new GameServer(port, 1);
-	GameClient* client = new GameClient();
-
-	server->RegisterPacketHandler(String_Message, &serverReceiver);
-    client->RegisterPacketHandler(String_Message, &clientReceiver);
-
-	bool canConnect = client->Connect(127,0,0,1,port);
-
-	for (int i = 0; i < 100; ++i) {
-        StringPacket serverMsg("Server says hello!" + std::to_string(i));
-	    server->SendGlobalPacket(serverMsg);
-
-		StringPacket clientMsg(StringPacket("Client says hello! " + std::to_string(i)));
-	    client->SendPacket(clientMsg);
-
-		server->UpdateServer();
-        client->UpdateClient();
-
-		std::this_thread::sleep_for(std::chrono::milliseconds(10));
-	}
-	NetworkBase::Destroy();
-}
 
 int main() {
-
   // TODO: Remove "FLOAT" in release, it only makes it play nice with my window
   // manager
   constexpr const char* const WINDOW_TITLE = "CSC8508 Team 4 (FLOAT)";
@@ -104,7 +55,13 @@ int main() {
 #endif
 
   GameWorld world{};
-  PhysicsSystem physics{world};
+
+  NCL::Physics::InitializeJolt();
+  NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
+  NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
+  NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
+  JPH::PhysicsSystem* physics = NCL::Physics::CreatePhysicsSystem(
+      {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
 
   NCL::Scene scene{};
 

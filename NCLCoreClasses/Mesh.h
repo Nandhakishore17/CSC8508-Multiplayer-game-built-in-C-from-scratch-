@@ -10,6 +10,8 @@ https://research.ncl.ac.uk/game/
 #include "Matrix.h"
 #include "Vector.h"
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace NCL::Rendering {
   class RendererBase;
@@ -50,6 +52,7 @@ namespace NCL::Rendering {
   struct SubMesh {
     int start = 0;
     int count = 0;
+    uint32_t index = ~0u;
   };
 
   class MeshData {
@@ -159,6 +162,9 @@ namespace NCL::Rendering {
     void SetIndices(std::vector<uint32_t> ind) { indices = std::move(ind); }
 
     void SetSubMeshes(const std::vector<SubMesh>& meshes);
+    void SetSubMeshes(std::vector<SubMesh>&& meshes) {
+      subMeshes = std::move(meshes);
+    }
     void SetSubMeshNames(const std::vector<std::string>& newnames);
 
     void SetJointNames(const std::vector<std::string>& newnames);
@@ -194,6 +200,18 @@ namespace NCL::Rendering {
 
     void SetAssetID(uint32_t newID) { assetID = newID; }
 
+    struct Bounds {
+      Vector3 min;
+      Vector3 max;
+    };
+
+    [[nodiscard]] const std::vector<Bounds>& GetSubMeshBounds() const {
+      return subMeshBounds;
+    }
+    void SetSubMeshBounds(const std::vector<Bounds>& newBounds) {
+      subMeshBounds = newBounds;
+    }
+
     explicit MeshData();
 
   protected:
@@ -205,6 +223,7 @@ namespace NCL::Rendering {
     std::vector<unsigned int> indices;
     std::vector<SubMesh> subMeshes;
     std::vector<std::string> subMeshNames;
+    std::vector<Bounds> subMeshBounds;
 
     std::vector<std::string> jointNames;
     std::vector<int> jointParents;
