@@ -1,9 +1,7 @@
 #include "EnemyGameObject.h"
-
 #include "State.h"
 #include "StateTransition.h"
 #include "PhysicsObject.h"
-#include <Jolt/Physics/Body/Body.h>
 
 using namespace NCL;
 using namespace CSC8503;
