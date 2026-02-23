@@ -2,6 +2,8 @@
 struct _ENetHost;
 struct _ENetPeer;
 struct _ENetEvent;
+#include <map>
+#include <string>
 
 enum BasicNetworkMessages {
 	None,
@@ -48,6 +50,13 @@ struct StringPacket : public GamePacket {
 		std::string realString(stringData);
 		realString.resize(size);
 		return realString;
+	}
+};
+
+struct ShutdownPacket : public GamePacket {
+	ShutdownPacket() {
+		type = BasicNetworkMessages::Shutdown;
+        size = sizeof(ShutdownPacket) - sizeof(GamePacket);
 	}
 };
 

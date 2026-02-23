@@ -7,7 +7,11 @@ using namespace CSC8503;
 
 GameClient::GameClient() { netHandle = enet_host_create(nullptr, 1, 1, 0, 0); }
 
-GameClient::~GameClient() { enet_host_destroy(netHandle); }
+GameClient::~GameClient()	{
+	if (netPeer != nullptr) {
+		enet_host_destroy(netHandle);	
+	}
+}
 
 bool GameClient::Connect(uint8_t a, uint8_t b, uint8_t c, uint8_t d,
                          int portNum) {
@@ -18,6 +22,14 @@ bool GameClient::Connect(uint8_t a, uint8_t b, uint8_t c, uint8_t d,
   netPeer = enet_host_connect(netHandle, &address, 2, 0);
 
   return netPeer != nullptr;
+}
+
+bool GameClient::Disconnect() {
+	if (netPeer != nullptr) {
+		enet_peer_disconnect(netPeer,0);
+        return true;
+	}
+    return false;
 }
 
 void GameClient::UpdateClient() {
