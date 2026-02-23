@@ -12,6 +12,7 @@ set(Header_Files
     "TutorialGame.h"
     "GameTechRendererInterface.h"
     "gui.hpp"
+    "EnemyGameObject.h"
 )
 
 set(All_Header_Files
@@ -27,6 +28,8 @@ set(Source_Files
     "TestGame.cpp"
     "TutorialGame.cpp"
     "gui.cpp"
+    "EnemyGameObject.cpp"
+    
 )
 set(All_Source_Files
   ${Source_Files}
