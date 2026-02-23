@@ -102,6 +102,8 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
   useGravity = true;
   inSelectionMode = false;
 
+  physics.SetGravity({0, -9.81f, 0});
+
   InitialiseAssets();
 }
 
