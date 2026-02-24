@@ -105,11 +105,6 @@ void ZetaGame::InitialiseAssets() {
   capsuleMesh = renderer.LoadMesh("capsule.msh");
   sphereMesh = renderer.LoadMesh("sphere.msh");
   basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
-  auto skyboxCubemap = renderer.LoadCubemap(
-      "Cubemap/skyrender0004.png", "Cubemap/skyrender0001.png",
-      "Cubemap/skyrender0003.png", "Cubemap/skyrender0006.png",
-      "Cubemap/skyrender0002.png", "Cubemap/skyrender0005.png");
-  skyboxCubemap->label("Skybox cubemap");
   InitWorld();
 }
 
@@ -129,12 +124,11 @@ void ZetaGame::InitWorld() {
                     settings::World::CameraStartZ})
       .SetOrientation(Quaternion::AxisAngleToQuaterion(
           Vector3(1, 0, 0), settings::World::CameraStartPitch));
-  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
-      components::PerspectiveCamera::Params{
+  cameraEntity.addComponent<components::PerspectiveCameraZO>(
+      components::PerspectiveCamera::PerspectiveParams{
           .fov = settings::World::CameraFov,
           .aspect = Window::GetWindow()->GetScreenAspect(),
       });
-  camComp.setSkybox(skybox);
 
   // Light
   auto lightEntity = scene.createEntity("DirectionalLight");

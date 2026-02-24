@@ -68,7 +68,6 @@ namespace NCL::CSC8503 {
     NCL::Rendering::Mesh capsuleMesh{};
     NCL::Rendering::Mesh sphereMesh{};
     NCL::Rendering::SharedShader basicShader = nullptr;
-    NCL::Rendering::SharedTexture skybox = nullptr;
 
     std::unique_ptr<ZetaCharacter> zeta;
     std::unique_ptr<ThetaCharacter> theta;

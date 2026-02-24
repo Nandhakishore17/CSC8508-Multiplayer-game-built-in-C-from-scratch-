@@ -27,6 +27,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "GameWorld.h"
 #include "MainMenu.h"
 #include "PhysicsSystem.h"
+#include "PhysicsSetup.h"
 #include "TestGame.h"
 #include "TutorialGame.h"
 #include "ZetaGame.h"
@@ -108,6 +109,14 @@ int main() {
 
   GameWorld world{};
   PhysicsSystem physics{world};
+
+  // Jolt Physics (used by ZetaGame / Level 2)
+  NCL::Physics::InitializeJolt();
+  NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
+  NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
+  NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
+  JPH::PhysicsSystem* joltPhysics = NCL::Physics::CreatePhysicsSystem(
+      {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
 
   NCL::Scene scene{};
 
@@ -215,7 +224,7 @@ int main() {
         game.reset();
         testGame.reset();
         zetaGame =
-            std::make_unique<ZetaGame>(scene, rendererInterface, *physics);
+            std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics);
       }
       zetaGame->UpdateGame(dt);
     } else {

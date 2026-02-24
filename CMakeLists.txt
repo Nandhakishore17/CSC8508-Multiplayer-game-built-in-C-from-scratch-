@@ -66,6 +66,8 @@ include (Jolt)
 ################################################################################
 # Sub-projects
 ################################################################################
+add_subdirectory(loggers)
+
 add_subdirectory(NCLCoreClasses)
 add_subdirectory(GLTFLoader)
 
@@ -74,6 +76,8 @@ add_subdirectory(ecs)
 add_subdirectory(CSC8503CoreClasses)
 
 add_subdirectory(vendor/imgui)
+
+add_subdirectory(Physics)
 
 if(PS5)
   add_subdirectory(PS5Core)
