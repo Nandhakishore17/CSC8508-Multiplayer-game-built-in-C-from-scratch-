@@ -56,6 +56,7 @@ __cmake_systeminformation/
 /CSC8503/.vs/CSC8503/v17/Solution.VC.db-wal
 
 /imgui.ini
+/CSC8503/CMakeLists.txt
 
 *.gnf
 *.ags

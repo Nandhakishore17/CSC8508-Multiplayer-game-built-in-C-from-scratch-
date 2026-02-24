@@ -2,7 +2,7 @@
 
 #include "createLogger.hpp"
 
-namespace net {
+namespace NET {
   const std::shared_ptr<spdlog::logger> logger =
       NCL::createLogger("NET", spdlog::level::trace);
 }

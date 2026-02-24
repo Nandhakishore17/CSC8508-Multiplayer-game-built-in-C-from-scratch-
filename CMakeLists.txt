@@ -78,6 +78,7 @@ include (Jolt)
 # Sub-projects
 ################################################################################
 add_subdirectory(loggers)
+
 add_subdirectory(NCLCoreClasses)
 add_subdirectory(GLTFLoader)
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#ifndef _PS5
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 
@@ -14,4 +13,3 @@ namespace NCL {
     return logger;
   }
 } // namespace NCL
-#endif
