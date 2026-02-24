@@ -7,10 +7,11 @@ layout(location = 0) in V2F {
 
 layout(binding = 0) uniform sampler2D albedoTex;
 layout(binding = 1) uniform sampler2D normalTex;
-layout(binding = 2) uniform sampler2D materialTex;
-layout(binding = 3) uniform sampler2D depthTex;
-layout(binding = 4) uniform sampler2D diffuseTex;
-layout(binding = 5) uniform sampler2D specularTex;
+layout(binding = 2) uniform sampler2D emissiveAoTex;
+layout(binding = 3) uniform sampler2D metallicRoughnessTex;
+layout(binding = 4) uniform sampler2D depthTex;
+layout(binding = 5) uniform sampler2D diffuseTex;
+layout(binding = 6) uniform sampler2D specularTex;
 
 layout(location = 0) out vec4 frag;
 

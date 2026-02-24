@@ -70,7 +70,7 @@ namespace NCL::Rendering {
       Matrix4 invProjection = Matrix::Inverse(projection);
 
       Matrix4 viewProjection = projection * view;
-      Matrix4 invViewProjection = Matrix::Inverse(viewProjection);
+      Matrix4 invViewProjection = invView * invProjection;
 
       auto toPixels = [this](NCL::Size2D<float> size) {
         auto toPixel = [](NCL::Size<float> size, float max) {
@@ -126,6 +126,8 @@ namespace NCL::Rendering {
                                           i * sizePerCamera);
     }
     buffers.cameraUniforms.flush(requiredCameraBufferSize);
+
+    glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
 
     return cameraViewports;
   }
@@ -282,7 +284,8 @@ namespace NCL::Rendering {
     gBuffer.albedo.bind(0);
     gBuffer.normal.bind(1);
     gBuffer.emissionAo.bind(2);
-    gBuffer.depth.bind(3);
+    gBuffer.metallicRoughness.bind(3);
+    gBuffer.depth.bind(4);
 
     auto view =
         activeScene.view<components::Transform, components::PointLight>();
@@ -366,8 +369,8 @@ namespace NCL::Rendering {
     glDisable(GL_BLEND);
     glDisable(GL_CULL_FACE);
 
-    lightBuffer.diffuse.bind(4);
-    lightBuffer.specular.bind(5);
+    lightBuffer.diffuse.bind(5);
+    lightBuffer.specular.bind(6);
 
     glDrawArrays(GL_TRIANGLES, 0, 3);
   }
@@ -383,7 +386,7 @@ namespace NCL::Rendering {
       if (!cameraViewports[i].skybox)
         continue;
 
-      cameraViewports[i].skybox->bind(6);
+      cameraViewports[i].skybox->bind(7);
 
       auto& viewport = cameraViewports[i];
       glViewport(viewport.offset.x, viewport.offset.y, viewport.size.x,

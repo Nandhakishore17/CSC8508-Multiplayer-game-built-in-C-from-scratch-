@@ -1,5 +1,6 @@
 #include "editor.hpp"
 
+#include "Window.h"
 #include "components.hpp"
 #include "imgui/imgui.h"
 #include "imgui_internal.h"
@@ -120,7 +121,85 @@ Editor::Editor(NCL::Rendering::Renderer& renderer, NCL::Scene& scene)
 
 void Editor::onWindowResize(int w, int h) {}
 
-void Editor::onUpdate(float ts) { drawGui(); }
+void Editor::onUpdate(float ts) {
+  auto& keyboard = *NCL::Window::GetKeyboard();
+  auto& mouse = *NCL::Window::GetMouse();
+
+  if (mouse.ButtonDown(NCL::MouseButtons::Right)) {
+    NCL::Window::GetWindow()->LockMouseToWindow(true);
+    auto camBaseSpeed = 5.f;
+    auto camSpeed = camBaseSpeed;
+
+    auto mouseSensitivity = 0.1f;
+
+    if (keyboard.KeyDown(NCL::KeyCodes::SHIFT)) {
+      camSpeed *= 5.f;
+    }
+
+    camSpeed *= ts;
+
+    const Vector3 GLOBAL_FORWARD = {0, 0, 1};
+    const Vector3 GLOBAL_UP = {0, 1, 0};
+
+    auto [camTransform, camComp] =
+        camera.getComponents<components::Transform,
+                             components::PerspectiveCameraZO>();
+
+    auto camForward = camTransform.getLocal().GetOrientation() * GLOBAL_FORWARD;
+    auto camRight = camTransform.getLocal().GetOrientation() * Vector3{1, 0, 0};
+
+    if (keyboard.KeyDown(NCL::KeyCodes::W)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() + camForward * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::S)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() - camForward * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::A)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() - camRight * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::D)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() + camRight * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::Q)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() - GLOBAL_UP * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::E)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() + GLOBAL_UP * camSpeed);
+    }
+
+    const auto& rot = camTransform.getLocal().GetOrientation();
+
+    auto euler = rot.ToEuler();
+
+    euler.y += mouse.GetRelativePosition().x * mouseSensitivity;
+    euler.x += mouse.GetRelativePosition().y * mouseSensitivity;
+
+    if (euler.x > 89.f) {
+      euler.x = 89.f;
+    } else if (euler.x < -89.f) {
+      euler.x = -89.f;
+    }
+
+    if (euler.y > 360.f) {
+      euler.y -= 360.f;
+    } else if (euler.y < 0.f) {
+      euler.y += 360.f;
+    }
+
+    camTransform.getLocalMut().SetOrientation(
+        Quaternion::EulerAnglesToQuaternion(euler.x, euler.y, euler.z));
+  } else {
+    NCL::Window::GetWindow()->LockMouseToWindow(false);
+  }
+
+  drawGui();
+}
 
 void Editor::initDocks() {
   ImGuiID dockspace_id = ImGui::GetID("Editor Dock");
@@ -216,7 +295,8 @@ void Editor::drawViewport() {
         size, {0, 1}, {1, 0});
     break;
   case ActiveDebugView::Depth:
-    ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().depth.id(), size);
+    ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().depth.id(), size,
+                 {0, 1}, {1, 0});
     break;
   case ActiveDebugView::Diffuse:
     ImGui::Image((ImTextureID)(intptr_t)renderer.getLightBuffer().diffuse.id(),
@@ -497,12 +577,14 @@ void Editor::drawEntityProperties(::gui::Frame& propertiesPanel,
     auto pos = transform->getLocal().GetPosition();
     auto rot = transform->getLocal().GetOrientation();
     auto scale = transform->getLocal().GetScale();
+    auto euler = rot.ToEuler();
 
     if (propertiesPanel.inputFloat3("Pos:", &pos.x, "%.3f")) {
       transform->getLocalMut().SetPosition(pos);
     }
-    if (propertiesPanel.inputFloat3("Rot:", &rot.x, "%.3f")) {
-      transform->getLocalMut().SetOrientation(rot);
+    if (propertiesPanel.inputFloat3("Rot:", &euler.x, "%.3f")) {
+      transform->getLocalMut().SetOrientation(
+          Quaternion::EulerAnglesToQuaternion(euler.x, euler.y, euler.z));
     }
     if (propertiesPanel.inputFloat3("Scl:", &scale.x, "%.3f")) {
       transform->getLocalMut().SetScale(scale);

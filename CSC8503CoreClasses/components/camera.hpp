@@ -113,6 +113,7 @@ namespace components {
       projectionMatrix[2][3] = 1.f;
       projectionMatrix[3][2] = -(params.nearPlane * params.farPlane) /
                                (params.farPlane - params.nearPlane);
+      projectionMatrix[3][3] = 0.f;
     }
   };
 } // namespace components
