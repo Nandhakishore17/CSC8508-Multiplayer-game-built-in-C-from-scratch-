@@ -64,7 +64,7 @@ void PoolsSystem::Update(float dt) {
 
     case PoolState::Completed:
       registry.remove<NeedsUpdateTag>(entity);
-      continue;
+      return;
     }
 
     // state changed event

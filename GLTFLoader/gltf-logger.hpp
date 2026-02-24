@@ -54,6 +54,18 @@
 #define GLTF_CRITICAL(...) (void)0
 #endif
 
+#ifndef NDEBUG
+#define GLTF_ASSERT(cond, ...)                                                 \
+  if (!(cond)) {                                                               \
+    gltf::logger->log(spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION}, \
+                      spdlog::level::critical,                                 \
+                      "Assertion failed: " __VA_ARGS__);                       \
+    std::abort();                                                              \
+  }
+#else
+#define GLTF_ASSERT(cond, ...) (void)0
+#endif
+
 namespace gltf {
   extern const std::shared_ptr<spdlog::logger> logger;
 } // namespace gltf

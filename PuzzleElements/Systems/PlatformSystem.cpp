@@ -57,7 +57,7 @@ void PlatformSystem::Update(float dt) {
       break;
     case PlatformState::Completed:
       registry.remove<NeedsUpdateTag>(entity); 
-      continue;
+      return;
     }
 
     // 2. movement logic
