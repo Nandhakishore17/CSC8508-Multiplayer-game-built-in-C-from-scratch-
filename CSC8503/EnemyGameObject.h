@@ -1,38 +1,60 @@
 #pragma once
-#include "GameObject.h"
+
 #include "StateMachine.h"
+#include <ecs/entity.hpp>
+#include <Jolt/Jolt.h>
+#include <Vector.h>
+#include <scene.hpp>
+using namespace NCL::Maths;
+#include <Jolt/Physics/Body/BodyInterface.h>
 
 namespace NCL::CSC8503 {
-  class EnemyGameObject : public GameObject {
-  public:
-    EnemyGameObject(GameObject* player, const Vector3& patrolA,
-                    const Vector3& patrolB);
-    ~EnemyGameObject();
 
-    virtual void Update(float dt) override;
-
-  protected:
-    void InitializeStateMachine();
-
-    // state functions
-    void Patrol(float dt);
-    void Chase(float dt);
-    void Attack(float dt);
-
-    // helpers
-    bool CanSeePlayer() const;
-    float GetDistanceToPlayer() const;
-
-    StateMachine* stateMachine;
-    GameObject* targetPlayer;
-
+  // ECS component to store enemy AI data
+  struct EnemyAI {
+    StateMachine* stateMachine = nullptr;
+    ecs::EntityHandle playerHandle;
     Vector3 patrolPointA;
     Vector3 patrolPointB;
     Vector3 currentTarget;
     float patrolSpeed = 5.0f;
-    float attackRange = 3.0f;
-    float chaseRange = 15.0f;
     float chaseSpeed = 10.0f;
+    float chaseRange = 15.0f;
+    float attackRange = 3.0f;
     bool movingToA = true;
   };
-}
+
+  // Manager class for enemy AI system
+  class EnemySystem {
+  public:
+    EnemySystem(NCL::Scene& scene, JPH::BodyInterface& body_interface);
+    ~EnemySystem();
+
+    // Create an enemy entity with AI
+    ecs::Entity SpawnEnemy(const Vector3& position,
+                           const Vector3& patrolA,
+                           const Vector3& patrolB,
+                           ecs::EntityHandle playerHandle);
+
+    // Update all enemies
+    void UpdateEnemies(float dt);
+
+  private:
+    void InitializeStateMachine(EnemyAI& ai, ecs::EntityHandle enemyHandle);
+
+    // State behaviors
+    void PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai, float dt);
+    void ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai, float dt);
+    void AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai, float dt);
+
+    // Helper methods
+    float GetDistanceToPlayer(const ecs::EntityHandle& enemyHandle,
+                              const EnemyAI& ai) const;
+    bool CanSeePlayer(const ecs::EntityHandle& enemyHandle,
+                      const EnemyAI& ai) const;
+
+    NCL::Scene& scene;
+    JPH::BodyInterface& bodyInterface;
+  };
+
+} // namespace NCL::CSC8503
