@@ -125,7 +125,7 @@ void ZetaGame::InitWorld() {
       .SetOrientation(Quaternion::AxisAngleToQuaterion(
           Vector3(1, 0, 0), settings::World::CameraStartPitch));
   cameraEntity.addComponent<components::PerspectiveCameraZO>(
-      components::PerspectiveCamera::PerspectiveParams{
+      components::PerspectiveCamera::Params{
           .fov = settings::World::CameraFov,
           .aspect = Window::GetWindow()->GetScreenAspect(),
       });
