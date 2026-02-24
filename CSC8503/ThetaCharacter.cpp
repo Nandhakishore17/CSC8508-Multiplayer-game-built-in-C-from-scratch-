@@ -1,0 +1,290 @@
+#include "ThetaCharacter.h"
+
+#include "components/color.hpp"
+#include "components/transform.hpp"
+
+#include "settings/PhysicsSettings.hpp"
+#include "settings/ZetaSettings.hpp"
+
+#include "Debug.h"
+#include "Window.h"
+
+#include <cmath>
+#include <vector>
+
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+
+JPH_SUPPRESS_WARNINGS
+
+using namespace JPH;
+using namespace NCL;
+using namespace CSC8503;
+
+namespace Layers {
+  static constexpr ObjectLayer NON_MOVING = 0;
+  static constexpr ObjectLayer MOVING = 1;
+} // namespace Layers
+
+// ── Construction ───────────────────────────────────────────────────────────
+
+ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
+                               JPH::BodyInterface& bi,
+                               const NCL::Rendering::Mesh& capsuleMesh)
+    : PlayerCharacter(scene, physics, bi) {
+  // Configure base-class fields
+  health = settings::Theta::MaxHealth;
+  maxHealth = settings::Theta::MaxHealth;
+  mass = settings::Theta::Mass;
+  moveSpeed = settings::Theta::MoveSpeed;
+  jumpImpulse = settings::Theta::JumpImpulse;
+  capsuleHalfExtent = settings::Theta::CapsuleHalfHeight +
+                      settings::Theta::CapsuleRadius;
+
+  // Create entity
+  entity = scene.createEntity("Theta");
+  auto& t = entity.addComponent<components::Transform>();
+  t.getLocalMut()
+      .SetPosition({3.0f, settings::Theta::GroundY, 0})
+      .SetScale({settings::Theta::ScaleX, settings::Theta::ScaleY,
+                 settings::Theta::ScaleZ});
+  entity.addComponent<Rendering::Mesh>(capsuleMesh);
+  entity.addComponent<components::Color>(settings::Theta::Color);
+  entity.addComponent<ChargeableTag>(ChargeableTag{.isCharged = false});
+
+  // Create physics body — bigger, heavier capsule
+  BodyCreationSettings bodySettings(
+      new CapsuleShape(settings::Theta::CapsuleHalfHeight,
+                       settings::Theta::CapsuleRadius),
+      RVec3(3.0f, settings::Theta::GroundY, 0),
+      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+  bodySettings.mOverrideMassProperties =
+      EOverrideMassProperties::CalculateInertia;
+  bodySettings.mMassPropertiesOverride.mMass = mass;
+  bodySettings.mLinearDamping = settings::Physics::LinearDamping;
+  bodySettings.mGravityFactor = settings::Theta::GravityScale;
+  bodySettings.mAllowedDOFs =
+      EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
+      EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
+
+  Body* body = bodyInterface.CreateBody(bodySettings);
+  bodyInterface.AddBody(body->GetID(), EActivation::Activate);
+  bodyID = body->GetID();
+  entity.addComponent<JPH::BodyID>(bodyID);
+}
+
+// ── HandleInput ────────────────────────────────────────────────────────────
+
+void ThetaCharacter::HandleInput(float dt) {
+  if (!entity.isValid())
+    return;
+
+  const Keyboard* kb = Window::GetKeyboard();
+  if (!kb)
+    return;
+
+  // Lockdown toggle (Q key)
+  bool lockdownKeyDown = kb->KeyDown(KeyCodes::Q);
+  if (lockdownKeyDown && !lockdownKeyWasDown) {
+    isLockedDown = !isLockedDown;
+    if (isLockedDown) {
+      bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
+      bodyInterface.SetMotionType(bodyID, EMotionType::Kinematic,
+                                  EActivation::DontActivate);
+    } else {
+      bodyInterface.SetMotionType(bodyID, EMotionType::Dynamic,
+                                  EActivation::Activate);
+    }
+  }
+  lockdownKeyWasDown = lockdownKeyDown;
+
+  // If locked down, freeze and ignore input
+  if (isLockedDown) {
+    return;
+  }
+
+  auto input = ReadWASD();
+
+  // Jump edge detection (single jump only)
+  bool jumpEdge = input.jumpPressed && !jumpKeyWasDown;
+  jumpKeyWasDown = input.jumpPressed;
+
+  // Ground slam edge detection (F key)
+  bool slamKeyDown = kb->KeyDown(KeyCodes::F);
+  bool slamPressed = slamKeyDown && !slamKeyWasDown;
+  slamKeyWasDown = slamKeyDown;
+
+  // Store Y velocity before this frame's changes for slam landing detection
+  prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
+
+  // Movement
+  ApplyMovement(input.moveX, input.moveZ, moveSpeed);
+
+  // Single jump
+  if (jumpEdge && grounded) {
+    PerformJump(jumpImpulse);
+  }
+
+  // Ground slam (only in air) — press F to activate
+  if (slamPressed && !grounded) {
+    slamActivated = true;
+    bodyInterface.AddImpulse(bodyID,
+                             Vec3(0, -settings::Theta::SlamImpulse, 0));
+  }
+
+  // AoE only triggers on landing if slam was activated by pressing F
+  if (grounded && slamActivated) {
+    slamActivated = false;
+    PerformGroundSlam();
+  }
+}
+
+// ── Update ─────────────────────────────────────────────────────────────────
+
+void ThetaCharacter::Update(float dt) {
+  PlayerCharacter::Update(dt);
+
+  // Tick down charge timer
+  if (entity.isValid() && entity.hasAllComponents<ChargeableTag>()) {
+    auto& charge = entity.getComponents<ChargeableTag>();
+    if (charge.isCharged) {
+      charge.chargeTimer -= dt;
+      if (charge.chargeTimer <= 0.0f) {
+        charge.isCharged = false;
+        charge.chargeTimer = 0.0f;
+        // Restore default color
+        if (entity.hasAllComponents<components::Color>()) {
+          entity.getComponents<components::Color>().color =
+              settings::Theta::Color;
+        }
+      }
+    }
+  }
+}
+
+bool ThetaCharacter::IsCharged() {
+  if (entity.isValid() && entity.hasAllComponents<ChargeableTag>()) {
+    return entity.getComponents<ChargeableTag>().isCharged;
+  }
+  return false;
+}
+
+// ── Water Vulnerability (immune when charged) ──────────────────────────────
+
+void ThetaCharacter::TakeDamage(float amount, ElementType type) {
+  if (type == ElementType::Water) {
+    if (IsCharged()) {
+      return; // Electric charge makes Theta immune to water
+    }
+    health = 0.0f; // Instant death — rusting
+    return;
+  }
+  PlayerCharacter::TakeDamage(amount, type);
+}
+
+// ── HUD ────────────────────────────────────────────────────────────────────
+
+void ThetaCharacter::DrawHUD(float& yOffset) {
+  if (!entity.isValid())
+    return;
+
+  auto pos = entity.getComponents<components::Transform>()
+                 .getLocal()
+                 .GetPosition();
+  char buf[128];
+  const char* stateStr = isLockedDown ? "LOCKED" : (IsCharged() ? "CHARGED" : "FREE");
+  snprintf(buf, sizeof(buf),
+           "Theta HP: %.0f/%.0f | %s | Pos: %.1f, %.1f, %.1f",
+           health, maxHealth, stateStr,
+           pos.x, pos.y, pos.z);
+  Debug::Print(buf, Vector2(5, yOffset), Debug::YELLOW);
+  yOffset += 5.0f;
+}
+
+// ── Ground Slam AoE ────────────────────────────────────────────────────────
+
+void ThetaCharacter::PerformGroundSlam() {
+  if (!entity.isValid())
+    return;
+
+  auto thetaPos = entity.getComponents<components::Transform>()
+                      .getLocal()
+                      .GetPosition();
+
+  auto& ecs = scene.getEcs();
+
+  // Phase 1: Collect dynamic bodies within slam radius (under lock)
+  struct SlamTarget {
+    JPH::BodyID id;
+    float nx, nz, force;
+  };
+  std::vector<SlamTarget> targets;
+
+  auto bodyView = ecs.view<JPH::BodyID, components::Transform>();
+  for (auto [e, bId, transform] : bodyView.each()) {
+    if (e == entity.getHandle())
+      continue;
+
+    auto pos = transform.getLocal().GetPosition();
+    float dx = pos.x - thetaPos.x;
+    float dz = pos.z - thetaPos.z;
+    float dist = sqrtf(dx * dx + dz * dz);
+
+    if (dist < settings::Theta::SlamRadius && dist > 0.01f) {
+      // Check if body is dynamic while holding the lock
+      bool isDynamic = false;
+      {
+        JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bId);
+        isDynamic = lock.Succeeded() && !lock.GetBody().IsStatic();
+      } // lock released here
+
+      if (isDynamic) {
+        float nx = dx / dist;
+        float nz = dz / dist;
+        float falloff = 1.0f - (dist / settings::Theta::SlamRadius);
+        float force = settings::Theta::SlamForce * falloff;
+        targets.push_back({bId, nx, nz, force});
+      }
+    }
+  }
+
+  // Phase 2: Apply impulses (no lock held)
+  for (auto& t : targets) {
+    bodyInterface.AddImpulse(t.id,
+                             Vec3(t.nx * t.force, t.force * 0.5f, t.nz * t.force));
+  }
+
+  CheckPressurePlates();
+}
+
+// ── Check Pressure Plates ──────────────────────────────────────────────────
+
+void ThetaCharacter::CheckPressurePlates() {
+  if (!entity.isValid())
+    return;
+
+  auto thetaPos = entity.getComponents<components::Transform>()
+                      .getLocal()
+                      .GetPosition();
+
+  auto& ecs = scene.getEcs();
+  auto plateView = ecs.view<PressurePlate, components::Transform>();
+
+  for (auto [e, plate, plateT] : plateView.each()) {
+    if (plate.isActivated)
+      continue;
+
+    auto platePos = plateT.getLocal().GetPosition();
+    float dx = thetaPos.x - platePos.x;
+    float dz = thetaPos.z - platePos.z;
+    float dist = sqrtf(dx * dx + dz * dz);
+
+    if (dist < settings::Theta::PlateSize && mass >= plate.requiredMass) {
+      plate.isActivated = true;
+      if (ecs.all_of<components::Color>(e)) {
+        ecs.get<components::Color>(e).color = settings::Theta::PlateOnColor;
+      }
+    }
+  }
+}
