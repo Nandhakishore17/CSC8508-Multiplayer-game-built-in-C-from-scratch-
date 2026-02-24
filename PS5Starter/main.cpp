@@ -28,6 +28,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "MainMenu.h"
 #include "TestGame.h"
 #include "TutorialGame.h"
+#include "ZetaGame.h"
 #include "scene.hpp"
 
 #include "components/camera.hpp"
@@ -106,6 +107,7 @@ int main() {
   MainMenu menu;
   std::unique_ptr<TutorialGame> game = nullptr;
   std::unique_ptr<TestGame> testGame = nullptr;
+  std::unique_ptr<ZetaGame> zetaGame = nullptr;
 
   while (window.UpdateWindow()) {
     float dt = window.GetTimer().GetTimeDeltaSeconds();
@@ -119,12 +121,15 @@ int main() {
 
     // ESC toggles pause when in gameplay
     if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
-      if (state == GameState::TestMode) {
-        menu.TogglePause(GameState::TestMode);
+      if (state == GameState::TestMode || state == GameState::TestLevel1 ||
+          state == GameState::TestLevel2) {
+        menu.TogglePause(state);
       } else if (state == GameState::Playing) {
         menu.TogglePause(GameState::Playing);
       } else if (state == GameState::Paused) {
         menu.TogglePause(GameState::Paused);
+      } else if (state == GameState::TestLevelSelect) {
+        menu.ReturnToMainMenu();
       }
     }
 
@@ -135,20 +140,37 @@ int main() {
       // Destroy game instances when returning to menu
       game.reset();
       testGame.reset();
+      zetaGame.reset();
       menu.Update(dt);
+    } else if (state == GameState::TestLevelSelect) {
+      // Show level selection UI
+      game.reset();
+      testGame.reset();
+      zetaGame.reset();
+      menu.UpdateLevelSelect(dt);
     } else if (state == GameState::Paused) {
       // Game is paused: render the scene but don't update game logic
       menu.UpdatePauseMenu(dt);
-    } else if (state == GameState::TestMode) {
+    } else if (state == GameState::TestMode || state == GameState::TestLevel1) {
       if (!testGame) {
         game.reset();
+        zetaGame.reset();
         testGame =
             std::make_unique<TestGame>(scene, rendererInterface, *physics);
       }
       testGame->UpdateGame(dt);
+    } else if (state == GameState::TestLevel2) {
+      if (!zetaGame) {
+        game.reset();
+        testGame.reset();
+        zetaGame =
+            std::make_unique<ZetaGame>(scene, rendererInterface, *physics);
+      }
+      zetaGame->UpdateGame(dt);
     } else {
       if (!game) {
         testGame.reset();
+        zetaGame.reset();
         game =
             std::make_unique<TutorialGame>(scene, rendererInterface, *physics);
       }
