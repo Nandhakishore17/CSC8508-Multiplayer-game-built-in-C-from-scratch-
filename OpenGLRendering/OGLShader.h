@@ -31,6 +31,12 @@ namespace NCL::Rendering {
 
     [[nodiscard]] bool isValid() const { return program.isValid(); }
 
+    inline static void setActiveProgram(GLuint program) {
+      activeProgram = program;
+    }
+
+    void label(const std::string& label) const { program.label(label); }
+
   protected:
     gl::Program program;
 

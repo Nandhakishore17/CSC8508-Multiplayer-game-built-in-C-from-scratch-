@@ -107,7 +107,6 @@ set(Header_Files
  "RenderObject.h"
  "Transform.h"
  "scene.hpp"
- "net-logger.hpp"
 )
 source_group("Headers" FILES ${Header_Files})
 
@@ -117,7 +116,6 @@ set(Source_Files
  "GameWorld.cpp"
  "RenderObject.cpp"
  "Transform.cpp"
- "net-logger.cpp"
  "components/transform.cpp"
 )
 source_group("Sources" FILES ${Source_Files})

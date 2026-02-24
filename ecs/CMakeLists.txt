@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.15..4.0)
 
 project(ECS LANGUAGES CXX)
 
-add_library(${PROJECT_NAME} STATIC)
+add_library(${PROJECT_NAME} INTERFACE)
 add_library(NCL::ecs ALIAS ${PROJECT_NAME})
 
 set_target_properties(${PROJECT_NAME}
@@ -23,10 +23,9 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(entt)
 
 target_link_libraries(${PROJECT_NAME}
-  PRIVATE
-    NCL::Core
-  PUBLIC
+  INTERFACE
     EnTT::EnTT
+    NCL::Loggers
 )
 
 # Sourses
@@ -36,5 +35,3 @@ target_sources(${PROJECT_NAME}
     FILE_SET HEADERS
     BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
-
-add_subdirectory(src)

@@ -57,3 +57,6 @@ __cmake_systeminformation/
 
 /imgui.ini
 /CSC8503/CMakeLists.txt
+
+*.gnf
+*.ags

@@ -1,19 +1,44 @@
 #pragma once
-
-#include "PhysicsSystem.h"
-
 #include "MeshAnimation.h"
 
 #include "GameTechRendererInterface.h"
 #include "Shader.h"
 #include "scene.hpp"
 
+#include "Controller.h"
+#include "Mesh.h"
+#include "Texture.h"
+#include <Vector.h>
+
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/RegisterTypes.h>
+
+JPH_SUPPRESS_WARNINGS
+
+using namespace JPH;
+
+using namespace JPH::literals;
+
+using namespace std;
+
+class MyContactListener;
+
 namespace NCL::CSC8503 {
   class TutorialGame {
   public:
     TutorialGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-                 PhysicsSystem& physics);
-    ~TutorialGame() = default;
+                 JPH::PhysicsSystem& physics);
+    virtual ~TutorialGame();
 
     virtual void UpdateGame(float dt);
 
@@ -21,7 +46,8 @@ namespace NCL::CSC8503 {
     void InitialiseAssets();
 
     void UpdateKeys();
-    void UpdatePhysics(float dt);
+
+    void SyncPhysicsToTransforms();
 
     void InitWorld();
 
@@ -37,22 +63,32 @@ namespace NCL::CSC8503 {
                              float colSpacing, float radius);
     void InitMixedGridWorld(int numRows, int numCols, float rowSpacing,
                             float colSpacing);
+
     void InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
-                           float colSpacing, const Vector3& cubeDims);
+                           float colSpacing, const Maths::Vector3& cubeDims);
 
     void InitDefaultFloor();
 
-    ecs::Entity AddFloorToWorld(std::string name, const Vector3& position);
-    ecs::Entity AddSphereToWorld(std::string name, const Vector3& position,
-                                 float radius, float inverseMass = 10.0f);
-    ecs::Entity AddCubeToWorld(std::string name, const Vector3& position,
-                               Vector3 dimensions, float inverseMass = 10.0f);
+    void InitFixedConstraint(int numBodies,
+                             const Maths::Vector3& startPosition);
 
-    ecs::Entity AddPlayerToWorld(std::string name, const Vector3& position);
-    ecs::Entity AddEnemyToWorld(std::string name, const Vector3& position);
+    ecs::Entity AddFloorToWorld(std::string name,
+                                const NCL::Maths::Vector3& position);
+    ecs::Entity AddSphereToWorld(std::string name,
+                                 const NCL::Maths::Vector3& position,
+                                 float radius, float inverseMass = 10.0f,
+                                 bool isStatic = false);
+    ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
+                               Maths::Vector3 dimensions,
+                               float inverseMass = 10.0f);
+
+    ecs::Entity AddPlayerToWorld(std::string name,
+                                 const Maths::Vector3& position);
+    ecs::Entity AddEnemyToWorld(std::string name,
+                                const Maths::Vector3& position);
 
     GameTechRendererInterface& renderer;
-    PhysicsSystem& physics;
+    JPH::PhysicsSystem& physics;
 
     NCL::Scene& scene;
 
@@ -63,17 +99,29 @@ namespace NCL::CSC8503 {
 
     float forceMagnitude;
 
-    Mesh capsuleMesh{};
-    Mesh cubeMesh{};
-    Mesh sphereMesh{};
+    NCL::Rendering::Mesh capsuleMesh{};
+    NCL::Rendering::Mesh cubeMesh{};
+    NCL::Rendering::Mesh sphereMesh{};
 
-    SharedTexture basicTex = nullptr;
-    SharedShader basicShader = nullptr;
+    NCL::Rendering::SharedTexture basicTex = nullptr;
+    NCL::Rendering::SharedShader basicShader = nullptr;
+    NCL::Rendering::SharedTexture skybox = nullptr;
 
     // Coursework Meshes
-    LoadedGLTFScene charMesh{};
-    Mesh enemyMesh{};
+    NCL::Rendering::LoadedGLTFScene charMesh{};
+    NCL::Rendering::Mesh enemyMesh{};
 
-    MeshAnimation* enemyAnim = nullptr;
+    NCL::Rendering::MeshAnimation* enemyAnim = nullptr;
+
+  private:
+    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+
+    JPH::JobSystemThreadPool jobSystem{
+        JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+        static_cast<int>(std::thread::hardware_concurrency() - 1)};
+
+    JPH::BodyInterface* bodyInterface;
+
+    MyContactListener* contactListener;
   };
 } // namespace NCL::CSC8503

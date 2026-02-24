@@ -8,10 +8,6 @@ set(Source_Files
   main.cpp
 )
 
-if(PS5)
-  list(APPEND Source_Files "GameTechAGCRenderer.cpp")
-endif()
-
 file(GLOB_RECURSE ALL_TEXTURES CONFIGURE_DEPENDS
  ${COMPILE_ASSET_ROOT}Textures/*.jpg
  ${COMPILE_ASSET_ROOT}Textures/*.png
@@ -76,6 +72,7 @@ endif()
 target_link_libraries(${PROJECT_NAME}
   PRIVATE
     CSC8503::CSC8503
+    NCL::Physics
 )
 
 if(PS5)
@@ -134,14 +131,7 @@ if(PS5)
 
   target_link_libraries(${PROJECT_NAME}
   PRIVATE
-    SceAgcDriver_stub_weak
-    SceAgc_stub_weak
-    SceVideoOut_stub_weak
-    SceAgc_debug_nosubmission
-    SceAgcCore_debug_nosubmission
-    SceAgcGpuAddress_debug_nosubmission
-    ScePad_stub_weak
-    SceUserService_stub_weak
+        PS5::Core
   )
 else()
   target_link_libraries(${PROJECT_NAME}
