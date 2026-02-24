@@ -57,14 +57,7 @@ int main() {
   });
 #endif
 
-  NCL::Physics::InitializeJolt();
-  NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
-  NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
-  NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
-  JPH::PhysicsSystem* physics = NCL::Physics::CreatePhysicsSystem(
-      {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
-
-  // Jolt Physics (used by ZetaGame / Level 2)
+  // Jolt Physics (used by all game modes)
   NCL::Physics::InitializeJolt();
   NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
   NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
@@ -166,7 +159,7 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *physics);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
       }
       testGame->UpdateGame(dt);
     } else if (state == GameState::TestLevel2) {
@@ -182,7 +175,7 @@ int main() {
         testGame.reset();
         zetaGame.reset();
         game =
-            std::make_unique<TutorialGame>(scene, rendererInterface, *physics);
+            std::make_unique<TutorialGame>(scene, rendererInterface, *joltPhysics);
       }
       game->UpdateGame(dt);
     }
