@@ -1,7 +1,6 @@
 #pragma once
 #include "GameObject.h"
 #include "NetworkBase.h"
-#include "NetworkState.h"
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
 #include <memory>
