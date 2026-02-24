@@ -1,10 +1,98 @@
 #include "NetworkSync.h"
+#include "NetworkBase.h"
+#include "GameServer.h"
+#include "GameClient.h"
+#include <iostream>
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
 
 using namespace NCL;
 using namespace CSC8503;
 using namespace NCL::Maths;
+
+// manage server and client here
+
+GameClientWrapper::GameClientWrapper(std::string name)
+	: port(NetworkBase::GetDefaultPort()),
+	client(),
+	strPacketReceiver(new StringPacketReceiver(name))
+{
+	client.RegisterPacketHandler(String_Message, strPacketReceiver);
+}
+
+bool GameClientWrapper::AttemptConnection() {
+	return client.Connect(127, 0, 0, 1, port);
+}
+
+void GameClientWrapper::Update() {
+	client.UpdateClient();
+}
+
+void GameClientWrapper::SendStringMessage(std::string msg) {
+	StringPacket stringMsg(msg);
+	client.SendPacket(stringMsg);
+}
+
+void GameClientWrapper::ClientDisconnect() {
+	ShutdownPacket end;
+	client.SendPacket(end);
+	if (client.Disconnect()) {
+		std::cout << "Disconnected...\n";
+	}
+	else {
+		std::cout << "Failure: Is not connected\n";
+	}
+}
+
+GameServerWrapper::GameServerWrapper(std::string name)
+	: port(NetworkBase::GetDefaultPort()),
+	server(port, 2),
+	strPacketReceiver(new StringPacketReceiver(name))
+{
+	server.RegisterPacketHandler(String_Message, strPacketReceiver);
+}
+
+void GameServerWrapper::Update() { server.UpdateServer(); }
+
+void GameServerWrapper::SendStringMessage(std::string msg) {
+	StringPacket serverMsg(msg);
+	server.SendGlobalPacket(serverMsg);
+}
+
+void GameServerWrapper::ServerDisconnect() {
+	server.Shutdown();
+}
+
+
+std::vector<std::string> StringPacketReceiver::tokenise(std::string& rawList, std::string delim) {
+	size_t pos = 0;
+	std::string token;
+	std::vector<std::string> tokens;
+
+	while ((pos = rawList.find(delim)) != std::string::npos) {
+		token = rawList.substr(0, pos);
+		tokens.push_back(token);
+		rawList.erase(0, pos + delim.length());
+	}
+
+	return tokens;
+}
+
+bool StringPacketReceiver::findToken(std::vector<std::string> tokens, const std::string& option) {
+	return std::find(tokens.begin(), tokens.end(), option) != tokens.end();
+}
+
+const std::string& StringPacketReceiver::returnToken(std::vector<std::string>& tokens, const std::string& option) {
+	std::vector<std::string>::const_iterator itr;
+	itr = std::find(tokens.begin(), tokens.end(), option);
+	if (itr != tokens.end() && ++itr != tokens.end()) {
+		return *itr;
+	}
+	static const std::string empty_string("");
+	return empty_string;
+}
+
+// manage packets here
 
 bool NetworkSync::ReadPacket(ecs::Entity entity, GamePacket& p) {
 	if (!entity.isValid() || !entity.hasAllComponents<components::NetworkObj>()) {
@@ -173,4 +261,38 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 			++i;
 		}
 	}
+}
+
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), client("client1") {
+	NetworkBase::Initialise();
+	if (runningServer) {
+		server = GameServerWrapper("Host");
+	}
+}
+
+void NetCodeSession::BroadcastSnapshot() {
+	// get all networked objects and send their stuff over.
+	ecs::Ecs& registry = scene.getEcs();
+
+	auto view = registry.view<components::NetworkObj>();
+	for (auto enttEntity : view) {
+		ecs::Entity entity(enttEntity, registry);
+		//TODO finish this function
+	}
+}
+
+void NetCodeSession::UpdateAsClient(float dt) {
+	ClientPacket newPacket;
+	//TODO finish this function
+}
+
+void NetCodeSession::SetupNetworking() {
+	client.AttemptConnection();
+}
+
+void NetCodeSession::CloseNetworking() {
+	if (runningServer) {
+		server->ServerDisconnect();
+	}
+	client.ClientDisconnect();
 }

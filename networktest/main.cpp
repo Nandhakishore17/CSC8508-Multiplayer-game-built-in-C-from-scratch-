@@ -1,6 +1,5 @@
 //server!!!
-#include "Netcode.h"
-
+#include "NetworkSync.h"
 #include "Window.h"
 
 #include "GameClient.h"
@@ -18,7 +17,7 @@ using namespace NCL;
 
 int main() {
 	NetworkBase::Initialise();
-	ServerWrapper host = ServerWrapper("Host");
+	GameServerWrapper host = GameServerWrapper("Host");
 	bool connectionOpen = true;	
  
 	while (connectionOpen) {
@@ -26,7 +25,7 @@ int main() {
         int count = host.GetCount();
         //std::cout << "Number of Clients: " + std::to_string(count) + "\n";
         if (count > 0) {
-			host.SendMessage("ARE WE CONNECTED?\n");
+			host.SendStringMessage("ARE WE CONNECTED?\n");
 		}
         if (host.GetState()) {
             connectionOpen = false;

@@ -1,6 +1,5 @@
 //client!!!
-#include "Netcode.h"
-
+#include "NetworkSync.h"
 #include "Window.h"
 
 #include "NetworkBase.h"
@@ -18,7 +17,7 @@ using namespace NCL;
 
 int main() {
 	NetworkBase::Initialise();
-	ClientWrapper me = ClientWrapper("Cool Dude");
+	GameClientWrapper me = GameClientWrapper("Cool Dude");
 	bool connected = false;
 
 	connected = me.AttemptConnection();

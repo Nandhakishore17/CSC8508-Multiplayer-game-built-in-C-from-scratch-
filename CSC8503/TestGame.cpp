@@ -5,6 +5,7 @@
 #include "components/lights.hpp"
 #include "components/player.hpp"
 #include "components/transform.hpp"
+#include "components/networkObj.hpp"
 
 #include "settings/InputSettings.hpp"
 #include "settings/ParticleSettings.hpp"
@@ -36,6 +37,8 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
+
+#include "NetworkSync.h"
 
 JPH_SUPPRESS_WARNINGS
 
