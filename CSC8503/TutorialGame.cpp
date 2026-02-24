@@ -26,21 +26,17 @@
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyActivationListener.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/GroupFilterTable.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Constraints/FixedConstraint.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
-#include <Jolt/Physics/Collision/GroupFilterTable.h>
-#include <Jolt/Physics/Constraints/FixedConstraint.h>
 
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
-
-#ifdef _PS5
-#include "PS5Window.h"
-#endif
 
 JPH_SUPPRESS_WARNINGS
 
@@ -105,39 +101,33 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
   inSelectionMode = false;
 
   InitialiseAssets();
-
-#ifdef _PS5
-  NCL::PS5::PS5Window* w = (NCL::PS5::PS5Window*)Window::GetWindow();
-
-  world.GetMainCamera().SetController(*w->GetController());
-#endif
 }
 
-TutorialGame::~TutorialGame() { 
-    ecs::Ecs& registry = scene.getEcs();
+TutorialGame::~TutorialGame() {
+  ecs::Ecs& registry = scene.getEcs();
 
-    auto constraints = physics.GetConstraints();
-    for (JPH::Ref<JPH::Constraint>& constraintRef : constraints) {
-      physics.RemoveConstraint(constraintRef.GetPtr());
-    }
-    constraints.clear();
+  auto constraints = physics.GetConstraints();
+  for (JPH::Ref<JPH::Constraint>& constraintRef : constraints) {
+    physics.RemoveConstraint(constraintRef.GetPtr());
+  }
+  constraints.clear();
 
-    auto view = registry.view<JPH::BodyID>();
-    
-    view.each([&](JPH::BodyID& bodyId) {
-      bodyInterface->RemoveBody(bodyId);
-      bodyInterface->DestroyBody(bodyId);
-    });
+  auto view = registry.view<JPH::BodyID>();
 
-    UnregisterTypes();
+  view.each([&](JPH::BodyID& bodyId) {
+    bodyInterface->RemoveBody(bodyId);
+    bodyInterface->DestroyBody(bodyId);
+  });
 
-    delete Factory::sInstance;
-    Factory::sInstance = nullptr;
+  UnregisterTypes();
 
-    physics.SetContactListener(nullptr);
+  delete Factory::sInstance;
+  Factory::sInstance = nullptr;
 
-    delete contactListener;
-    contactListener = nullptr;
+  physics.SetContactListener(nullptr);
+
+  delete contactListener;
+  contactListener = nullptr;
 }
 
 /*
@@ -323,7 +313,8 @@ function for the creation of OBB cubes too.
 */
 ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
                                            const Vector3& position,
-                                           float radius, float inverseMass, bool isStatic) {
+                                           float radius, float inverseMass,
+                                           bool isStatic) {
   auto entity = scene.createEntity(name);
 
   auto& transform = entity.addComponent<components::Transform>();
@@ -342,15 +333,14 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 
   auto layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
 
-  BodyCreationSettings sphereSettings(
-      new SphereShape(radius), RVec3(position.x, position.y, position.z),
-      Quat::sIdentity(), motionType, layer);
+  BodyCreationSettings sphereSettings(new SphereShape(radius),
+                                      RVec3(position.x, position.y, position.z),
+                                      Quat::sIdentity(), motionType, layer);
 
   if (!isStatic) {
     sphereSettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
-    sphereSettings.mMassPropertiesOverride.mMass =
-        1 / inverseMass;
+    sphereSettings.mMassPropertiesOverride.mMass = 1 / inverseMass;
     sphereSettings.mRestitution = settings::Tutorial::SphereRestitution;
     sphereSettings.mGravityFactor = settings::Tutorial::SphereGravityScale;
     sphereSettings.mFriction = settings::Tutorial::SphereFriction;
@@ -485,7 +475,8 @@ void TutorialGame::InitGameExamples() {
   AddEnemyToWorld("Enemy", Vector3(5, 5, 0));
 }
 
-void TutorialGame::InitFixedConstraint(int numBodies, const Vector3& startPosition) {
+void TutorialGame::InitFixedConstraint(int numBodies,
+                                       const Vector3& startPosition) {
   Ref<GroupFilterTable> groupFilter = new GroupFilterTable(numBodies);
   for (CollisionGroup::SubGroupID i = 0; i < numBodies - 1; ++i) {
     groupFilter->DisableCollision(i, i + 1);
@@ -494,9 +485,11 @@ void TutorialGame::InitFixedConstraint(int numBodies, const Vector3& startPositi
   for (int randomness = 0; randomness < 2; ++randomness) {
     CollisionGroup::GroupID groupId = randomness;
 
-    RVec3 position(startPosition.x, startPosition.y, startPosition.z -randomness * 5.0f);
-    ecs::Entity topEntity = AddSphereToWorld("Sphere", Vector3(position.GetX(), position.GetY(), position.GetZ()),
-                     settings::Tutorial::SphereRadius, 0.1f, true);
+    RVec3 position(startPosition.x, startPosition.y,
+                   startPosition.z - randomness * 5.0f);
+    ecs::Entity topEntity = AddSphereToWorld(
+        "Sphere", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+        settings::Tutorial::SphereRadius, 0.1f, true);
 
     default_random_engine random;
     uniform_real_distribution<float> displacement(-1.0f, 1.0f);
@@ -528,8 +521,7 @@ void TutorialGame::InitFixedConstraint(int numBodies, const Vector3& startPositi
     const BodyLockInterface& lockInterface = physics.GetBodyLockInterface();
     {
       BodyLockWrite lock(lockInterface, topEntity.getComponents<JPH::BodyID>());
-      if (lock.Succeeded())
-      {
+      if (lock.Succeeded()) {
         Body& top = lock.GetBody();
 
         prev = &top;
@@ -587,9 +579,11 @@ void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
           x * colSpacing, settings::Tutorial::SpawnHeight, z * rowSpacing);
 
       if (rand() % 2) {
-        AddCubeToWorld("Cube", position, cubeDims, settings::Tutorial::CubeMass);
+        AddCubeToWorld("Cube", position, cubeDims,
+                       settings::Tutorial::CubeMass);
       } else {
-        AddSphereToWorld("Sphere", position, sphereRadius, settings::Tutorial::SphereMass);
+        AddSphereToWorld("Sphere", position, sphereRadius,
+                         settings::Tutorial::SphereMass);
       }
     }
   }

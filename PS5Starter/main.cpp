@@ -1,11 +1,11 @@
 #include "Window.h"
 
 #include "GameClient.h"
-#include <iostream>
 #include "PhysicsSetup.h"
+#include <iostream>
 
 #ifdef _PS5
-#include "GameTechAGCRenderer.h"
+#include "AGCRenderer.h"
 #include "PS5Window.h"
 
 size_t sceUserMainThreadStackSize = 2 * 1024 * 1024;
@@ -31,13 +31,13 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "scene.hpp"
 
 #include "components/camera.hpp"
+#include <memory>
 
 using namespace NCL;
 
 #ifdef _PS5
 using namespace PS5;
 #endif
-
 
 int main() {
   // TODO: Remove "FLOAT" in release, it only makes it play nice with my window
@@ -47,14 +47,12 @@ int main() {
   constexpr int WINDOW_HEIGHT = 1080;
 
 #ifdef _WIN32
-  Window* window = Window::CreateGameWindow(WindowInitialisation{
+  Window& window = *Window::CreateGameWindow(WindowInitialisation{
       .width = WINDOW_WIDTH,
       .height = WINDOW_HEIGHT,
       .windowTitle = WINDOW_TITLE,
   });
 #endif
-
-  GameWorld world{};
 
   NCL::Physics::InitializeJolt();
   NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
@@ -69,16 +67,12 @@ int main() {
 
   };
 
-#ifdef USEVULKAN
-  GameTechVulkanRenderer renderer{world};
-#elif defined(_PS5)
-  std::unique_ptr<GameTechAGCRenderer> renderer =
-      std::make_unique<GameTechAGCRenderer>(*world);
+#ifdef _PS5
+  PS5Window window{"Hello!", 1920, 1080};
 
-  std::unique_ptr<PS5Window> window =
-      std::make_unique<PS5Window>("Hello!", 1920, 1080);
+  AGCRenderer renderer{window, scene};
 
-  PS5Controller* c = window->GetController();
+  PS5Controller* c = window.GetController();
 
   c->MapAxis(0, "LeftX");
   c->MapAxis(1, "LeftY");
@@ -104,7 +98,7 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-  Renderer renderer{*window, scene, rendererInfo};
+  Renderer renderer{window, scene, rendererInfo};
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
@@ -113,8 +107,8 @@ int main() {
   std::unique_ptr<TutorialGame> game = nullptr;
   std::unique_ptr<TestGame> testGame = nullptr;
 
-  while (window->UpdateWindow()) {
-    float dt = window->GetTimer().GetTimeDeltaSeconds();
+  while (window.UpdateWindow()) {
+    float dt = window.GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
 
     auto state = menu.GetState();

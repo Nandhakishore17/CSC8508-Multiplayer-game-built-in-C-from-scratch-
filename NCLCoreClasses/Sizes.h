@@ -51,16 +51,12 @@ namespace NCL::Maths {
 
     WrappedPrimative operator-() const { return WrappedPrimative(-value); }
 
-    WrappedPrimative& operator++()
-      requires(std::is_integral_v<T>)
-    {
+    WrappedPrimative& operator++() {
       ++value;
       return *this;
     }
 
-    WrappedPrimative operator++(int)
-      requires(std::is_integral_v<T>)
-    {
+    WrappedPrimative operator++(int) {
       WrappedPrimative temp = *this;
       ++value;
       return temp;

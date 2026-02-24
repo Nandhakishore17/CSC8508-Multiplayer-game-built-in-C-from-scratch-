@@ -5,7 +5,6 @@ project(GLTFLoader LANGUAGES CXX)
 ################################################################################
 set(Header_Files
     "GLTFLoader.h"
-    "gltf-logger.hpp"
     "json.hpp"
     "tiny_gltf.h"
 )
@@ -13,7 +12,6 @@ source_group("Header Files" FILES ${Header_Files})
 
 set(Source_Files
     "GLTFLoader.cpp"
-    "gltf-logger.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})
 

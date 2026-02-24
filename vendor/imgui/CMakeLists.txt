@@ -41,6 +41,10 @@ if (WIN32)
   )
 endif()
 
+target_compile_definitions(ktimgui PRIVATE 
+IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS=1
+)
+
 # Disable warnings
 target_compile_options(ktimgui PRIVATE
   $<$<CXX_COMPILER_ID:MSVC>:/W0>

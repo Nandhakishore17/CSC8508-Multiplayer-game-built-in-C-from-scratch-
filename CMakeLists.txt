@@ -1,20 +1,21 @@
-cmake_minimum_required(VERSION 3.16.0 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.16 FATAL_ERROR)
 
 set(CMAKE_SYSTEM_VERSION 10.0 CACHE STRING "" FORCE)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 set(CMAKE_CXX_STANDARD 20) # Was originally 17
-# add_compile_options(-std=c++17) # Should be set because of above
+# add_compile_options(-std=c++17)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(THREADS_PREFER_PTHREAD_FLAG OFF)
 
 # sccache for a better compilation cache, faster rebuilds
 find_program(SCCACHE sccache)
 
-if(sccache_FOUND)
+if(SCCACHE_FOUND)
   message(STATUS "Using sccache for compilation")
   set(CMAKE_CXX_COMPILER_LAUNCHER ${sccache})
   set(CMAKE_C_COMPILER_LAUNCHER ${sccache})
@@ -30,10 +31,13 @@ include(FetchContent)
 
 project(PS5Starter LANGUAGES CXX)
 
+set(CMAKE_USE_PTHREADS_INIT 0)
+
 if(NOT CMAKE_VS_PLATFORM_NAME)
   set(CMAKE_VS_PLATFORM_NAME "x64")
 endif()
 message("${CMAKE_VS_PLATFORM_NAME} architecture in use")
+message("Using toolchain: ${CMAKE_TOOLCHAIN_FILE}")
 
 ################################################################################
 # Use solution folders feature
@@ -62,6 +66,10 @@ endif()
 
 if(PS5)
   add_compile_definitions("_PS5")
+  include_directories(${PROJECT_NAME} PUBLIC
+    "$ENV{SCE_ROOT_DIR}\\Prospero SDKs\\12.000\\target\\include\\"
+    "$ENV{SCE_ROOT_DIR}\\Prospero SDKs\\12.000\\target\\include_common\\"
+  )
 endif()
 
 include (Jolt)

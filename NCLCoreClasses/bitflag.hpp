@@ -2,31 +2,13 @@
 
 #include <type_traits>
 
-// Ensure that T is an enum type and that it is an enum class
-template <typename T>
-concept BitflagEnum = std::is_enum_v<T> && !std::is_convertible_v<T, int>;
-
-template <typename T>
-  requires BitflagEnum<T>
-struct Bitflag {
+template <typename T> struct Bitflag {
   using Underlying = std::underlying_type_t<T>;
   constexpr inline Bitflag() : flags(0) {}
   constexpr inline Bitflag(T flag) : flags(static_cast<Underlying>(flag)) {}
   constexpr explicit inline Bitflag(Underlying flag) : flags(flag) {}
 
   constexpr static inline Bitflag<T> none() { return Bitflag<T>(0); }
-
-  constexpr static inline Bitflag<T> all()
-    requires requires() { T::MAX_VALUE; }
-  {
-    return Bitflag<T>(T::MAX_VALUE - 1);
-  }
-
-  constexpr static inline Bitflag<T> all()
-    requires(!requires() { T::MAX_VALUE; })
-  {
-    return Bitflag<T>(~Underlying(0));
-  }
 
   constexpr inline Bitflag<T>& operator|=(T flag) {
     flags |= static_cast<Underlying>(flag);
@@ -96,20 +78,17 @@ struct Bitflag {
 };
 
 template <typename T>
-  requires std::is_enum_v<T>
 constexpr inline Bitflag<T> operator|(Bitflag<T> lhs, T rhs) {
   lhs |= rhs;
   return lhs;
 }
 template <typename T>
-  requires std::is_enum_v<T>
 constexpr inline Bitflag<T> operator&(Bitflag<T> lhs, T rhs) {
   lhs &= rhs;
   return lhs;
 }
 
 template <typename T>
-  requires std::is_enum_v<T>
 constexpr inline Bitflag<T> operator^(Bitflag<T> lhs, T rhs) {
   lhs ^= rhs;
   return lhs;
