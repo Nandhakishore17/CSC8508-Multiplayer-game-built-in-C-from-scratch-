@@ -219,14 +219,6 @@ int main() {
             std::make_unique<TestGame>(scene, rendererInterface, physics);
       }
       testGame->UpdateGame(dt);
-    } else if (state == GameState::TestLevel2) {
-      if (!zetaGame) {
-        game.reset();
-        testGame.reset();
-        zetaGame =
-            std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics);
-      }
-      zetaGame->UpdateGame(dt);
     } else {
       if (!game) {
         testGame.reset();

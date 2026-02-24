@@ -11,6 +11,7 @@ set(Header_Files
     "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
+    "gui.hpp"
     "ZetaComponents.h"
     "ZetaGame.h"
     "PlayerCharacter.h"
@@ -30,7 +31,7 @@ set(Source_Files
     "StateGameObject.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"
-    "GameTechRendererInterface.cpp"
+    "gui.cpp"
     "ZetaGame.cpp"
     "PlayerCharacter.cpp"
     "ZetaCharacter.cpp"
@@ -62,7 +63,7 @@ set(ROOT_NAMESPACE CSC8503)
 # Compile definitions
 ################################################################################
 if(MSVC)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE
+  target_compile_definitions(${PROJECT_NAME} PUBLIC
         "UNICODE;"
         "_UNICODE"
         "WIN32_LEAN_AND_MEAN"
@@ -70,6 +71,14 @@ if(MSVC)
         "_WINSOCK2API_"
         "_WINSOCK_DEPRECATED_NO_WARNINGS"
     )
+endif()
+
+if (WIN32)
+  target_compile_definitions(${PROJECT_NAME} PUBLIC
+    "NOMINMAX"
+    "WIN32_LEAN_AND_MEAN"
+    _AMD64_
+  )
 endif()
 
 target_precompile_headers(${PROJECT_NAME} PRIVATE
@@ -95,4 +104,8 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 # Dependencies
 ################################################################################
 
-target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core gltf::loader imgui::imgui NCL::Physics)
+target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core gltf::loader imgui::imgui)
+
+if(WIN32)
+  target_link_libraries(${PROJECT_NAME} PUBLIC xinput.lib)
+endif()
