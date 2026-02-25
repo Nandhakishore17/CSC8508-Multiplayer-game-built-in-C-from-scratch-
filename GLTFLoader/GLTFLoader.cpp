@@ -43,7 +43,6 @@ void GLTFLoader::SetTextureConstructionFunction(
 }
 
 template <typename T, typename F>
-  requires std::is_invocable_v<F, uint32_t, const T&>
 void iterateAcessor(const tinygltf::Accessor& accessor,
                     const tinygltf::Model& model, F func) {
   const tinygltf::BufferView& v = model.bufferViews[accessor.bufferView];
@@ -689,7 +688,9 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
       std::map<int, Vector3> frameJointScales;
       std::map<int, Quaternion> frameJointRotations;
 
-      std::ranges::fill(inAnim, 0);
+      for (auto& anim : inAnim) {
+        anim = 0;
+      }
 
       for (const auto& channel : anim.channels) {
         const auto& sampler = anim.samplers[channel.sampler];

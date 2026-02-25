@@ -1,0 +1,83 @@
+#include "PlayerCharacter.h"
+
+#include "components/transform.hpp"
+#include "Window.h"
+
+#include <cmath>
+
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+
+JPH_SUPPRESS_WARNINGS
+
+using namespace JPH;
+using namespace NCL;
+using namespace CSC8503;
+
+PlayerCharacter::PlayerCharacter(NCL::Scene& scene,
+                                 JPH::PhysicsSystem& physics,
+                                 JPH::BodyInterface& bodyInterface)
+    : scene(scene), physics(physics), bodyInterface(bodyInterface) {}
+
+void PlayerCharacter::Update(float /*dt*/) {
+  UpdateGroundDetection();
+}
+
+void PlayerCharacter::TakeDamage(float amount, ElementType /*type*/) {
+  health -= amount;
+  if (health < 0.0f) {
+    health = 0.0f;
+  }
+}
+
+PlayerCharacter::MovementInput PlayerCharacter::ReadWASD() const {
+  MovementInput input;
+  const Keyboard* kb = Window::GetKeyboard();
+  if (!kb)
+    return input;
+
+  if (kb->KeyDown(KeyCodes::W)) input.moveZ += 1.0f;
+  if (kb->KeyDown(KeyCodes::S)) input.moveZ -= 1.0f;
+  if (kb->KeyDown(KeyCodes::A)) input.moveX -= 1.0f;
+  if (kb->KeyDown(KeyCodes::D)) input.moveX += 1.0f;
+
+  bool jumpKeyDown = kb->KeyDown(KeyCodes::SPACE);
+  // NOTE: jumpPressed is edge-detected by the caller using jumpKeyWasDown
+  input.jumpPressed = jumpKeyDown;
+
+  // Normalize diagonal
+  float len = sqrtf(input.moveX * input.moveX + input.moveZ * input.moveZ);
+  if (len > 1.0f) {
+    input.moveX /= len;
+    input.moveZ /= len;
+  }
+
+  return input;
+}
+
+void PlayerCharacter::ApplyMovement(float moveX, float moveZ, float speed) {
+  Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
+  Vec3 newVel = moveX * Vec3::sAxisX() * speed +
+                Vec3::sAxisY() * currentVel.GetY() +
+                moveZ * Vec3::sAxisZ() * speed;
+  bodyInterface.SetLinearVelocity(bodyID, newVel);
+}
+
+void PlayerCharacter::UpdateGroundDetection() {
+  constexpr float kGroundProbe = 0.15f;
+  RVec3 physPos = bodyInterface.GetCenterOfMassPosition(bodyID);
+  RRayCast groundRay(physPos,
+                     Vec3(0, -(capsuleHalfExtent + kGroundProbe), 0));
+  RayCastResult groundHit;
+  IgnoreSingleBodyFilter ignoreMe(bodyID);
+  grounded = physics.GetNarrowPhaseQuery().CastRay(groundRay, groundHit, {}, {},
+                                                    ignoreMe);
+}
+
+void PlayerCharacter::PerformJump(float impulse) {
+  bodyInterface.AddImpulse(bodyID, Vec3::sAxisY() * impulse);
+}

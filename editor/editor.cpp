@@ -8,7 +8,6 @@
 #include <fstream>
 #include <imgui/misc/cpp/imgui_stdlib.h>
 
-#include <spdlog/fmt/bundled/base.h>
 #include <spdlog/fmt/bundled/format.h>
 
 template <typename... Ts> struct overloaded : Ts... {

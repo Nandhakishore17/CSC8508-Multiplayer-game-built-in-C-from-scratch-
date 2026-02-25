@@ -56,3 +56,62 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JoltPhysics)
 
+# Get compile and link options
+get_target_property(JOLT_COMPILE_OPTIONS Jolt::Jolt COMPILE_OPTIONS)
+get_target_property(JOLT_INTERFACE_COMPILE_OPTIONS Jolt::Jolt INTERFACE_COMPILE_OPTIONS)
+get_target_property(JOLT_LINK_OPTIONS Jolt::Jolt LINK_OPTIONS)
+get_target_property(JOLT_INTERFACE_LINK_OPTIONS Jolt::Jolt INTERFACE_LINK_OPTIONS)
+
+message(STATUS "Jolt compile options: ${JOLT_COMPILE_OPTIONS}")
+message(STATUS "Jolt interface compile options: ${JOLT_INTERFACE_COMPILE_OPTIONS}")
+message(STATUS "Jolt link options: ${JOLT_LINK_OPTIONS}")
+message(STATUS "Jolt interface link options: ${JOLT_INTERFACE_LINK_OPTIONS}")
+
+# Remove -pthread 
+list(REMOVE_ITEM JOLT_COMPILE_OPTIONS "-pthread")
+list(REMOVE_ITEM JOLT_INTERFACE_COMPILE_OPTIONS "-pthread")
+list(REMOVE_ITEM JOLT_LINK_OPTIONS "-pthread")
+list(REMOVE_ITEM JOLT_INTERFACE_LINK_OPTIONS "-pthread")
+
+if (JOLT_COMPILE_OPTIONS STREQUAL "JOLT_COMPILE_OPTIONS-NOTFOUND")
+  set(JOLT_COMPILE_OPTIONS "")
+endif()
+
+if(JOLT_INTERFACE_COMPILE_OPTIONS STREQUAL "JOLT_INTERFACE_COMPILE_OPTIONS-NOTFOUND")
+  set(JOLT_INTERFACE_COMPILE_OPTIONS "")
+endif()
+
+if(JOLT_LINK_OPTIONS STREQUAL "JOLT_LINK_OPTIONS-NOTFOUND")
+  set(JOLT_LINK_OPTIONS "")
+endif()
+
+if(JOLT_INTERFACE_LINK_OPTIONS STREQUAL "JOLT_INTERFACE_LINK_OPTIONS-NOTFOUND")
+  set(JOLT_INTERFACE_LINK_OPTIONS "")
+endif()
+
+set_property(TARGET Jolt PROPERTY COMPILE_OPTIONS ${JOLT_COMPILE_OPTIONS})
+set_property(TARGET Jolt PROPERTY INTERFACE_COMPILE_OPTIONS ${JOLT_INTERFACE_COMPILE_OPTIONS})
+set_property(TARGET Jolt PROPERTY LINK_OPTIONS ${JOLT_LINK_OPTIONS})
+set_property(TARGET Jolt PROPERTY INTERFACE_LINK_OPTIONS ${JOLT_INTERFACE_LINK_OPTIONS})
+
+get_target_property(JOLT_COMPILE_OPTIONS Jolt::Jolt COMPILE_OPTIONS)
+get_target_property(JOLT_INTERFACE_COMPILE_OPTIONS Jolt::Jolt INTERFACE_COMPILE_OPTIONS)
+get_target_property(JOLT_LINK_OPTIONS Jolt::Jolt LINK_OPTIONS)
+get_target_property(JOLT_INTERFACE_LINK_OPTIONS Jolt::Jolt INTERFACE_LINK_OPTIONS)
+
+message(STATUS "Jolt compile options: ${JOLT_COMPILE_OPTIONS}")
+message(STATUS "Jolt interface compile options: ${JOLT_INTERFACE_COMPILE_OPTIONS}")
+message(STATUS "Jolt link options: ${JOLT_LINK_OPTIONS}")
+message(STATUS "Jolt interface link options: ${JOLT_INTERFACE_LINK_OPTIONS}")
+
+set_target_properties(Jolt PROPERTIES
+    CXX_STANDARD 20
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+
+if (PS5)
+target_link_libraries(Jolt PUBLIC
+    ScePosix_stub_weak
+)
+endif()

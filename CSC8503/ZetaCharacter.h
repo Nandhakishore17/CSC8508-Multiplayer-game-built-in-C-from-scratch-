@@ -1,0 +1,52 @@
+#pragma once
+
+#include "PlayerCharacter.h"
+#include "Mesh.h"
+
+#include <vector>
+
+namespace NCL::CSC8503 {
+
+  class ZetaCharacter : public PlayerCharacter {
+  public:
+    /// Spawn Zeta into the scene and physics world.
+    ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
+                  JPH::BodyInterface& bodyInterface,
+                  const NCL::Rendering::Mesh& capsuleMesh,
+                  const NCL::Rendering::Mesh& sphereMesh);
+
+    // ── PlayerCharacter interface ──────────────────────────────────
+    void HandleInput(float dt) override;
+    void Update(float dt) override;
+    void TakeDamage(float amount, ElementType type) override;
+    void DrawHUD(float& yOffset) override;
+    const char* GetName() const override { return "Zeta"; }
+
+    // ── Zeta-specific ──────────────────────────────────────────────
+    int GetJumpCount() const { return jumpCount; }
+    int GetMaxJumps() const { return maxJumps; }
+
+    struct ProjectileInfo {
+      ecs::EntityHandle handle;
+      JPH::BodyID bodyID;
+    };
+    std::vector<ProjectileInfo>& GetProjectiles() { return projectiles; }
+
+  private:
+    void FireZap(float moveX, float moveZ);
+    void CheckCableTeleport();
+    void UpdateProjectiles(float dt);
+    void CheckProjectileCollisions();
+
+    const NCL::Rendering::Mesh& sphereMesh;
+
+    int jumpCount = 0;
+    int maxJumps = 2;
+
+    bool fireKeyWasDown = false;
+    bool interactKeyWasDown = false;
+
+    std::vector<ProjectileInfo> projectiles;
+  };
+
+} // namespace NCL::CSC8503
