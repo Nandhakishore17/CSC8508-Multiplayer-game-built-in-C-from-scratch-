@@ -113,8 +113,8 @@ void TestGame::SyncPhysicsToTransforms() {
 }
 
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics)
-    : scene(scene), renderer(inRenderer), physics(inPhysics) {
+                   PhysicsSystem& inPhysics, NetCodeSession& netcode)
+    : scene(scene), renderer(inRenderer), physics(inPhysics), netcode(netcode) {
   srand(static_cast<unsigned>(time(nullptr)));
   InitialiseAssets();
 }
@@ -127,7 +127,7 @@ TestGame::~TestGame() {
     bodyInterface->RemoveBody(bodyId);
     bodyInterface->DestroyBody(bodyId);
   });
-
+  netcode.CloseNetworking();
   UnregisterTypes();
 
   particles.clear();
@@ -631,4 +631,5 @@ void TestGame::UpdateGame(float dt) {
   physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
 
   SyncPhysicsToTransforms();
+  netcode.Update(dt);
 }

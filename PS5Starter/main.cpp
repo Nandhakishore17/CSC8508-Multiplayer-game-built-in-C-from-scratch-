@@ -29,6 +29,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "TestGame.h"
 #include "TutorialGame.h"
 #include "scene.hpp"
+#include "NetworkSync.h"
 
 #include "components/camera.hpp"
 
@@ -68,6 +69,9 @@ int main() {
   NCL::Rendering::RendererResourceInfo rendererInfo{
 
   };
+  NetworkBase::Initialise();
+
+  NetCodeSession netcode(scene, false);
 
 #ifdef USEVULKAN
   GameTechVulkanRenderer renderer{world};
@@ -149,7 +153,7 @@ int main() {
       if (!testGame) {
         game.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *physics);
+            std::make_unique<TestGame>(scene, rendererInterface, *physics, netcode);
       }
       testGame->UpdateGame(dt);
     } else {
