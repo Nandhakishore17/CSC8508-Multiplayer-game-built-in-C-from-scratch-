@@ -101,6 +101,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     imgui::imgui
     PuzzleElements
 )
+
 if(WIN32)
   target_link_libraries(${PROJECT_NAME} PUBLIC xinput.lib)
 endif()

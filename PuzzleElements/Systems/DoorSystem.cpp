@@ -63,8 +63,6 @@ void DoorSystem::Update(float dt) {
       break;
 
     case DoorState::Active:
-      
-      if (door.isExitDoor) {
         if (door.isExitDoor) {
 
           // Door position
@@ -94,6 +92,15 @@ void DoorSystem::Update(float dt) {
               OnPlayerTouchDoor(entity, playerIndex);
             }
           }
+        auto playerView = registry.view<PlayerTag, Transform>();
+        for (auto playerEntity : playerView) {
+          auto& player = playerView.get<PlayerTag>(playerEntity);
+          auto& Playertransform = playerView.get<Transform>(playerEntity);
+
+          //play touch the door
+          Vector3 playerPos = Playertransform.getGlobal().GetColumn(3);
+          Vector3 doorPos = Doortransform.getGlobal().GetColumn(3);
+
         }
       }
       // TODO: set physics to allow player to pass through
