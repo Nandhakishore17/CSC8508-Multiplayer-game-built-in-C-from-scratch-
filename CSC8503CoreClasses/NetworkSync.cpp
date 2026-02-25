@@ -287,32 +287,31 @@ void NetCodeSession::BroadcastSnapshot() {
 	}
 }
 
-void NetCodeSession::UpdateAsClient(float dt, float moveY, float moveX, bool jump, bool player1) {
+void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
 	ClientPacket newPacket;
 	bool checkChange = false;
 
-	if (player1) {
+	if (inputList.player1) {
 		newPacket.buttonstates[0] = 1;
-		checkChange = true;
 	}
 
-	if (moveX > 0.f) { //W - Forwards
+	if (inputList.moveX > 0.f) { //W - Forwards
 		newPacket.buttonstates[1] = 1; 
 		checkChange = true;
 	}
-	if (moveX < 0.f) { //S - Backward
+	if (inputList.moveX < 0.f) { //S - Backward
 		newPacket.buttonstates[2] = 1;
 		checkChange = true;
 	}
-	if (moveY > 0.f) { // A - Left
+	if (inputList.moveY > 0.f) { // A - Left
 		newPacket.buttonstates[3] = 1;
 		checkChange = true;
 	}
-	if (moveY < 0.f) { // D - Right
+	if (inputList.moveY < 0.f) { // D - Right
 		newPacket.buttonstates[4] = 1;
 		checkChange = true;
 	}
-	if (jump) { // Jump - Jump
+	if (inputList.jump) { // Jump - Jump
 		newPacket.buttonstates[5] = 1;
 		checkChange = true;
 	}

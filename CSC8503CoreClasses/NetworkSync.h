@@ -49,6 +49,13 @@ struct ClientPacket : public GamePacket {
 	}
 };
 
+struct InputTracker {
+	bool player1 = false;
+	float MoveX = 0;
+	float MoveY = 0;
+	bool jump = false;
+};
+
 class StringPacketReceiver : public PacketReceiver {
 public:
 	StringPacketReceiver(std::string name) { this->name = name; }
@@ -156,7 +163,7 @@ class NetCodeSession {
 public:
 	NetCodeSession(NCL::Scene& scene, bool runningServer);
 
-	void UpdateAsClient(float dt, float moveY, float moveX, bool jump, bool player1); //TODO: Abstract inputsinto one formal struct structure, need to do this one Ziyang sends me the list over
+	void UpdateAsClient(float dt, InputTracker inputList); //TODO: Abstract inputsinto one formal struct structure, need to do this one Ziyang sends me the list over
 
 	void BroadcastSnapshot();
 
