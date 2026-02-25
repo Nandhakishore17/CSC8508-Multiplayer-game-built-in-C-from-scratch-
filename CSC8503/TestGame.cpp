@@ -119,6 +119,9 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics)
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
   srand(static_cast<unsigned>(time(nullptr)));
+
+  doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispathcer);
+
   InitialiseAssets();
 }
 
@@ -231,6 +234,35 @@ void TestGame::InitWorld() {
           .particleColor = settings::Particle::Color,
           .maxParticles = settings::Particle::MaxParticles,
       });
+  //Test Door
+  auto doorEntity = scene.createEntity("Door");
+  auto& doorTransform = doorEntity.addComponent<components::Transform>();
+  doorTransform.getLocalMut().SetPosition({0, 0, 0}).SetScale({1, 2, 0.1f});
+  doorEntity.addComponent<components::DoorComponent>(components::DoorComponent{
+      .state = components::DoorState::Active,
+      .hasPower = true,   
+      .puzzleSolved = false,
+      .isExitDoor = true,
+      .PlayerIndex = 0,
+      .powerSignalID = -1,
+      .solveSignalID = -1,
+
+  });
+  doorEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  doorEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.8f, 0.4f, 0.1f, 1.0f));
+  doorEntity.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings doorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
+  ShapeSettings::ShapeResult doorShapeResult = doorShapeSettings.Create();
+  ShapeRefC doorShape = doorShapeResult.Get();
+
+  BodyCreationSettings doorSettings(doorShape, RVec3(0, 1.0f, -5.0f), Quat::sIdentity(),
+                                    EMotionType::Static, Layers::NON_MOVING);
+  doorSettings.mIsSensor = true;
+
+  Body* doorBody = bodyInterface->CreateBody(doorSettings);
+  bodyInterface->AddBody(doorBody->GetID(), EActivation::DontActivate);
+  doorEntity.addComponent<JPH::BodyID>(doorBody->GetID());
 
   SpawnRandomObjects();
 }
@@ -570,6 +602,11 @@ void TestGame::UpdateGame(float dt) {
   HandlePlayerInput(dt);
   UpdateParticles(dt);
   UpdateCamera(dt);
+
+  //Puzzle Systems
+  if (doorSystem) {
+    doorSystem->Update(dt);
+  }
 
   // HUD
   const char* inputStr =

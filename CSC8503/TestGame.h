@@ -7,6 +7,11 @@
 #include <ecs/entity.hpp>
 #include <vector>
 
+//puzzleelements
+#include "../PuzzleElements/Components/DoorComponent.h"
+#include "../PuzzleElements/Events/PuzzleEvents.h"
+#include "../PuzzleElements/Systems/DoorSystem.h"
+
 #include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>
@@ -57,6 +62,10 @@ namespace NCL::CSC8503 {
 
     ecs::Entity playerEntity{};
     ecs::Entity cameraEntity{};
+
+    //puzzleElements System
+    entt::dispatcher dispathcer;
+    std::unique_ptr<systems::DoorSystem> doorSystem;
 
     // Input state
     enum class InputDevice { Keyboard, Gamepad };

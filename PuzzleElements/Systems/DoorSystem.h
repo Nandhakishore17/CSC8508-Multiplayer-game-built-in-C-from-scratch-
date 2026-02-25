@@ -3,20 +3,22 @@
 #include <entt/entt.hpp>
 #include <unordered_map>
 #include <vector>
+namespace systems {
+  class DoorSystem {
+  public:
+    DoorSystem(entt::registry& r, entt::dispatcher& d);
+    void Update(float dt);
 
-class DoorSystem {
-public:
-  DoorSystem(entt::registry& r, entt::dispatcher& d);
-  void Update(float dt);
+    void BuildSignalMap();
 
-  void BuildSignalMap();
+  private:
+    void OnSignal(const Events::PuzzleSignalEvent& e);
+    void OnPlayerTouchDoor(entt::entity door, int playerIndex);
 
-private:
-  void OnSignal(const PuzzleSignalEvent& e);
+    entt::registry& registry;
+    entt::dispatcher& dispatcher;
 
-  entt::registry& registry;
-  entt::dispatcher& dispatcher;
-
-  // tag map: signalID -> list of entities with that signal
-  std::unordered_map<int, std::vector<entt::entity>> signalToDoors;
-};
+    // tag map: signalID -> list of entities with that signal
+    std::unordered_map<int, std::vector<entt::entity>> signalToDoors;
+  };
+}

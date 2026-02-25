@@ -1,6 +1,9 @@
 #include "PlatformSystem.h"
 #include "Components/PlatformComponent.h"
 using namespace components;
+using namespace Events;
+using namespace systems;
+
 PlatformSystem::PlatformSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {
 
@@ -39,7 +42,7 @@ void PlatformSystem::OnSignal(const PuzzleSignalEvent& e) {
 
 void PlatformSystem::Update(float dt) {
   auto view = registry.view<PlatformComponent, NeedsUpdateTag>();
-    view.each([&](auto entity, PlatformComponent& p) {
+    view.each([&](auto entity, PlatformComponent& p,NeedsUpdateTag& needs) {
 
     // FSM
     switch (p.state) {
@@ -57,7 +60,7 @@ void PlatformSystem::Update(float dt) {
       break;
     case PlatformState::Completed:
       registry.remove<NeedsUpdateTag>(entity); 
-      continue;
+      break;
     }
 
     // 2. movement logic

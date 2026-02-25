@@ -1,10 +1,14 @@
 #pragma once
-#include <entt/entt.hpp>
 // tags for system processing
-struct IsActiveTag {};
-struct NeedsUpdateTag {};
+namespace Events {
+	struct IsActiveTag {};
+	struct NeedsUpdateTag {
+            bool dummy = true; 
+        };
 
-struct PuzzleSignalEvent {
-  int signalID;
-  bool active; 
-};
+	struct PuzzleSignalEvent {
+		int signalID;
+		bool active; 
+	};
+}
+
