@@ -74,6 +74,11 @@ namespace NCL::CSC8503 {
     void InitHingeConstraint(int numBodies,
                              const Maths::Vector3& startPosition, float MinAngle, float MaxAngle);
 
+    NCL::Maths::Vector3 Unproject(const NCL::Maths::Vector3& screenPos, ecs::Entity& camEntity);
+
+    void InitRaycast(const Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
+                     const float rayLength = 1000.0f);
+
     ecs::Entity AddFloorToWorld(std::string name,
                                 const NCL::Maths::Vector3& position);
     ecs::Entity AddSphereToWorld(std::string name,
