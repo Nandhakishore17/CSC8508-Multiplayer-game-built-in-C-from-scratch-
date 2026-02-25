@@ -632,6 +632,27 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   ImGui_ImplWin32_Init(win32Window->GetHandle());
 #endif
   ImGui_ImplOpenGL3_Init("#version 460");
+
+#ifndef NDEBUG
+  debugLines.init();
+  debugLines.storage(sizeof(DebugLine) * 1000, nullptr,
+                     gl::Buffer::Usage::WRITE | gl::Buffer::Usage::PERSISTENT |
+                         gl::Buffer::Usage::COHERENT);
+  debugLines.label("Debug Lines Buffer");
+  debugLineMapping = debugLines.map(gl::Buffer::Mapping::WRITE |
+                                    gl::Buffer::Mapping::PERSISTENT |
+                                    gl::Buffer::Mapping::COHERENT);
+  debugLineVao.init();
+  debugLineVao.bindVertexBuffer(0, debugLines.id(), 0, sizeof(DebugLine));
+  debugLineVao.attribFormat(0, 4, GL_FLOAT, GL_FALSE,
+                            offsetof(DebugLine, color), 0);
+  debugLineVao.attribFormat(1, 3, GL_FLOAT, GL_FALSE,
+                            offsetof(DebugLine, position), 0);
+
+  debugLineShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("debug/line.vert.glsl", "debug/line.frag.glsl"));
+  OGL_ASSERT(debugLineShader->isValid(), "Failed to load debug line shader!");
+#endif
 }
 
 Renderer::~Renderer() {

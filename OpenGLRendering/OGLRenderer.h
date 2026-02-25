@@ -138,6 +138,12 @@ namespace NCL::Rendering {
 
     void drawSkybox(const std::vector<CameraData>& cameraViewports);
 
+    void postProcess();
+
+#ifndef NDEBUG
+    void drawDebug();
+#endif
+
     inline void recreateFrameBuffers() {
       recreateGBuffer();
       recreateLightBuffer();
@@ -226,6 +232,17 @@ namespace NCL::Rendering {
     gl::Program cullComputeShader{};
 
     size_t sizePerCamera;
+
+#ifndef NDEBUG
+    struct DebugLine {
+      Vector4 color;
+      Vector3 position;
+    };
+    gl::Buffer debugLines = gl::Buffer::uninitialized();
+    gl::Mapping debugLineMapping;
+    gl::Vao debugLineVao = gl::Vao::uninitialized();
+    SharedOGLShader debugLineShader;
+#endif
 
   private:
     bool initState;

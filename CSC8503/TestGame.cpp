@@ -607,6 +607,8 @@ void TestGame::UpdateGame(float dt) {
   UpdateParticles(dt);
   UpdateCamera(dt);
 
+  Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
+
   // HUD
   const char* inputStr =
       (activeInput == InputDevice::Gamepad) ? "Gamepad" : "Keyboard";

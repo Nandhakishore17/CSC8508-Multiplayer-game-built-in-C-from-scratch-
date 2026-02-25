@@ -1,5 +1,6 @@
 #include "OGLRenderer.h"
 
+#include "Debug.h"
 #include "OGLShader.h"
 #include "components.hpp"
 #include "gl/fence.hpp"
@@ -44,6 +45,12 @@ namespace NCL::Rendering {
     combineLights();
 
     drawSkybox(cameraViewports);
+
+    postProcess();
+
+#ifndef NDEBUG
+    drawDebug();
+#endif
 
     gl::Framebuffer::unbind();
     lightCombineBuffer.fbo.blit(0, 0, 0, windowSize.x, windowSize.y, 0, 0,
@@ -397,4 +404,37 @@ namespace NCL::Rendering {
       glDrawArrays(GL_TRIANGLES, 0, 3);
     }
   }
+
+  void Renderer::postProcess() {}
+
+#ifndef NDEBUG
+  void Renderer::drawDebug() {
+    auto& lines = Debug::GetDebugLines();
+    if (lines.empty())
+      return;
+
+    if (debugLines.size() < sizeof(DebugLine) * lines.size() * 2) {
+      debugLines.reallocate(sizeof(DebugLine) * lines.size() * 2);
+      debugLineMapping = debugLines.map(gl::Buffer::Mapping::WRITE |
+                                        gl::Buffer::Mapping::PERSISTENT |
+                                        gl::Buffer::Mapping::COHERENT);
+      debugLineVao.bindVertexBuffer(0, debugLines.id(), 0, sizeof(DebugLine));
+    }
+    DebugLine* mapping = debugLineMapping.as<DebugLine>();
+    for (const auto& line : lines) {
+      mapping->position = line.start;
+      mapping->color = line.colourA;
+      ++mapping;
+      mapping->position = line.end;
+      mapping->color = line.colourB;
+    }
+    glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
+    debugLineVao.bind();
+    debugLineShader->bind();
+
+    for (size_t i = 0; i < debugLines.size() / sizeof(DebugLine); i += 2) {
+      glDrawArrays(GL_LINES, static_cast<GLint>(i), 2);
+    }
+  }
+#endif
 } // namespace NCL::Rendering
