@@ -14,10 +14,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # sccache for a better compilation cache, faster rebuilds
 find_program(SCCACHE sccache)
 
-if(SCCACHE_FOUND)
+if(sccache_FOUND)
   message(STATUS "Using sccache for compilation")
-  set(CMAKE_CXX_COMPILER_LAUNCHER ${SCCACHED})
-  set(CMAKE_C_COMPILER_LAUNCHER ${SCCACHE})
+  set(CMAKE_CXX_COMPILER_LAUNCHER ${sccache})
+  set(CMAKE_C_COMPILER_LAUNCHER ${sccache})
 
   # For MSVC debug information format
   set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
@@ -49,7 +49,11 @@ set(RENDERER_LOG_LEVEL DEBUG CACHE STRING "Set the log level for the rendererer"
 set(RENDERER_LOG_LEVEL_OPTIONS "TRACE;DEBUG;INFO;WARN;ERROR;CRITICAL")
 set_property(CACHE RENDERER_LOG_LEVEL PROPERTY STRINGS ${RENDERER_LOG_LEVEL_OPTIONS})
 
-add_compile_definitions(ASSETROOTLOCATION="${DEBUG_ASSET_ROOT}" RENDERER_LOG_LEVEL=SPDLOG_LEVEL_${RENDERER_LOG_LEVEL})
+add_compile_definitions(ASSETROOTLOCATION="${DEBUG_ASSET_ROOT}"
+  RENDERER_LOG_LEVEL=SPDLOG_LEVEL_${RENDERER_LOG_LEVEL}
+  $<$<CONFIG:Debug>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG>
+  $<$<CONFIG:Release>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_ERROR>
+)
 
 if(MSVC)
   add_compile_definitions("NOMINMAX")
@@ -57,7 +61,6 @@ if(MSVC)
 endif()
 
 if(PS5)
-  add_compile_definitions("USEAGC")
   add_compile_definitions("_PS5")
 endif()
 
@@ -82,8 +85,6 @@ add_subdirectory(Physics)
 
 if(PS5)
   add_subdirectory(PS5Core)
-elseif(USEVULKAN)
-  add_subdirectory(VulkanRendering)
 else()
   add_subdirectory(OpenGLRendering)
 endif()
@@ -91,7 +92,14 @@ endif()
 add_subdirectory(CSC8503)
 
 add_subdirectory(PS5Starter)
+add_subdirectory(networktest)
+
+if(NOT PS5)
+  add_subdirectory(editor)
+endif()
 
 if(MSVC)
   set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT PS5Starter)
 endif()
+
+

@@ -150,7 +150,7 @@ namespace gl {
       OGL_ASSERT(m_id != 0, "Buffer must be initialized before reallocating");
       OGL_ASSERT(newsize > 0, "Buffer size must be greater than zero");
 
-      OGL_DEBUG("Reallocating buffer {} [{}] ({} bytes) to new size {} bytes",
+      OGL_TRACE("Reallocating buffer {} [{}] ({} bytes) to new size {} bytes",
                 m_id, m_label, m_size, newsize);
 
       GLuint oldId = m_id;
@@ -163,7 +163,7 @@ namespace gl {
       glNamedBufferStorage(m_id, newsize, nullptr, m_usage);
 
       if (copyOldData) {
-        OGL_DEBUG("Copying buffer data to new buffer. {}->{} ({})", m_size,
+        OGL_TRACE("Copying buffer data to new buffer. {}->{} ({})", m_size,
                   newsize, std::min(m_size, newsize));
         glCopyNamedBufferSubData(oldId, m_id, 0, 0, std::min(m_size, newsize));
       }
@@ -338,7 +338,8 @@ namespace gl {
 
     enum class StorageTarget {
       UNIFORM = GL_UNIFORM_BUFFER,
-      STORAGE = GL_SHADER_STORAGE_BUFFER
+      STORAGE = GL_SHADER_STORAGE_BUFFER,
+      ATOMIC_COUNTER = GL_ATOMIC_COUNTER_BUFFER
     };
 
     using StorageTargetBitFlag = Bitflag<StorageTarget>;
