@@ -51,8 +51,8 @@ struct ClientPacket : public GamePacket {
 
 struct InputTracker {
 	bool player1 = false;
-	float MoveX = 0;
-	float MoveY = 0;
+	float moveX = 0;
+	float moveY = 0;
 	bool jump = false;
 };
 
