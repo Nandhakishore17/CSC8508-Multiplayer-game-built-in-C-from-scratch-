@@ -15,7 +15,8 @@ using namespace NCL::Maths;
 GameClientWrapper::GameClientWrapper(std::string name)
 	: port(NetworkBase::GetDefaultPort()),
 	client(),
-	strPacketReceiver(new StringPacketReceiver(name))
+	strPacketReceiver(new StringPacketReceiver(name)),
+	fullPcktReceiver(new FullPacketReceiver(name))
 {
 	client.RegisterPacketHandler(String_Message, strPacketReceiver);
 }
@@ -26,6 +27,7 @@ bool GameClientWrapper::AttemptConnection() {
 
 void GameClientWrapper::Update() {
 	client.UpdateClient();
+	SetPacketID(fullPcktReceiver->GetState());
 }
 
 void GameClientWrapper::SendStringMessage(std::string msg) {
@@ -44,12 +46,17 @@ void GameClientWrapper::ClientDisconnect() {
 	}
 }
 
+void GameClientWrapper::SendGamePacket(ClientPacket c) {
+	client.SendPacket(c);
+}
+
 GameServerWrapper::GameServerWrapper(std::string name)
 	: port(NetworkBase::GetDefaultPort()),
 	server(port, 2),
 	strPacketReceiver(new StringPacketReceiver(name))
 {
 	server.RegisterPacketHandler(String_Message, strPacketReceiver);
+	server.Initialise();
 }
 
 void GameServerWrapper::Update() { server.UpdateServer(); }
@@ -263,10 +270,9 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 	}
 }
 
-NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), client("client1") {
-	NetworkBase::Initialise();
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client1") {
 	if (runningServer) {
-		server = GameServerWrapper("Host");
+		Gserver = GameServerWrapper("Host");
 	}
 }
 
@@ -277,22 +283,65 @@ void NetCodeSession::BroadcastSnapshot() {
 	auto view = registry.view<components::NetworkObj>();
 	for (auto enttEntity : view) {
 		ecs::Entity entity(enttEntity, registry);
-		//TODO finish this function
+		
 	}
 }
 
-void NetCodeSession::UpdateAsClient(float dt) {
+void NetCodeSession::UpdateAsClient(float dt, float moveY, float moveX, bool jump, bool player1) {
 	ClientPacket newPacket;
-	//TODO finish this function
+	bool checkChange = false;
+
+	if (player1) {
+		newPacket.buttonstates[0] = 1;
+		checkChange = true;
+	}
+
+	if (moveX > 0.f) { //W - Forwards
+		newPacket.buttonstates[1] = 1; 
+		checkChange = true;
+	}
+	if (moveX < 0.f) { //S - Backward
+		newPacket.buttonstates[2] = 1;
+		checkChange = true;
+	}
+	if (moveY > 0.f) { // A - Left
+		newPacket.buttonstates[3] = 1;
+		checkChange = true;
+	}
+	if (moveY < 0.f) { // D - Right
+		newPacket.buttonstates[4] = 1;
+		checkChange = true;
+	}
+	if (jump) { // Jump - Jump
+		newPacket.buttonstates[5] = 1;
+		checkChange = true;
+	}
+	// TODO: Add Theta and Zeta's features to the game packet
+	// note: keep in mind we can check who's who.
+
+	if (checkChange) {
+		newPacket.lastID = Gclient.GetPacketID();
+		Gclient.SendGamePacket(newPacket);
+	}
 }
 
 void NetCodeSession::SetupNetworking() {
-	client.AttemptConnection();
+	if (runningServer) {
+		Gserver = GameServerWrapper("Host");
+	}
+	Gclient.AttemptConnection();
 }
 
 void NetCodeSession::CloseNetworking() {
 	if (runningServer) {
-		server->ServerDisconnect();
+		Gserver->ServerDisconnect();
 	}
-	client.ClientDisconnect();
+	Gclient.ClientDisconnect();
+}
+
+void NetCodeSession::Update(float dt) {
+	if (runningServer) {
+		BroadcastSnapshot();
+	}
+	//UpdateAsClient(dt); //TODO create struct for this
 }
