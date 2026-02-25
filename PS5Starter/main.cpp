@@ -71,7 +71,7 @@ int main() {
   };
   NetworkBase::Initialise();
 
-  NetCodeSession netcode(scene, false);
+  NetCodeSession netcode(scene, false, false);
 
 #ifdef USEVULKAN
   GameTechVulkanRenderer renderer{world};

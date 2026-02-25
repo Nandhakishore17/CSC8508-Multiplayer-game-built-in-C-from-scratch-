@@ -27,7 +27,7 @@ int main() {
         if (count > 0) {
 			host.SendStringMessage("ARE WE CONNECTED?\n");
 		}
-        if (host.GetState()) {
+        if (host.GetShutdown()) {
             connectionOpen = false;
 		}
 	}

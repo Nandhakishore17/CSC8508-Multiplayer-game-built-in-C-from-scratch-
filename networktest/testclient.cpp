@@ -17,7 +17,7 @@ using namespace NCL;
 
 int main() {
 	NetworkBase::Initialise();
-	GameClientWrapper me = GameClientWrapper("Cool Dude");
+	GameClientWrapper me = GameClientWrapper("Cool Dude",0);
 	bool connected = false;
 
 	connected = me.AttemptConnection();

@@ -111,7 +111,7 @@ protected:
 
 class GameClientWrapper {
 public:
-	GameClientWrapper(std::string name);
+	GameClientWrapper(std::string name, int clientID);
 	bool AttemptConnection();
 	void Update();
 	void ClientDisconnect();
@@ -119,9 +119,11 @@ public:
 	void SendGamePacket(ClientPacket c);
 	void SetPacketID(int id) { latestPacketID = id; };
 	bool GetPacketID() { return latestPacketID; };
+	void ChangeClientID(int newID) { clientID = newID; };
 protected:
 	int port;
 	NCL::CSC8503::GameClient client;
+	int clientID;
 	StringPacketReceiver* strPacketReceiver;
 	FullPacketReceiver* fullPcktReceiver;
 	int latestPacketID;
@@ -133,8 +135,9 @@ public:
 	void Update();
 	void SendStringMessage(std::string msg);
 	int GetCount() { return server.GetClientCount(); }
-	bool GetState() { return false; /*(->GetState() == Shutdown);*/ } //TODO once we get the right packet handler set up, get this handled
+	bool GetShutdown() { return false; /*(->GetState() == Shutdown);*/ } //TODO once we get the right packet handler set up, get this handled
 	void ServerDisconnect();
+
 protected:
 	int port;
 	NCL::CSC8503::GameServer server;
@@ -161,7 +164,7 @@ private:
 
 class NetCodeSession {
 public:
-	NetCodeSession(NCL::Scene& scene, bool runningServer);
+	NetCodeSession(NCL::Scene& scene, bool runningServer, bool singleplayer);
 
 	void UpdateAsClient(float dt, InputTracker inputList); //TODO: Abstract inputsinto one formal struct structure, need to do this one Ziyang sends me the list over
 
@@ -176,8 +179,8 @@ public:
 	void Update(float dt);
 protected:
 	std::optional<GameServerWrapper> Gserver;
-	GameClientWrapper Gclient;
+	GameClientWrapper Gclient; //local client
 	bool runningServer;
-
+	bool singleplayer;
 	NCL::Scene& scene;
 };

@@ -12,13 +12,16 @@ using namespace NCL::Maths;
 
 // manage server and client here
 
-GameClientWrapper::GameClientWrapper(std::string name)
+GameClientWrapper::GameClientWrapper(std::string name, int clientID)
 	: port(NetworkBase::GetDefaultPort()),
 	client(),
+	clientID(clientID),
 	strPacketReceiver(new StringPacketReceiver(name)),
 	fullPcktReceiver(new FullPacketReceiver(name))
 {
 	client.RegisterPacketHandler(String_Message, strPacketReceiver);
+	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
+	latestPacketID = 0;
 }
 
 bool GameClientWrapper::AttemptConnection() {
@@ -270,20 +273,28 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 	}
 }
 
-NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client1") {
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, bool singleplayer) : scene(scene), runningServer(runningServer), Gclient("client1",1) {
 	if (runningServer) {
 		Gserver = GameServerWrapper("Host");
+		Gclient.ChangeClientID(0);
+		this->singleplayer = false;
+	}
+	else {
+		this->singleplayer = singleplayer;
 	}
 }
 
 void NetCodeSession::BroadcastSnapshot() {
-	// get all networked objects and send their stuff over.
 	ecs::Ecs& registry = scene.getEcs();
 
 	auto view = registry.view<components::NetworkObj>();
-	for (auto enttEntity : view) {
-		ecs::Entity entity(enttEntity, registry);
-		
+
+	for (int i = 0; i < Gserver->GetCount(); i++) { // each connected player
+		GamePacket* newPacket = nullptr;
+		for (auto enttEntity : view) {
+			ecs::Entity entity(enttEntity, registry);
+			// TODO, update each networked object
+		}
 	}
 }
 
