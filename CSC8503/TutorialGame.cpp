@@ -238,7 +238,20 @@ void TutorialGame::UpdateKeys() {
     Vector3 b = Unproject(farPos, camEntity);
     Vector3 c = Vector::Normalise(b - a);
 
-    InitRaycast(Vec3(camPos.x, camPos.y, camPos.z), c);
+    ecs::Entity hitEntity = RaycastFind(Vec3(camPos.x, camPos.y, camPos.z), c);
+    
+    if (hitEntity.isValid()) {
+      if (hitEntity.hasAllComponents<components::Name>()) {
+        std::cout << "Hit entity: "
+                  << hitEntity.getComponents<components::Name>().name
+                  << std::endl;
+      } else {
+        std::cout << "Hit entity with no name component" << std::endl;
+      }
+    }
+    else {
+        std::cout << "No entity hit" << std::endl;
+    }
   }
 }
 
@@ -725,42 +738,51 @@ Vector3 TutorialGame::Unproject(const Vector3& screenPos,
   return Vector3(worldSpace.x, worldSpace.y, worldSpace.z);
 }
 
-void TutorialGame::InitRaycast(const Vec3& rayOrigin, const Vector3& dir,
+ecs::Entity TutorialGame::RaycastFind(const Vec3& rayOrigin, const Vector3& dir,
                                const float rayLength) { 
-  RayCast ray{rayOrigin, JPH::Vec3(dir.x * rayLength, dir.y * rayLength,
-                                   dir.z * rayLength)};
-  AllHitCollisionCollector<RayCastBodyCollector> collector;
-  physics.GetBroadPhaseQuery().CastRay(ray, collector);
+    RayCast ray{rayOrigin, JPH::Vec3(dir.x * rayLength, dir.y * rayLength,
+                                    dir.z * rayLength)};
+    AllHitCollisionCollector<RayCastBodyCollector> collector;
+    physics.GetBroadPhaseQuery().CastRay(ray, collector);
 
-  int numHits = static_cast<int>(collector.mHits.size());
-  BroadPhaseCastResult* results = collector.mHits.data();
+    int numHits = static_cast<int>(collector.mHits.size());
+    BroadPhaseCastResult* results = collector.mHits.data();
+
+    if (numHits == 0) {
+        return ecs::Entity::null();
+    }
+
+    const BroadPhaseCastResult* closestHit = &results[1];
 
     for (int i = 0; i < numHits; ++i) {
-      const auto& hit = results[i];
-      Vector3 hitPos = Vector3(ray.GetPointOnRay(results[i].mFraction).GetX(),
-                               ray.GetPointOnRay(results[i].mFraction).GetY(),
-                               ray.GetPointOnRay(results[i].mFraction).GetZ());
-
-      ecs::Ecs& registry = scene.getEcs();
-      JPH::BodyID hitBodyId = results[i].mBodyID;
-
-      ecs::Entity hitEntity;
-      bool found = false;
-
-      auto view = registry.view<JPH::BodyID>();
-      for (auto entity : view) {
-        if (view.get<JPH::BodyID>(entity) == hitBodyId) {
-          hitEntity = ecs::Entity(entity, registry);
-          found = true;
-          break;
-        }
-      }
-
-      if (found)
-      {
-        std::cout << "Hit entity: " << hitEntity.getComponents<components::Name>().name << std::endl;
+      if (results[i].mFraction < closestHit->mFraction) {
+        closestHit = &results[i];
       }
     }
+
+    const auto& hit = closestHit;
+
+    ecs::Ecs& registry = scene.getEcs();
+    JPH::BodyID hitBodyId = hit->mBodyID;
+
+    ecs::Entity hitEntity;
+    bool found = false;
+
+    auto view = registry.view<JPH::BodyID>();
+    for (auto entity : view) {
+        if (view.get<JPH::BodyID>(entity) == hitBodyId) {
+            hitEntity = ecs::Entity(entity, registry);
+            found = true;
+            break;
+        }
+    }
+
+    if (found)
+    {
+        return hitEntity;
+    }
+
+    return ecs::Entity::null();
 }
 
 void TutorialGame::InitSphereGridWorld(int numRows, int numCols,
