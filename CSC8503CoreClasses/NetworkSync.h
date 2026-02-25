@@ -12,6 +12,43 @@
 #include "scene.hpp"
 #include <optional>
 
+struct FullPacket : public GamePacket {
+	int	objectID;
+	NCL::CSC8503::NetworkState fullState;
+
+	FullPacket() {
+		type = Full_State;
+		size = sizeof(FullPacket) - sizeof(GamePacket);
+	}
+};
+
+struct DeltaPacket : public GamePacket {
+	int		fullID;
+	int		objectID;
+	char	pos[3];
+	char	orientation[4];
+
+	DeltaPacket() {
+		type = Delta_State;
+		size = sizeof(DeltaPacket) - sizeof(GamePacket);
+	}
+};
+
+struct ClientPacket : public GamePacket {
+	int		lastID;
+	char	buttonstates[8];
+	//0 = Which Character?
+	//1 = W, Move Z += 1
+	//2 = S, Move Z -= 1
+	//3 = A, Move X += 1
+	//4 = D, Move X -= 1
+	//5 = Jump, Jump = True - if zeta is selected, check for grounded state
+
+	ClientPacket() {
+		size = sizeof(ClientPacket);
+	}
+};
+
 class StringPacketReceiver : public PacketReceiver {
 public:
 	StringPacketReceiver(std::string name) { this->name = name; }
@@ -46,25 +83,24 @@ protected:
 	std::string name;
 };
 
-class GameStatePacketReceiver : public PacketReceiver {
+
+class FullPacketReceiver : public PacketReceiver {
 public:
-	GameStatePacketReceiver(std::string name) { this->name = name; }
+	FullPacketReceiver(std::string name) { this->name = name; }
 
 	void ReceivePacket(int type, GamePacket* payload, int source) {
-		if (type == Delta_State) {
-			// TODO fill in the function
-		}
-
 		if (type == Full_State) {
-			// TODO 
+			FullPacket* fullPacket = (FullPacket*)payload;
+			latestID = fullPacket->fullState.stateID;
 		}
 	}
 
+	int GetState() { return latestID; };
+
 protected:
 	std::string name;
+	int latestID = 0;
 };
-
-
 
 class GameClientWrapper {
 public:
@@ -73,10 +109,14 @@ public:
 	void Update();
 	void ClientDisconnect();
 	void SendStringMessage(std::string msg);
+	void SendGamePacket(ClientPacket c);
+	void SetPacketID(int id) { latestPacketID = id; };
+	bool GetPacketID() { return latestPacketID; };
 protected:
 	int port;
 	NCL::CSC8503::GameClient client;
 	StringPacketReceiver* strPacketReceiver;
+	FullPacketReceiver* fullPcktReceiver;
 	int latestPacketID;
 };
 
@@ -93,37 +133,7 @@ protected:
 	NCL::CSC8503::GameServer server;
 	StringPacketReceiver* strPacketReceiver;
 	int highestPacketID;
-};
-
-struct FullPacket : public GamePacket {
-	int	objectID;
-	NCL::CSC8503::NetworkState fullState;
-
-	FullPacket() {
-		type = Full_State;
-		size = sizeof(FullPacket) - sizeof(GamePacket);
-	}
-};
-
-struct DeltaPacket : public GamePacket {
-	int		fullID;
-	int		objectID;
-	char	pos[3];
-	char	orientation[4];
-
-	DeltaPacket() {
-		type = Delta_State;
-		size = sizeof(DeltaPacket) - sizeof(GamePacket);
-	}
-};
-
-struct ClientPacket : public GamePacket {
-	int		lastID;
-	char	buttonstates[8];
-
-	ClientPacket() {
-		size = sizeof(ClientPacket);
-	}
+	vector<int> highestAck; // 0 - client 1, 1 - client 2
 };
 
 class NetworkSync {
@@ -146,15 +156,20 @@ class NetCodeSession {
 public:
 	NetCodeSession(NCL::Scene& scene, bool runningServer);
 
-	void UpdateAsClient(float dt);
+	void UpdateAsClient(float dt, float moveY, float moveX, bool jump, bool player1); //TODO: Abstract inputsinto one formal struct structure, need to do this one Ziyang sends me the list over
 
 	void BroadcastSnapshot();
 
+	void SetServerStatus(bool state) { runningServer = state; };
+	bool GetServerStatus() { return runningServer; };
+
 	void SetupNetworking();
 	void CloseNetworking();
+
+	void Update(float dt);
 protected:
-	std::optional<GameServerWrapper> server;
-	GameClientWrapper client;
+	std::optional<GameServerWrapper> Gserver;
+	GameClientWrapper Gclient;
 	bool runningServer;
 
 	NCL::Scene& scene;
