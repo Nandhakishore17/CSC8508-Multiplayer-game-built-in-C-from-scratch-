@@ -1,6 +1,5 @@
 #include "TutorialGame.h"
 #include "GameWorld.h"
-#include "PhysicsObject.h"
 #include "RenderObject.h"
 #include "TextureLoader.h"
 
@@ -36,6 +35,9 @@
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Physics/Collision/GroupFilterTable.h>
 #include <Jolt/Physics/Constraints/HingeConstraint.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
@@ -220,6 +222,24 @@ void TutorialGame::UpdateKeys() {
       std::printf("[TutorialGame] Gravity disabled\n");
     }
   }
+
+  if (Window::GetKeyboard()->KeyPressed(KeyCodes::R)) {
+    ecs::Entity camEntity = scene.getActiveCamera();
+
+    Vector3 camPos = camEntity.getComponents<components::Transform>().getLocal().GetPosition();
+
+    Vector2 screenMouse = Window::GetMouse()->GetAbsolutePosition();
+    Vector2i screenSize = Window::GetWindow()->GetScreenSize();
+
+    Vector3 nearPos = Vector3(screenMouse.x, screenMouse.y, 0.0f);
+    Vector3 farPos = Vector3(screenMouse.x, screenMouse.y, 1.0f);
+
+    Vector3 a = Unproject(nearPos, camEntity);
+    Vector3 b = Unproject(farPos, camEntity);
+    Vector3 c = Vector::Normalise(b - a);
+
+    InitRaycast(Vec3(camPos.x, camPos.y, camPos.z), c);
+  }
 }
 
 void TutorialGame::InitWorld() {
@@ -261,8 +281,6 @@ void TutorialGame::InitWorld() {
                      settings::Tutorial::ColSpacing);
 
   InitDefaultFloor();
-
-  InitHingeConstraint(5, Vector3(0, 20, 0), -45.0f, 45.0f);
 
   physics.OptimizeBroadPhase();
 }
@@ -675,6 +693,74 @@ void TutorialGame::InitHingeConstraint(int numBodies, const Vector3& startPositi
       }
     }
   }
+}
+
+Vector3 TutorialGame::Unproject(const Vector3& screenPos,
+                                   ecs::Entity& camEntity) {
+  Vector2i screenSize = Window::GetWindow()->GetScreenSize();
+
+  auto& perspectiveCam =
+      camEntity.getComponents<components::PerspectiveCameraZO>();
+
+  auto& camTransform = camEntity.getComponents<components::Transform>();
+
+  Matrix4 proj = perspectiveCam.getProjectionMatrix();
+
+  Matrix4 invProj = Matrix::Inverse(proj);
+
+  Vector4 clipSpace = Vector4((screenPos.x / screenSize.x) * 2.0f - 1.0f,
+                            (screenPos.y / screenSize.y) * 2.0f - 1.0f,
+                              screenPos.z, 1.0f);
+
+  Vector4 viewSpace = invProj * clipSpace;
+
+  if (viewSpace.w != 0.0f) {
+    viewSpace /= viewSpace.w;
+    viewSpace.w = 1.0f;
+  }
+
+  Matrix4 camWorld = camTransform.getGlobal();
+  Vector4 worldSpace = camWorld * viewSpace;
+
+  return Vector3(worldSpace.x, worldSpace.y, worldSpace.z);
+}
+
+void TutorialGame::InitRaycast(const Vec3& rayOrigin, const Vector3& dir,
+                               const float rayLength) { 
+  RayCast ray{rayOrigin, JPH::Vec3(dir.x * rayLength, dir.y * rayLength,
+                                   dir.z * rayLength)};
+  AllHitCollisionCollector<RayCastBodyCollector> collector;
+  physics.GetBroadPhaseQuery().CastRay(ray, collector);
+
+  int numHits = static_cast<int>(collector.mHits.size());
+  BroadPhaseCastResult* results = collector.mHits.data();
+
+    for (int i = 0; i < numHits; ++i) {
+      const auto& hit = results[i];
+      Vector3 hitPos = Vector3(ray.GetPointOnRay(results[i].mFraction).GetX(),
+                               ray.GetPointOnRay(results[i].mFraction).GetY(),
+                               ray.GetPointOnRay(results[i].mFraction).GetZ());
+
+      ecs::Ecs& registry = scene.getEcs();
+      JPH::BodyID hitBodyId = results[i].mBodyID;
+
+      ecs::Entity hitEntity;
+      bool found = false;
+
+      auto view = registry.view<JPH::BodyID>();
+      for (auto entity : view) {
+        if (view.get<JPH::BodyID>(entity) == hitBodyId) {
+          hitEntity = ecs::Entity(entity, registry);
+          found = true;
+          break;
+        }
+      }
+
+      if (found)
+      {
+        std::cout << "Hit entity: " << hitEntity.getComponents<components::Name>().name << std::endl;
+      }
+    }
 }
 
 void TutorialGame::InitSphereGridWorld(int numRows, int numCols,
