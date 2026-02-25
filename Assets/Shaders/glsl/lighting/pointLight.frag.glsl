@@ -27,14 +27,15 @@ layout(binding = 3) uniform sampler2D metallicRoughnessTexture;
 layout(binding = 4) uniform sampler2D depthTexture;
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / cam.resolution;
+  vec2 uv = gl_FragCoord.xy / cam.viewportSize;
 
   vec4 albedoSample = texture(albedoTexture, uv);
   vec3 normalSample = texture(normalTexture, uv).xyz;
   vec2 metallicRoughnessSample = texture(metallicRoughnessTexture, uv).rg;
   float depth = texture(depthTexture, uv).r;
 
-  vec3 ndc = vec3(uv, depth) * 2.0 - 1.0;
+  vec3 ndc = vec3(uv * 2.0 - 1.0, depth);
+  ndc.y = -ndc.y;
   vec4 invClip = cam.invViewProjectionMatrix * vec4(ndc, 1.0);
   vec3 world = invClip.xyz / invClip.w;
 
@@ -43,11 +44,6 @@ void main() {
   float dist = length(toLight);
 
   float atten = 1.0 - clamp(dist / v2f.lightRadius, 0.0, 1.0);
-
-  diffuse = vec4(world, 1.0);
-  specular = vec4(toLight, 1.0);
-
-  return;
 
   if (atten == 0.0) {
     discard;

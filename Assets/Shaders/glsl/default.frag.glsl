@@ -48,7 +48,7 @@ void main() {
   color = v2f.color;
   normal = v2f.normal;
   emissionAo = vec4(0.f, 0.f, 0.f, 1.f);
-  metallicRoughness = vec4(0.f, 1.f, 0.f, 1.f);
+  metallicRoughness = vec4(1.f, 1.f, 0.f, 1.f);
 
   if (v2f.materialIndex == ~0u)
     return;
@@ -59,7 +59,7 @@ void main() {
   vec3 normalSample = vec3(0.f, 0.f, 1.f);
   float occlusionSample = 1.f;
   vec3 emissionSample = vec3(0.f);
-  vec2 metallicSample = vec2(0.f, 1.f);
+  vec2 metallicSample = vec2(1.f, 1.f);
 
   if (isTextureValid(mat.albedo))
     albedoSample = texture(sampler2D(textures.t[mat.albedo]), v2f.uv);

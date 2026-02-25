@@ -222,7 +222,7 @@ namespace NCL::Rendering {
     constexpr std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
     constexpr std::array<float, 3> clearNormal = {0.0f, 0.0f, 0.0f};
     constexpr std::array<float, 4> clearEmissionAo = {0.0f, 0.0f, 0.0f, 1.0f};
-    constexpr std::array<float, 4> clearMetallicRoughness = {0.0f, 1.0f, 0.0f,
+    constexpr std::array<float, 4> clearMetallicRoughness = {0.0f, 0.0f, 0.0f,
                                                              1.0f};
     constexpr float clearDepth = 1.0f;
     gBuffer.fbo.clear(GL_COLOR, 0, clearColor.data());

@@ -6,5 +6,6 @@ layout(std140, binding = 0) uniform CameraUniforms {
   mat4 invProjectionMatrix;
   mat4 invViewMatrix;
   mat4 invViewProjectionMatrix;
-  vec2 resolution;
+  vec2 viewportSize;
+  vec2 viewportOffset;
 } cam;

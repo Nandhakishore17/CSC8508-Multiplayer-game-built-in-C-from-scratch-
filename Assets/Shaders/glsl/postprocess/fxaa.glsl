@@ -143,6 +143,6 @@ out vec4 fragColor;
 void main() {
   vec2 uv = IN.uv;
 
-  vec2 fragCoord = uv * cam.resolution;
+  vec2 fragCoord = uv * cam.viewportSize;
   fragColor = apply(diffuseTex, fragCoord, resolution);
 }
