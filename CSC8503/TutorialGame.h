@@ -77,7 +77,7 @@ namespace NCL::CSC8503 {
 
     NCL::Maths::Vector3 Unproject(const NCL::Maths::Vector3& screenPos, ecs::Entity& camEntity);
 
-    void InitRaycast(const Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
+    ecs::Entity RaycastFind(const Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
                      const float rayLength = 1000.0f);
 
     ecs::Entity AddFloorToWorld(std::string name,
