@@ -63,6 +63,8 @@ void DoorSystem::Update(float dt) {
       break;
 
     case DoorState::Active:
+      
+      if (door.isExitDoor) {
         if (door.isExitDoor) {
 
           // Door position
@@ -76,12 +78,11 @@ void DoorSystem::Update(float dt) {
 
             Vector3 playerPos = Playertransform.getGlobal().GetColumn(3);
 
-            // 计算距离
             Vector3 diff = playerPos - doorPos;
             float distSq = diff.x * diff.x + diff.y * diff.y + diff.z * diff.z;
             float distance = sqrt(distSq);
 
-            const float touchThreshold = 2.0f; // 可调
+            const float touchThreshold = 2.0f; 
 
             if (distance <= touchThreshold) {
 
@@ -92,15 +93,6 @@ void DoorSystem::Update(float dt) {
               OnPlayerTouchDoor(entity, playerIndex);
             }
           }
-        auto playerView = registry.view<PlayerTag, Transform>();
-        for (auto playerEntity : playerView) {
-          auto& player = playerView.get<PlayerTag>(playerEntity);
-          auto& Playertransform = playerView.get<Transform>(playerEntity);
-
-          //play touch the door
-          Vector3 playerPos = Playertransform.getGlobal().GetColumn(3);
-          Vector3 doorPos = Doortransform.getGlobal().GetColumn(3);
-
         }
       }
       // TODO: set physics to allow player to pass through
