@@ -175,6 +175,85 @@ void ZetaGame::InitWorld() {
   SpawnRockEnemies();
   SpawnCableNodes();
   SpawnPressurePlates();
+
+  InitWalls();
+}
+
+// == Wall Init ================================================================
+
+void ZetaGame::InitWalls() {
+    // West
+    SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+              {-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            10.0f, 1.0f);
+    // East
+    SpawnWall({settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+              {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+              10.0f, 1.0f);
+    // South
+    SpawnWall({-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+        {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+              10.0f, 1.0f);
+    // North
+    SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+        {settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+              10.0f, 1.0f);
+}
+
+
+// == Spawn Wall ===============================================================
+
+void ZetaGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
+    float height, float thickness)
+{
+  Vector3 wallDir = endPos - startPos;
+  float wallLength = Maths::Vector::Length(wallDir);
+  wallDir /= wallLength; 
+
+  Vector3 wallCenter = startPos + wallDir * (wallLength * 0.5f);
+
+  Vector3 defaultAxis = {1, 0, 0};
+  float dot = Maths::Vector::Dot(defaultAxis, wallDir);
+  dot = std::clamp(dot, -1.0f, 1.0f);
+
+  Vector3 axis = Maths::Vector::Cross(defaultAxis, wallDir);
+
+  Quaternion orientation;
+
+  if (Maths::Vector::Length(axis) < 0.001f) {
+    orientation = (dot > 0.0f) ? Quaternion() : Quaternion::AxisAngleToQuaterion({0, 1, 0}, 180.0f);
+  } else {
+    axis = Maths::Vector::Normalise(axis);
+    float angleRad = std::acos(dot);
+    float angleDeg = angleRad * (180.0f / PI);
+    orientation = Quaternion::AxisAngleToQuaterion(axis, angleDeg);
+  }
+
+  auto e = scene.createEntity("Wall");
+  auto& t = e.addComponent<components::Transform>();
+  t.getLocalMut()
+      .SetPosition(wallCenter)
+      .SetOrientation(orientation)
+      .SetScale({wallLength, height, thickness});
+  e.addComponent<Rendering::Mesh>(cubeMesh);
+  e.addComponent<components::Color>(Vector4(0.75f, 0.55f, 0.55f, 1.0f));
+
+  BoxShapeSettings wallShapeSettings(Vec3(wallLength * 0.5f, height * 0.5f,
+                                         thickness * 0.5f));
+  wallShapeSettings.SetEmbedded();
+  ShapeSettings::ShapeResult wallShapeResult = wallShapeSettings.Create();
+
+  JPH::Quat jphRot(orientation.x, orientation.y, orientation.z, orientation.w);
+
+  BodyCreationSettings wallSettings(
+      wallShapeResult.Get(), RVec3(wallCenter.x, wallCenter.y, wallCenter.z),
+      jphRot, EMotionType::Static, Layers::NON_MOVING);
+
+  Body* wall = bodyInterface->CreateBody(wallSettings);
+
+  bodyInterface->AddBody(wall->GetID(), EActivation::DontActivate);
+
+  e.addComponent<JPH::BodyID>(wall->GetID());
 }
 
 // == Random cubes & spheres ===================================================
