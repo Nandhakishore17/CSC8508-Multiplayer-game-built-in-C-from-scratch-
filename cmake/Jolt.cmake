@@ -90,11 +90,6 @@ set_property(TARGET Jolt PROPERTY INTERFACE_COMPILE_OPTIONS ${JOLT_INTERFACE_COM
 set_property(TARGET Jolt PROPERTY LINK_OPTIONS ${JOLT_LINK_OPTIONS})
 set_property(TARGET Jolt PROPERTY INTERFACE_LINK_OPTIONS ${JOLT_INTERFACE_LINK_OPTIONS})
 
-get_target_property(JOLT_COMPILE_OPTIONS Jolt::Jolt COMPILE_OPTIONS)
-get_target_property(JOLT_INTERFACE_COMPILE_OPTIONS Jolt::Jolt INTERFACE_COMPILE_OPTIONS)
-get_target_property(JOLT_LINK_OPTIONS Jolt::Jolt LINK_OPTIONS)
-get_target_property(JOLT_INTERFACE_LINK_OPTIONS Jolt::Jolt INTERFACE_LINK_OPTIONS)
-
 set_target_properties(Jolt PROPERTIES
     CXX_STANDARD 20
     CXX_STANDARD_REQUIRED ON
@@ -104,5 +99,5 @@ set_target_properties(Jolt PROPERTIES
 if (PS5)
   target_link_libraries(Jolt PUBLIC
     ScePosix_stub_weak
-)
+  )
 endif()
