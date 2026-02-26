@@ -1,4 +1,5 @@
 #include "gl/attribs.hpp"
+#include "gl/ogl-logger.hpp"
 
 namespace gl {
   GLint UNIFORM_BUFFER_OFFSET_ALIGNMENT = 0;
@@ -7,6 +8,7 @@ namespace gl {
   void initAttribs() {
     glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT,
                   &UNIFORM_BUFFER_OFFSET_ALIGNMENT);
-    glGetIntegerv(GL_TEXTURE_MAX_LEVEL, &TEXTURE_MAX_LEVEL);
+    OGL_DEBUG("Uniform buffer offset alignment: {}",
+              UNIFORM_BUFFER_OFFSET_ALIGNMENT);
   }
 } // namespace gl

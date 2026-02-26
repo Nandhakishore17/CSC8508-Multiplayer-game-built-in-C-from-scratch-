@@ -2,11 +2,6 @@
 using namespace NCL;
 using namespace Rendering;
 
-Texture::Texture()
-{
-}
+Texture::Texture() {}
 
-
-Texture::~Texture()
-{
-}
+Texture::~Texture() {}

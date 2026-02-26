@@ -1,23 +1,24 @@
-cmake_minimum_required(VERSION 3.16.0 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.16 FATAL_ERROR)
 
 set(CMAKE_SYSTEM_VERSION 10.0 CACHE STRING "" FORCE)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 set(CMAKE_CXX_STANDARD 20) # Was originally 17
-# add_compile_options(-std=c++17) # Should be set because of above
+# add_compile_options(-std=c++17)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(THREADS_PREFER_PTHREAD_FLAG OFF)
 
 # sccache for a better compilation cache, faster rebuilds
 find_program(SCCACHE sccache)
 
 if(SCCACHE_FOUND)
   message(STATUS "Using sccache for compilation")
-  set(CMAKE_CXX_COMPILER_LAUNCHER ${SCCACHED})
-  set(CMAKE_C_COMPILER_LAUNCHER ${SCCACHE})
+  set(CMAKE_CXX_COMPILER_LAUNCHER ${sccache})
+  set(CMAKE_C_COMPILER_LAUNCHER ${sccache})
 
   # For MSVC debug information format
   set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
@@ -30,10 +31,13 @@ include(FetchContent)
 
 project(PS5Starter LANGUAGES CXX)
 
+set(CMAKE_USE_PTHREADS_INIT 0)
+
 if(NOT CMAKE_VS_PLATFORM_NAME)
   set(CMAKE_VS_PLATFORM_NAME "x64")
 endif()
 message("${CMAKE_VS_PLATFORM_NAME} architecture in use")
+message("Using toolchain: ${CMAKE_TOOLCHAIN_FILE}")
 
 ################################################################################
 # Use solution folders feature
@@ -49,7 +53,11 @@ set(RENDERER_LOG_LEVEL DEBUG CACHE STRING "Set the log level for the rendererer"
 set(RENDERER_LOG_LEVEL_OPTIONS "TRACE;DEBUG;INFO;WARN;ERROR;CRITICAL")
 set_property(CACHE RENDERER_LOG_LEVEL PROPERTY STRINGS ${RENDERER_LOG_LEVEL_OPTIONS})
 
-add_compile_definitions(ASSETROOTLOCATION="${DEBUG_ASSET_ROOT}" RENDERER_LOG_LEVEL=SPDLOG_LEVEL_${RENDERER_LOG_LEVEL})
+add_compile_definitions(ASSETROOTLOCATION="${DEBUG_ASSET_ROOT}"
+  RENDERER_LOG_LEVEL=SPDLOG_LEVEL_${RENDERER_LOG_LEVEL}
+  $<$<CONFIG:Debug>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG>
+  $<$<CONFIG:Release>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_ERROR>
+)
 
 if(MSVC)
   add_compile_definitions("NOMINMAX")
@@ -57,8 +65,11 @@ if(MSVC)
 endif()
 
 if(PS5)
-  add_compile_definitions("USEAGC")
   add_compile_definitions("_PS5")
+  include_directories(${PROJECT_NAME} PUBLIC
+    "$ENV{SCE_ROOT_DIR}\\Prospero SDKs\\12.000\\target\\include\\"
+    "$ENV{SCE_ROOT_DIR}\\Prospero SDKs\\12.000\\target\\include_common\\"
+  )
 endif()
 
 include (Jolt)
@@ -67,10 +78,13 @@ include (Jolt)
 # Sub-projects
 ################################################################################
 add_subdirectory(loggers)
+
 add_subdirectory(NCLCoreClasses)
 add_subdirectory(GLTFLoader)
 
 add_subdirectory(ecs)
+
+add_subdirectory(PuzzleElements)
 
 add_subdirectory(CSC8503CoreClasses)
 
@@ -80,8 +94,6 @@ add_subdirectory(Physics)
 
 if(PS5)
   add_subdirectory(PS5Core)
-elseif(USEVULKAN)
-  add_subdirectory(VulkanRendering)
 else()
   add_subdirectory(OpenGLRendering)
 endif()
@@ -89,7 +101,14 @@ endif()
 add_subdirectory(CSC8503)
 
 add_subdirectory(PS5Starter)
+add_subdirectory(networktest)
+
+if(NOT PS5)
+  add_subdirectory(editor)
+endif()
 
 if(MSVC)
   set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT PS5Starter)
 endif()
+
+

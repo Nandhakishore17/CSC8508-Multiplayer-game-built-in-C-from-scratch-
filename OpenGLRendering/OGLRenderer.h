@@ -8,8 +8,11 @@ License: MIT (see LICENSE file at the top of the source tree)
 #pragma once
 #include "GLTFLoader.h"
 #include "GameTechRendererInterface.h"
+#include "OGLShader.h"
 #include "OGLTexture.h"
 #include "RendererBase.h"
+#include "gl/framebuffer.hpp"
+#include "gl/texture.hpp"
 #include "gl/vao.hpp"
 
 #ifdef _DEBUG
@@ -50,6 +53,7 @@ namespace NCL::Rendering {
     ~Renderer() final;
 
     void OnWindowResize(int w, int h) final;
+    NCL::Maths::Vector2i GetWindowSize() const { return windowSize; }
     [[nodiscard]] bool HasInitialised() const final { return initState; }
 
     bool SetVerticalSync(VerticalSyncState s) final;
@@ -69,11 +73,43 @@ namespace NCL::Rendering {
     std::vector<uint32_t>
     LoadMaterialLayers(const std::vector<GLTFMaterialLayer>& names);
 
-    SharedTexture LoadTexture(const std::string& name) final {
-      return OGLTexture::TextureFromFile(name);
-    }
+    SharedTexture LoadTexture(const std::string& name) final;
+    SharedTexture LoadCubemap(const std::string& right, const std::string& left,
+                              const std::string& up, const std::string& down,
+                              const std::string& front,
+                              const std::string& back) final;
     Rendering::SharedShader LoadShader(const std::string& vertex,
                                        const std::string& fragment) final;
+
+    struct GBuffer {
+      gl::Texture albedo = gl::Texture::uninitialized();
+      gl::Texture normal = gl::Texture::uninitialized();
+      gl::Texture emissionAo = gl::Texture::uninitialized();
+      gl::Texture metallicRoughness = gl::Texture::uninitialized();
+      gl::Texture depth = gl::Texture::uninitialized();
+      gl::Framebuffer fbo = gl::Framebuffer::uninitialized();
+    };
+
+    [[nodiscard]] const GBuffer& getGBuffer() const { return gBuffer; }
+
+    struct LightBuffer {
+      gl::Texture diffuse = gl::Texture::uninitialized();
+      gl::Texture specular = gl::Texture::uninitialized();
+      gl::Framebuffer fbo = gl::Framebuffer::uninitialized();
+    };
+
+    [[nodiscard]] const LightBuffer& getLightBuffer() const {
+      return lightBuffer;
+    }
+
+    struct TexFbo {
+      gl::Texture texture = gl::Texture::uninitialized();
+      gl::Framebuffer fbo = gl::Framebuffer::uninitialized();
+    };
+
+    [[nodiscard]] const TexFbo& getLightCombineBuffer() const {
+      return lightCombineBuffer;
+    }
 
   protected:
 #ifdef _WIN32
@@ -82,45 +118,131 @@ namespace NCL::Rendering {
     HDC deviceContext;   //...Device context?
     HGLRC renderContext; // Permanent Rendering Context
 #endif
+    struct CameraData {
+      NCL::Maths::Vector2i offset;
+      NCL::Maths::Vector2i size;
+      OGLTexture* skybox;
+    };
+
+    enum class Stage : uint8_t { Deferred, Transparent };
+
+    std::vector<CameraData> writeCameraData();
+    size_t writeInstanceData();
+    void cullMeshes(Stage, uint32_t instanceCount);
+    void drawDeferred(std::vector<CameraData>& cameraViewports,
+                      size_t instanceCount);
+    void drawLights(std::vector<CameraData>& cameraViewports);
+    void drawPointLights(std::vector<CameraData>& cameraViewports);
+
+    void combineLights();
+
+    void drawSkybox(const std::vector<CameraData>& cameraViewports);
+
+    void postProcess();
+
+#ifndef NDEBUG
+    void drawDebug();
+#endif
+
+    inline void recreateFrameBuffers() {
+      recreateGBuffer();
+      recreateLightBuffer();
+      recreateLightCombineBuffer();
+    }
+    void recreateGBuffer();
+    void recreateLightBuffer();
+    void recreateLightCombineBuffer();
 
     struct MaterialData {
-      uint32_t albedo;
-      uint32_t bump;
-      uint32_t occlusion;
-      uint32_t emission;
-      uint32_t metallic;
-
       Vector4 albedoColour = Vector4(1, 1, 1, 1);
       Vector3 emissionColour = Vector3(0, 0, 0);
+      uint32_t albedo = ~0u;
+      uint32_t bump = ~0u;
+      uint32_t occlusion = ~0u;
+      uint32_t emission = ~0u;
+      uint32_t metallic = ~0u;
+
       float metallicFactor = 0.0f;
       float roughnessFactor = 1.0f;
       float alphaCutoff = 0.5f;
+      float padding = 0.f;
+    };
+
+    struct InstanceData {
+      NCL::Maths::Matrix4 modelMatrix;
+      NCL::Maths::Vector4 color = {1.f, 1.f, 1.f, 1.f};
+      uint32_t materialIndex = ~0u;
+      uint32_t meshIndex = ~0u;
+      NCL::Maths::Vector2 padding{};
+    };
+
+    struct MeshData {
+      NCL::Maths::Vector3 minBounds;
+      uint32_t indexCount = 0;
+      NCL::Maths::Vector3 maxBounds;
+      uint32_t firstIndex = 0;
+      NCL::Maths::Vector3 padding{};
+      uint32_t firstVertex = 0;
+    };
+
+    struct PointLightData {
+      NCL::Maths::Vector3 position;
+      float radius;
+      NCL::Maths::Vector3 color;
+      float intensity;
     };
 
     struct Buffers {
       gl::Buffer vertices = gl::Buffer::uninitialized();
       gl::Buffer indices = gl::Buffer::uninitialized();
+      gl::Buffer meshData = gl::Buffer::uninitialized();
       gl::Buffer textures = gl::Buffer::uninitialized();
       gl::Buffer materials = gl::Buffer::uninitialized();
+      gl::Buffer cameraUniforms = gl::Buffer::uninitialized();
+      gl::Mapping cameraUniformsMapping;
+      gl::Buffer instanceData = gl::Buffer::uninitialized();
+      gl::Mapping instanceDataMapping;
+      gl::Buffer indirectDraw = gl::Buffer::uninitialized();
+      gl::Buffer pointLights = gl::Buffer::uninitialized();
       GLuint vertexEnd = 0;
       GLuint indexEnd = 0;
+      GLuint meshDataEnd = 0;
       GLuint textureEnd = 0;
       GLuint materialEnd = 0;
     };
 
     Buffers buffers{};
 
-    std::vector<std::shared_ptr<OGLTexture>> loadedTextures;
+    std::vector<std::shared_ptr<OGLTexture>> loadedTextures{};
 
-    gl::Vao vao = gl::Vao::uninitialized();
+    GBuffer gBuffer{};
+    LightBuffer lightBuffer{};
+
+    TexFbo lightCombineBuffer{};
+
+    uint32_t nextTextureIndex = 0;
+
+    gl::Vao meshVao = gl::Vao::uninitialized();
+    gl::Vao blankVao = gl::Vao::uninitialized();
 
     std::shared_ptr<OGLShader> defaultShader;
+    std::shared_ptr<OGLShader> pointLightShader;
+    std::shared_ptr<OGLShader> lightCombineShader;
+    std::shared_ptr<OGLShader> skyboxShader;
+    gl::Program cullComputeShader{};
 
-    // Skybox
-    UniqueOGLTexture skyboxCubemap = nullptr;
-    std::shared_ptr<OGLShader> skyboxShader = nullptr;
-    GLuint skyboxVAO = 0;
-    GLuint skyboxVBO = 0;
+    size_t sizePerCamera;
+
+#ifndef NDEBUG
+    struct DebugLine {
+      Vector4 color;
+      Vector3 position;
+    };
+    gl::Buffer debugLines = gl::Buffer::uninitialized();
+    gl::Mapping debugLineMapping;
+    gl::Vao debugLineVao = gl::Vao::uninitialized();
+    SharedOGLShader debugLineShader;
+#endif
 
   private:
     bool initState;

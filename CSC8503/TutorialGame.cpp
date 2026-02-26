@@ -1,6 +1,5 @@
 #include "TutorialGame.h"
 #include "GameWorld.h"
-#include "PhysicsObject.h"
 #include "RenderObject.h"
 #include "TextureLoader.h"
 
@@ -21,28 +20,31 @@
 
 #include <Jolt/Jolt.h>
 
-#include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>
-#include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/GroupFilterTable.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Constraints/FixedConstraint.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
-#include <Jolt/Physics/Collision/Shape/BoxShape.h>
-#include <Jolt/Physics/Collision/Shape/SphereShape.h>
-#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
-#include <Jolt/Physics/Body/BodyCreationSettings.h>
-#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/RegisterTypes.h>
+#include <Jolt/Physics/Collision/GroupFilterTable.h>
+#include <Jolt/Physics/Constraints/HingeConstraint.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
 
-#ifdef _PS5
-#include "PS5Window.h"
-#endif
-
 JPH_SUPPRESS_WARNINGS
 
-using namespace JPH;    
+using namespace JPH;
 
 using namespace JPH::literals;
 
@@ -96,18 +98,42 @@ public:
 TutorialGame::TutorialGame(NCL::Scene& scene,
                            GameTechRendererInterface& inRenderer,
                            JPH::PhysicsSystem& inPhysics)
-    : scene(scene), renderer(inRenderer), physics(inPhysics), bodyInterface(&inPhysics.GetBodyInterface()) {
+    : scene(scene), renderer(inRenderer), physics(inPhysics),
+      bodyInterface(&inPhysics.GetBodyInterface()) {
   forceMagnitude = 10.0f;
   useGravity = true;
   inSelectionMode = false;
 
+  physics.SetGravity({0, -9.81f, 0});
+
   InitialiseAssets();
+}
 
-#ifdef _PS5
-  NCL::PS5::PS5Window* w = (NCL::PS5::PS5Window*)Window::GetWindow();
+TutorialGame::~TutorialGame() {
+  ecs::Ecs& registry = scene.getEcs();
 
-  world.GetMainCamera().SetController(*w->GetController());
-#endif
+  auto constraints = physics.GetConstraints();
+  for (JPH::Ref<JPH::Constraint>& constraintRef : constraints) {
+    physics.RemoveConstraint(constraintRef.GetPtr());
+  }
+  constraints.clear();
+
+  auto view = registry.view<JPH::BodyID>();
+
+  view.each([&](JPH::BodyID& bodyId) {
+    bodyInterface->RemoveBody(bodyId);
+    bodyInterface->DestroyBody(bodyId);
+  });
+
+  UnregisterTypes();
+
+  delete Factory::sInstance;
+  Factory::sInstance = nullptr;
+
+  physics.SetContactListener(nullptr);
+
+  delete contactListener;
+  contactListener = nullptr;
 }
 
 /*
@@ -121,6 +147,8 @@ void TutorialGame::InitialiseAssets() {
   cubeMesh = renderer.LoadMesh("cube.msh");
   sphereMesh = renderer.LoadMesh("sphere.msh");
 
+  renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
+
   charMesh = renderer.LoadGltf("CesiumMan/CesiumMan.gltf");
   enemyMesh = renderer.LoadMesh("Role_T.msh");
 
@@ -128,6 +156,11 @@ void TutorialGame::InitialiseAssets() {
 
   basicTex = renderer.LoadTexture("checkerboard.png");
   basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
+  auto skyboxCubemap = renderer.LoadCubemap(
+      "Cubemap/skyrender0004.png", "Cubemap/skyrender0001.png",
+      "Cubemap/skyrender0003.png", "Cubemap/skyrender0006.png",
+      "Cubemap/skyrender0002.png", "Cubemap/skyrender0005.png");
+  skyboxCubemap->label("Skybox cubemap");
 
   enemyAnim = new MeshAnimation("Role_T.anm");
 
@@ -179,10 +212,6 @@ void TutorialGame::SyncPhysicsToTransforms() {
 }
 
 void TutorialGame::UpdateKeys() {
-  if (Window::GetKeyboard()->KeyPressed(KeyCodes::F1)) {
-    InitWorld(); // We can reset the simulation at any time with F1
-  }
-
   if (Window::GetKeyboard()->KeyPressed(KeyCodes::G)) {
     useGravity = !useGravity; // Toggle gravity!
     if (useGravity) {
@@ -191,6 +220,37 @@ void TutorialGame::UpdateKeys() {
     } else {
       physics.SetGravity({0, 0, 0});
       std::printf("[TutorialGame] Gravity disabled\n");
+    }
+  }
+
+  if (Window::GetKeyboard()->KeyPressed(KeyCodes::R)) {
+    ecs::Entity camEntity = scene.getActiveCamera();
+
+    Vector3 camPos = camEntity.getComponents<components::Transform>().getLocal().GetPosition();
+
+    Vector2 screenMouse = Window::GetMouse()->GetAbsolutePosition();
+    Vector2i screenSize = Window::GetWindow()->GetScreenSize();
+
+    Vector3 nearPos = Vector3(screenMouse.x, screenMouse.y, 0.0f);
+    Vector3 farPos = Vector3(screenMouse.x, screenMouse.y, 1.0f);
+
+    Vector3 a = Unproject(nearPos, camEntity);
+    Vector3 b = Unproject(farPos, camEntity);
+    Vector3 c = Vector::Normalise(b - a);
+
+    ecs::Entity hitEntity = RaycastFind(Vec3(camPos.x, camPos.y, camPos.z), c);
+    
+    if (hitEntity.isValid()) {
+      if (hitEntity.hasAllComponents<components::Name>()) {
+        std::cout << "Hit entity: "
+                  << hitEntity.getComponents<components::Name>().name
+                  << std::endl;
+      } else {
+        std::cout << "Hit entity with no name component" << std::endl;
+      }
+    }
+    else {
+        std::cout << "No entity hit" << std::endl;
     }
   }
 }
@@ -204,9 +264,6 @@ void TutorialGame::InitWorld() {
 
   bodyInterface = &physics.GetBodyInterface();
 
-  physics.SetGravity({0.0f, -9.81f, 0.0f});
-  useGravity = false;
-
   // Camera
   auto cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
@@ -216,11 +273,12 @@ void TutorialGame::InitWorld() {
                     settings::Tutorial::CameraStartZ})
       .SetOrientation(Quaternion::AxisAngleToQuaterion(
           Vector3(1, 0, 0), settings::Tutorial::CameraStartPitch));
-  cameraEntity.addComponent<components::PerspectiveCameraZO>(
-      components::PerspectiveCamera::PerspectiveParams{
+  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+      components::PerspectiveCamera::Params{
           .fov = settings::Tutorial::CameraFov,
           .aspect = Window::GetWindow()->GetScreenAspect(),
       });
+  camComp.setSkybox(skybox);
 
   // Directional light
   auto lightEntity = scene.createEntity("DirectionalLight");
@@ -231,8 +289,7 @@ void TutorialGame::InitWorld() {
           .intensity = settings::Tutorial::LightIntensity,
       });
 
-  InitMixedGridWorld(settings::Tutorial::GridRows,
-                     settings::Tutorial::GridCols,
+  InitMixedGridWorld(settings::Tutorial::GridRows, settings::Tutorial::GridCols,
                      settings::Tutorial::RowSpacing,
                      settings::Tutorial::ColSpacing);
 
@@ -247,12 +304,12 @@ A single function to add a large immoveable cube to the bottom of our world
 
 */
 ecs::Entity TutorialGame::AddFloorToWorld(std::string name,
-                                           const Vector3& position) {
+                                          const Vector3& position) {
   auto entity = scene.createEntity(name);
 
-  Vector3 floorSize = Vector3(settings::Tutorial::FloorScaleX,
-                              settings::Tutorial::FloorScaleY,
-                              settings::Tutorial::FloorScaleZ);
+  Vector3 floorSize =
+      Vector3(settings::Tutorial::FloorScaleX, settings::Tutorial::FloorScaleY,
+              settings::Tutorial::FloorScaleZ);
 
   auto& transform = entity.addComponent<components::Transform>();
   transform.getLocalMut().SetPosition(position).SetScale(floorSize);
@@ -261,13 +318,16 @@ ecs::Entity TutorialGame::AddFloorToWorld(std::string name,
 
   // TODO: Add material
 
-  BoxShapeSettings floorShapeSettings(Vec3(floorSize.x *0.5f, floorSize.y *0.5f, floorSize.z *0.5f));
+  BoxShapeSettings floorShapeSettings(
+      Vec3(floorSize.x * 0.5f, floorSize.y * 0.5f, floorSize.z * 0.5f));
   floorShapeSettings.SetEmbedded();
 
   ShapeSettings::ShapeResult floorShapeResult = floorShapeSettings.Create();
   ShapeRefC floorShape = floorShapeResult.Get();
 
-  BodyCreationSettings floorSettings(floorShape, RVec3(position.x, position.y, position.z),Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+  BodyCreationSettings floorSettings(
+      floorShape, RVec3(position.x, position.y, position.z), Quat::sIdentity(),
+      EMotionType::Static, Layers::NON_MOVING);
 
   Body* floor = bodyInterface->CreateBody(floorSettings);
 
@@ -287,8 +347,9 @@ function for the creation of OBB cubes too.
 
 */
 ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
-                                            const Vector3& position,
-                                            float radius, float inverseMass) {
+                                           const Vector3& position,
+                                           float radius, float inverseMass,
+                                           bool isStatic) {
   auto entity = scene.createEntity(name);
 
   auto& transform = entity.addComponent<components::Transform>();
@@ -297,22 +358,35 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 
   entity.addComponent<Rendering::Mesh>(sphereMesh);
 
+  entity.addComponent<components::Color>(
+      NCL::Maths::Vector4(1.0f, 0.0f, 0.0f, 1.0f));
+
   // TODO: Add material
 
-  BodyCreationSettings sphereSettings(
-      new SphereShape(radius), RVec3(position.x, position.y, position.z),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+  EMotionType motionType =
+      isStatic ? EMotionType::Static : EMotionType::Dynamic;
 
-  sphereSettings.mOverrideMassProperties =
-      EOverrideMassProperties::CalculateInertia;
-  sphereSettings.mMassPropertiesOverride.mMass = settings::Tutorial::SphereMass;
-  sphereSettings.mRestitution = settings::Tutorial::SphereRestitution;
-  sphereSettings.mGravityFactor = settings::Tutorial::SphereGravityScale;
-  sphereSettings.mFriction = settings::Tutorial::SphereFriction;
+  auto layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+
+  BodyCreationSettings sphereSettings(new SphereShape(radius),
+                                      RVec3(position.x, position.y, position.z),
+                                      Quat::sIdentity(), motionType, layer);
+
+  if (!isStatic) {
+    sphereSettings.mOverrideMassProperties =
+        EOverrideMassProperties::CalculateInertia;
+    sphereSettings.mMassPropertiesOverride.mMass = 1 / inverseMass;
+    sphereSettings.mRestitution = settings::Tutorial::SphereRestitution;
+    sphereSettings.mGravityFactor = settings::Tutorial::SphereGravityScale;
+    sphereSettings.mFriction = settings::Tutorial::SphereFriction;
+  }
 
   Body* sphere = bodyInterface->CreateBody(sphereSettings);
 
-  bodyInterface->AddBody(sphere->GetID(), EActivation::Activate);
+  EActivation activationMode =
+      isStatic ? EActivation::DontActivate : EActivation::Activate;
+
+  bodyInterface->AddBody(sphere->GetID(), activationMode);
 
   entity.addComponent<JPH::BodyID>(sphere->GetID());
 
@@ -320,9 +394,9 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 }
 
 ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
-                                          const Vector3& position,
-                                          Vector3 dimensions,
-                                          float inverseMass) {
+                                         const Vector3& position,
+                                         Vector3 dimensions,
+                                         float inverseMass, bool isStatic) {
   auto entity = scene.createEntity(name);
 
   auto& transform = entity.addComponent<components::Transform>();
@@ -330,26 +404,42 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
 
   entity.addComponent<Rendering::Mesh>(cubeMesh);
 
+  entity.addComponent<components::Color>(
+      NCL::Maths::Vector4(0.0f, 0.0f, 1.0f, 1.0f));
+
   // TODO: Add material
 
-  BoxShapeSettings cubeShapeSettings(Vec3(dimensions.x * 0.5f, dimensions.y * 0.5f, dimensions.z * 0.5f));
+  BoxShapeSettings cubeShapeSettings(
+      Vec3(dimensions.x * 0.5f, dimensions.y * 0.5f, dimensions.z * 0.5f));
   cubeShapeSettings.SetEmbedded();
 
   ShapeSettings::ShapeResult cubeShapeResult = cubeShapeSettings.Create();
   ShapeRefC cubeShape = cubeShapeResult.Get();
+
+  EMotionType motionType =
+      isStatic ? EMotionType::Static : EMotionType::Dynamic;
+
+  auto layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+
   BodyCreationSettings cubeSettings(
       cubeShape, RVec3(position.x, position.y, position.z), Quat::sIdentity(),
-      EMotionType::Dynamic, Layers::MOVING);
+      motionType, layer);
 
-  cubeSettings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
-  cubeSettings.mMassPropertiesOverride.mMass = settings::Tutorial::CubeMass;
-  cubeSettings.mGravityFactor = settings::Tutorial::CubeGravityScale;
-  cubeSettings.mFriction = settings::Tutorial::CubeFriction;
-  cubeSettings.mRestitution = settings::Tutorial::CubeRestitution;
+  if (!isStatic) {
+    cubeSettings.mOverrideMassProperties =
+        EOverrideMassProperties::CalculateInertia;
+    cubeSettings.mMassPropertiesOverride.mMass = 1 / inverseMass;
+    cubeSettings.mGravityFactor = settings::Tutorial::CubeGravityScale;
+    cubeSettings.mFriction = settings::Tutorial::CubeFriction;
+    cubeSettings.mRestitution = settings::Tutorial::CubeRestitution;
+  }
 
   Body* cube = bodyInterface->CreateBody(cubeSettings);
 
-  bodyInterface->AddBody(cube->GetID(), EActivation::Activate);
+  EActivation activationMode =
+      isStatic ? EActivation::DontActivate : EActivation::Activate;
+
+  bodyInterface->AddBody(cube->GetID(), activationMode);
 
   entity.addComponent<JPH::BodyID>(cube->GetID());
 
@@ -357,7 +447,7 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
 }
 
 ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
-                                            const Vector3& position) {
+                                           const Vector3& position) {
   float meshSize = settings::Tutorial::PlayerMeshSize;
 
   auto entity = scene.createEntity(name);
@@ -375,13 +465,13 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
   BodyCreationSettings playerSettings(
       new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
-  
+
   playerSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   playerSettings.mMassPropertiesOverride.mMass = settings::Tutorial::PlayerMass;
 
   Body* player = bodyInterface->CreateBody(playerSettings);
-  
+
   bodyInterface->AddBody(player->GetID(), EActivation::Activate);
   entity.addComponent<JPH::BodyID>(player->GetID());
 
@@ -389,7 +479,7 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
 }
 
 ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
-                                           const Vector3& position) {
+                                          const Vector3& position) {
   float meshSize = settings::Tutorial::EnemyMeshSize;
 
   auto entity = scene.createEntity(name);
@@ -400,7 +490,6 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
 
   entity.addComponent<Rendering::Mesh>(enemyMesh);
   entity.addComponent<components::Color>(settings::Tutorial::EnemyColor);
-
 
   // TODO: Add material
 
@@ -422,13 +511,278 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
 }
 
 void TutorialGame::InitDefaultFloor() {
-  auto e = AddFloorToWorld("Floor", Vector3(0, settings::Tutorial::FloorPosY, 0));
+  auto e =
+      AddFloorToWorld("Floor", Vector3(0, settings::Tutorial::FloorPosY, 0));
   e.addComponent<components::Color>(settings::Tutorial::FloorColor);
 }
 
 void TutorialGame::InitGameExamples() {
   AddPlayerToWorld("Player", Vector3(0, 5, 0));
   AddEnemyToWorld("Enemy", Vector3(5, 5, 0));
+}
+
+void TutorialGame::InitFixedConstraint(int numBodies,
+                                       const Vector3& startPosition) {
+  Ref<GroupFilterTable> groupFilter = new GroupFilterTable(numBodies);
+  for (CollisionGroup::SubGroupID i = 0; i < numBodies - 1; ++i) {
+    groupFilter->DisableCollision(i, i + 1);
+  }
+
+  for (int randomness = 0; randomness < 2; ++randomness) {
+    CollisionGroup::GroupID groupId = randomness;
+
+    RVec3 position(startPosition.x, startPosition.y,
+                   startPosition.z - randomness * 5.0f);
+    ecs::Entity topEntity = AddSphereToWorld(
+        "Sphere", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+        settings::Tutorial::SphereRadius, 0.1f, true);
+
+    default_random_engine random;
+    uniform_real_distribution<float> displacement(-1.0f, 1.0f);
+
+    std::vector<ecs::Entity> segmentEntities;
+    segmentEntities.push_back(topEntity);
+
+    for (int i = 1; i < numBodies; ++i) {
+      Quat rotation;
+      if (randomness == 0) {
+        position += Vec3(settings::Tutorial::SphereRadius, 0, 0);
+        rotation = Quat::sIdentity();
+      } else {
+        position +=
+            Vec3(settings::Tutorial::SphereRadius + abs(displacement(random)),
+                 displacement(random), displacement(random));
+        rotation = Quat::sRandom(random);
+      }
+
+      ecs::Entity segmentEntity = AddSphereToWorld(
+          "Sphere", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+          settings::Tutorial::SphereRadius, 0.1f);
+
+      segmentEntities.push_back(segmentEntity);
+    }
+
+    Body* prev = nullptr;
+
+    const BodyLockInterface& lockInterface = physics.GetBodyLockInterface();
+    {
+      BodyLockWrite lock(lockInterface, topEntity.getComponents<JPH::BodyID>());
+      if (lock.Succeeded()) {
+        Body& top = lock.GetBody();
+
+        prev = &top;
+      }
+    }
+
+    for (int i = 1; i < segmentEntities.size(); ++i) {
+      bodyInterface->SetCollisionGroup(
+          segmentEntities[i].getComponents<JPH::BodyID>(),
+          CollisionGroup(groupFilter, groupId, CollisionGroup::SubGroupID(i)));
+      const BodyLockInterface& segmentLockInterface =
+          physics.GetBodyLockInterface();
+      {
+        BodyLockWrite segmentLock(
+            segmentLockInterface,
+            segmentEntities[i].getComponents<JPH::BodyID>());
+
+        Body& segment = segmentLock.GetBody();
+
+        FixedConstraintSettings settings;
+        settings.mAutoDetectPoint = true;
+
+        JPH::TwoBodyConstraint* joltConstraint = settings.Create(
+            const_cast<Body&>(*prev), const_cast<Body&>(segment));
+
+        physics.AddConstraint(joltConstraint);
+
+        prev = &segment;
+      }
+    }
+  }
+}
+
+void TutorialGame::InitHingeConstraint(int numBodies, const Vector3& startPosition,
+                         float MinAngle, float MaxAngle) {
+  Ref<GroupFilterTable> groupFilter = new GroupFilterTable(numBodies);
+  for (CollisionGroup::SubGroupID i = 0; i < numBodies - 1; ++i) {
+    groupFilter->DisableCollision(i, i + 1);
+  }
+
+  CollisionGroup::GroupID groupId;
+
+
+  for (int randomness = 0; randomness < 2; ++randomness) {
+    groupId = CollisionGroup::GroupID(randomness);
+
+    RVec3 position(startPosition.x, startPosition.y, startPosition.z -randomness * 5.0f);
+
+    std::vector<ecs::Entity> segmentEntities;
+    ecs::Entity topEntity;
+
+    topEntity = AddCubeToWorld("Top", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+                     Vector3(settings::Tutorial::CubeDimension, settings::Tutorial::CubeDimension, settings::Tutorial::CubeDimension),
+        0.1f, true);
+
+    segmentEntities.push_back(topEntity);
+
+    default_random_engine random;
+    uniform_real_distribution<float> displacement(-1.0f, 1.0f);
+
+    for (int i = 1; i < numBodies; ++i)
+    {
+      Quat rotation;
+      if (randomness == 0)
+      {
+        position += Vec3(settings::Tutorial::CubeDimension, 0, 0);
+        rotation = Quat::sIdentity();
+      }
+      else
+      {
+          position += Vec3(settings::Tutorial::CubeDimension + abs(displacement(random)),
+                         displacement(random), displacement(random));
+        rotation = Quat::sRandom(random);
+      }
+
+      ecs::Entity segmentEntity =
+          AddCubeToWorld("Segment", Vector3(position.GetX(), position.GetY(), position.GetZ()),
+                         Vector3(settings::Tutorial::CubeDimension,
+                                 settings::Tutorial::CubeDimension,
+                                 settings::Tutorial::CubeDimension));
+
+      segmentEntities.push_back(segmentEntity);
+    }
+
+    
+    Body* prev = nullptr;
+
+    const BodyLockInterface& lockInterface = physics.GetBodyLockInterface();
+    {
+      BodyLockWrite lock(lockInterface, topEntity.getComponents<JPH::BodyID>());
+      if (lock.Succeeded()) {
+        Body& top = lock.GetBody();
+
+        prev = &top;
+      }
+    }
+
+    for (int i = 1; i < segmentEntities.size(); ++i) {
+      bodyInterface->SetCollisionGroup(
+          segmentEntities[i].getComponents<JPH::BodyID>(),
+          CollisionGroup(groupFilter, groupId, CollisionGroup::SubGroupID(i)));
+      const BodyLockInterface& segmentLockInterface =
+          physics.GetBodyLockInterface();
+      {
+        BodyLockWrite segmentLock(
+            segmentLockInterface,
+            segmentEntities[i].getComponents<JPH::BodyID>());
+
+        Body& segment = segmentLock.GetBody();
+
+        HingeConstraintSettings settings;
+
+        Vec3 position = segment.GetPosition();
+
+        if ((i & 1) == 0) {
+          settings.mPoint1 = settings.mPoint2 =
+              position + Vec3(-0.5f * settings::Tutorial::CubeDimension, 0,
+                              0.5f * settings::Tutorial::CubeDimension);
+          settings.mHingeAxis1 = settings.mHingeAxis2 = Vec3::sAxisY();
+          settings.mNormalAxis1 = settings.mNormalAxis2 = Vec3::sAxisX();
+        } else {
+          settings.mPoint1 = settings.mPoint2 =
+              position + Vec3(-0.5f * settings::Tutorial::CubeDimension,
+                              -0.5f * settings::Tutorial::CubeDimension, 0);
+          settings.mHingeAxis1 = settings.mHingeAxis2 = Vec3::sAxisZ();
+          settings.mNormalAxis1 = settings.mNormalAxis2 = Vec3::sAxisX();
+        }
+
+        settings.mLimitsMin = MinAngle * (JPH_PI / 180.0f);
+        settings.mLimitsMax = MaxAngle * (JPH_PI / 180.0f);
+
+        physics.AddConstraint(settings.Create(const_cast<Body&>(*prev),
+                                              const_cast<Body&>(segment)));
+
+        prev = &segment;
+      }
+    }
+  }
+}
+
+Vector3 TutorialGame::Unproject(const Vector3& screenPos,
+                                   ecs::Entity& camEntity) {
+  Vector2i screenSize = Window::GetWindow()->GetScreenSize();
+
+  auto& perspectiveCam =
+      camEntity.getComponents<components::PerspectiveCameraZO>();
+
+  auto& camTransform = camEntity.getComponents<components::Transform>();
+
+  Matrix4 proj = perspectiveCam.getProjectionMatrix();
+
+  Matrix4 invProj = Matrix::Inverse(proj);
+
+  Vector4 clipSpace = Vector4((screenPos.x / screenSize.x) * 2.0f - 1.0f,
+                            (screenPos.y / screenSize.y) * 2.0f - 1.0f,
+                              screenPos.z, 1.0f);
+
+  Vector4 viewSpace = invProj * clipSpace;
+
+  if (viewSpace.w != 0.0f) {
+    viewSpace /= viewSpace.w;
+    viewSpace.w = 1.0f;
+  }
+
+  Matrix4 camWorld = camTransform.getGlobal();
+  Vector4 worldSpace = camWorld * viewSpace;
+
+  return Vector3(worldSpace.x, worldSpace.y, worldSpace.z);
+}
+
+ecs::Entity TutorialGame::RaycastFind(const Vec3& rayOrigin, const Vector3& dir,
+                               const float rayLength) { 
+    RayCast ray{rayOrigin, JPH::Vec3(dir.x * rayLength, dir.y * rayLength,
+                                    dir.z * rayLength)};
+    AllHitCollisionCollector<RayCastBodyCollector> collector;
+    physics.GetBroadPhaseQuery().CastRay(ray, collector);
+
+    int numHits = static_cast<int>(collector.mHits.size());
+    BroadPhaseCastResult* results = collector.mHits.data();
+
+    if (numHits == 0) {
+        return ecs::Entity::null();
+    }
+
+    const BroadPhaseCastResult* closestHit = &results[1];
+
+    for (int i = 0; i < numHits; ++i) {
+      if (results[i].mFraction < closestHit->mFraction) {
+        closestHit = &results[i];
+      }
+    }
+
+    const auto& hit = closestHit;
+
+    ecs::Ecs& registry = scene.getEcs();
+    JPH::BodyID hitBodyId = hit->mBodyID;
+
+    ecs::Entity hitEntity;
+    bool found = false;
+
+    auto view = registry.view<JPH::BodyID>();
+    for (auto entity : view) {
+        if (view.get<JPH::BodyID>(entity) == hitBodyId) {
+            hitEntity = ecs::Entity(entity, registry);
+            found = true;
+            break;
+        }
+    }
+
+    if (found)
+    {
+        return hitEntity;
+    }
+
+    return ecs::Entity::null();
 }
 
 void TutorialGame::InitSphereGridWorld(int numRows, int numCols,
@@ -444,25 +798,26 @@ void TutorialGame::InitSphereGridWorld(int numRows, int numCols,
 }
 
 void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
-                                       float rowSpacing, float colSpacing) {
+                                      float rowSpacing, float colSpacing) {
   float sphereRadius = settings::Tutorial::SphereRadius;
   float cubeDim = settings::Tutorial::CubeDimension;
   Vector3 cubeDims = Vector3(cubeDim, cubeDim, cubeDim);
 
   for (int x = 0; x < numCols; ++x) {
     for (int z = 0; z < numRows; ++z) {
-      Vector3 position = Vector3(x * colSpacing,
-                                 settings::Tutorial::SpawnHeight,
-                                 z * rowSpacing);
+      Vector3 position = Vector3(
+          x * colSpacing, settings::Tutorial::SpawnHeight, z * rowSpacing);
 
-        if (rand() % 2) {
-          AddCubeToWorld("Cube", position, cubeDims);
-        } else {
-          AddSphereToWorld("Sphere", position, sphereRadius);
-        }
+      if (rand() % 2) {
+        AddCubeToWorld("Cube", position, cubeDims,
+                       settings::Tutorial::CubeMass);
+      } else {
+        AddSphereToWorld("Sphere", position, sphereRadius,
+                         settings::Tutorial::SphereMass);
       }
     }
   }
+}
 
 void TutorialGame::InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
                                      float colSpacing,

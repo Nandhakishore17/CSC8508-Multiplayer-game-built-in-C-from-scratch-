@@ -5,7 +5,6 @@ project(PS5Core LANGUAGES CXX)
 ################################################################################
 set(Header_Files
  "AGCBuffer.h"
- "AGCMesh.h"
  "AGCShader.h"
  "AGCTexture.h"
  "AGCRenderer.h"
@@ -17,10 +16,10 @@ source_group("Header Files" FILES ${Header_Files})
 
 set(Source_Files
  "AGCBuffer.cpp"
- "AGCMesh.cpp"
  "AGCShader.cpp"
  "AGCTexture.cpp"
  "AGCRenderer.cpp"
+ "AGCResourceManagment.cpp"
  "PS5Window.cpp"
  "PS5memoryAllocator.cpp"
  "PS5Controller.cpp"
@@ -70,5 +69,15 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 ################################################################################
 target_link_libraries(${PROJECT_NAME} PUBLIC
   "${ADDITIONAL_LIBRARY_DEPENDENCIES}"
-  NCL::Core
+    SceAgcDriver_stub_weak
+    SceAgc_stub_weak
+    SceVideoOut_stub_weak
+    SceAgc_debug_nosubmission
+    SceAgcCore_debug_nosubmission
+    SceAgcGpuAddress_debug_nosubmission
+    ScePad_stub_weak
+    SceUserService_stub_weak
+
+  CSC8503::CSC8503
 )
+

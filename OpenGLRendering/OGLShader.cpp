@@ -58,7 +58,8 @@ void OGLShader::ReloadShader() {
 
         auto res = gl::Shader::fromSource(fileContents, type);
         if (!res) {
-          OGL_ERROR("Failed to compile {} shader", shaderNames[i]);
+          OGL_ERROR("Failed to compile {} shader: {}", shaderNames[i],
+                    shaderFiles[i]);
           return;
         } else {
           shaders.push_back(std::move(res.value()));

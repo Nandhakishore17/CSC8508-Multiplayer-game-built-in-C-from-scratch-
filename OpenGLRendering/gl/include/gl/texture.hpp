@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gl/ogl-logger.hpp"
 #include <Vector.h>
 #include <cmath>
 #include <gl/attribs.hpp>
@@ -11,10 +12,11 @@ namespace gl {
 
   class TextureHandle {
   public:
+    inline constexpr TextureHandle() = default;
     inline constexpr TextureHandle(RawTextureHandle handle) : _handle(handle) {}
 
-    void use();
-    void unuse();
+    void use() const;
+    void unuse() const;
 
     inline const RawTextureHandle& handle() const { return _handle; }
     inline operator RawTextureHandle() const { return _handle; }
@@ -22,7 +24,7 @@ namespace gl {
     inline bool isValid() const { return _handle != 0; }
 
   protected:
-    RawTextureHandle _handle;
+    RawTextureHandle _handle = 0;
   };
 
   class Sampler {
@@ -71,15 +73,18 @@ namespace gl {
 
     static Texture uninitialized() { return Texture(0); }
 
+    void init() {
+      OGL_ASSERT(m_id == 0, "Attempted to initialize a texture more than once");
+      glCreateTextures(GL_TEXTURE_2D, 1, m_id);
+    }
+
     ~Texture() {
       if (m_id != 0)
         glDeleteTextures(1, m_id);
     }
 
     inline static GLint calcMipLevels(GLsizei width, GLsizei height) {
-      return std::min(
-          static_cast<GLint>(std::floor(std::log2(std::max(width, height)))),
-          gl::TEXTURE_MAX_LEVEL);
+      return static_cast<GLint>(std::floor(std::log2(std::max(width, height))));
     }
 
     Texture(const Texture&) = delete;

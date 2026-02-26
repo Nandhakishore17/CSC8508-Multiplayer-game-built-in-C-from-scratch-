@@ -7,13 +7,12 @@ License: MIT (see LICENSE file at the top of the source tree)
 *//////////////////////////////////////////////////////////////////////////////
 #pragma once
 
-namespace NCL::PS5 {
+namespace NCL {
+  namespace PS5 {
 
-	class MemoryAllocator {
-	public:
-
-		void* Allocate(size_t size, size_t alignment) const;
-	protected:
-	private:
-	};
-}
+    class MemoryAllocator {
+    public:
+      void* Allocate(size_t size, size_t alignment) const;
+    };
+  } // namespace PS5
+} // namespace NCL
