@@ -28,7 +28,11 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID)
 }
 
 bool GameClientWrapper::AttemptConnection() {
-	return client.Connect(127, 0, 0, 1, port);
+	bool success = client.Connect(127, 0, 0, 1, port, 5000);
+	if (!success) {
+		std::cout << "ClientWrapper: Failure to connect - either no server or connection timedout";
+	}
+	return success;
 }
 
 void GameClientWrapper::Update() {
@@ -62,7 +66,10 @@ GameServerWrapper::GameServerWrapper(std::string name)
 	strPacketReceiver(new StringPacketReceiver(name))
 {
 	server.RegisterPacketHandler(String_Message, strPacketReceiver);
-	server.Initialise();
+
+	if (!server.Initialise()) {
+		std::cout << "Failed to initialize game server!" << std::endl;
+	}
 }
 
 void GameServerWrapper::Update() { server.UpdateServer(); }
@@ -281,6 +288,9 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 }
 
 NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client",1) {
+	// Always initialize ENet first
+	NetworkBase::Initialise();
+	
 	if (runningServer) {
 		Gserver = GameServerWrapper("Host");
 		Gclient.ChangeClientID(0);
@@ -357,11 +367,12 @@ void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
 	}
 }
 
-void NetCodeSession::SetupNetworking() {
-	if (runningServer) {
-		Gserver = GameServerWrapper("Host");
-	}
-	Gclient.AttemptConnection();
+bool NetCodeSession::SetupNetworking() {
+	return Gclient.AttemptConnection();
+}
+
+bool NetCodeSession::IsConnected() const {
+	return Gclient.GetClient().IsConnected();
 }
 
 void NetCodeSession::CloseNetworking() {
@@ -369,6 +380,8 @@ void NetCodeSession::CloseNetworking() {
 		Gserver->ServerDisconnect();
 	}
 	Gclient.ClientDisconnect();
+
+	NetworkBase::Destroy();
 }
 
 void NetCodeSession::Update(float dt,InputTracker inputList) {

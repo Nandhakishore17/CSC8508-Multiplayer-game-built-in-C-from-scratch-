@@ -169,14 +169,20 @@ int main() {
             std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
       }
       testGame->UpdateGame(dt);
-    } else if (state == GameState::CharacterDesign) { //TODO: implement networking for ZetaGame
-      if (!zetaGame) {
-        game.reset();
-        testGame.reset();
-        zetaGame =
-            std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu.GetMode());
-      }
-      zetaGame->UpdateGame(dt);
+    } else if (state == GameState::CharacterDesign) {
+          if (!zetaGame) {
+                game.reset();
+                testGame.reset();
+                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu.GetMode());
+
+                if (!zetaGame->IsNetworkValid()) {
+                      zetaGame.reset(); 
+                      menu.ReturnToMainMenu(); 
+                }
+          }
+          if (zetaGame) { 
+            zetaGame->UpdateGame(dt);
+          }
     } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
                state == GameState::TestLevel3) {
       // TODO: create dedicated game instances per level

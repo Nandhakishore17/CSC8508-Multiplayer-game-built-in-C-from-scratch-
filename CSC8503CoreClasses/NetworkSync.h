@@ -124,6 +124,8 @@ public:
 	void SetPacketID(int id) { latestPacketID = id; };
 	bool GetPacketID() { return latestPacketID; };
 	void ChangeClientID(int newID) { clientID = newID; };
+
+	const NCL::CSC8503::GameClient& GetClient() const { return client; }
 protected:
 	int port;
 	NCL::CSC8503::GameClient client;
@@ -183,14 +185,16 @@ public:
 	void SetServerStatus(bool state) { runningServer = state; };
 	bool GetServerStatus() { return runningServer; };
 
-	void SetupNetworking();
+	bool SetupNetworking();
 	void CloseNetworking();
+
+	bool IsConnected() const;
 
 	void Update(float dt, InputTracker inputList);
 protected:
 	std::optional<GameServerWrapper> Gserver;
 	GameClientWrapper Gclient; //local client
 	bool runningServer;
-	bool singleplayer;
+	bool singleplayer = false;
 	NCL::Scene& scene;
 };
