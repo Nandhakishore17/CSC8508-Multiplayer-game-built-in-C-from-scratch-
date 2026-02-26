@@ -39,6 +39,8 @@ namespace NCL::CSC8503 {
 
     void UpdateGame(float dt);
 
+    bool IsNetworkValid() const { return networkValid; }
+
   private:
     void InitialiseAssets();
     void InitWorld();
@@ -57,6 +59,8 @@ namespace NCL::CSC8503 {
     void UpdateCamera(float dt);
     void SyncPhysicsToTransforms();
     void DrawHUD();
+
+    InputTracker GatherInputs();
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
@@ -85,6 +89,7 @@ namespace NCL::CSC8503 {
 
     NetCodeSession* netcode = nullptr;
     HostingMode mode;
+    bool networkValid = true;
   };
 
 } // namespace NCL::CSC8503
