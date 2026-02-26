@@ -2,6 +2,7 @@
 
 #include "components/color.hpp"
 #include "components/transform.hpp"
+#include "components/networkObj.hpp"
 
 #include "settings/PhysicsSettings.hpp"
 #include "settings/ZetaSettings.hpp"
@@ -52,6 +53,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                  settings::Zeta::ScaleZ});
   entity.addComponent<Rendering::Mesh>(capsuleMesh);
   entity.addComponent<components::Color>(settings::Zeta::Color);
+  entity.addComponent<components::NetworkObj>();
 
   // Create physics body
   BodyCreationSettings bodySettings(
