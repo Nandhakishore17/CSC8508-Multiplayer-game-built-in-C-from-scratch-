@@ -78,10 +78,19 @@ void ZetaGame::SyncPhysicsToTransforms() {
 // == Construction / Destruction ===============================================
 
 ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics)
+                   PhysicsSystem& inPhysics, HostingMode mode)
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
-  srand(static_cast<unsigned>(time(nullptr)));
-  InitialiseAssets();
+      srand(static_cast<unsigned>(time(nullptr)));
+      this->mode = mode;
+      if (mode == HostingMode::Host) {
+          netcode = new NetCodeSession(scene,true);
+      }
+      else {
+          if (mode == HostingMode::Join) {
+              netcode = new NetCodeSession(scene,false);
+          }
+      }
+      InitialiseAssets();
 }
 
 ZetaGame::~ZetaGame() {

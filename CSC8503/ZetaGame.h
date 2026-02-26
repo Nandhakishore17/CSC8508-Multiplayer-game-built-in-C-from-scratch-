@@ -22,6 +22,9 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "NetworkSync.h"
+#include "MainMenu.h"
+
 namespace NCL::CSC8503 {
 
   class PlayerCharacter;
@@ -31,7 +34,7 @@ namespace NCL::CSC8503 {
   class ZetaGame {
   public:
     ZetaGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics);
+             JPH::PhysicsSystem& physics, HostingMode mode);
     ~ZetaGame();
 
     void UpdateGame(float dt);
@@ -79,6 +82,9 @@ namespace NCL::CSC8503 {
 
     bool tabKeyWasDown = false;
     float damageCooldown = 0.0f;
+
+    NetCodeSession* netcode = nullptr;
+    HostingMode mode;
   };
 
 } // namespace NCL::CSC8503
