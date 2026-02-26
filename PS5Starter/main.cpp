@@ -106,6 +106,8 @@ int main() {
   c->MapButton(2, "Down");
 #else
     Renderer renderer{window, scene, rendererInfo};
+
+    NetworkBase::Initialise();
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
@@ -172,7 +174,7 @@ int main() {
         game.reset();
         testGame.reset();
         zetaGame =
-            std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics);
+            std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu.GetMode());
       }
       zetaGame->UpdateGame(dt);
     } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
