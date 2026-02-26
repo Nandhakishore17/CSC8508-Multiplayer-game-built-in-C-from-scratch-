@@ -27,6 +27,8 @@ int main() {
   auto cubeMesh = renderer.LoadMesh("cube.msh");
   auto sphereMesh = renderer.LoadMesh("sphere.msh");
 
+  auto cesiumMan = renderer.LoadGltf("CesiumMan/CesiumMan.gltf");
+
   renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 
   {
@@ -49,6 +51,9 @@ int main() {
         .intensity = 1.f,
         .radius = 30.f,
     });
+
+    auto cesiumManEntity = scene.createEntity("Cesium Man");
+    scene.addGltfScene(cesiumMan, cesiumManEntity);
   }
 
   Editor::initMeta();

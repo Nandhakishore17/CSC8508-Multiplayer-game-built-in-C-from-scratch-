@@ -1,6 +1,7 @@
 #include "editor.hpp"
 
-#include "components/transform.hpp"
+#include "Window.h"
+#include "components.hpp"
 #include "imgui/imgui.h"
 #include "imgui_internal.h"
 #include "scene.hpp"
@@ -8,7 +9,6 @@
 #include <fstream>
 #include <imgui/misc/cpp/imgui_stdlib.h>
 
-#include <spdlog/fmt/bundled/base.h>
 #include <spdlog/fmt/bundled/format.h>
 
 template <typename... Ts> struct overloaded : Ts... {
@@ -28,8 +28,11 @@ struct fmt::formatter<Editor::ActiveDebugView>
     case Editor::ActiveDebugView::Normals:
       name = "Normals";
       break;
-    case Editor::ActiveDebugView::Material:
-      name = "Material";
+    case Editor::ActiveDebugView::EmissionAo:
+      name = "EmissionAO";
+      break;
+    case Editor::ActiveDebugView::MetallicRoughness:
+      name = "MetallicRoughness";
       break;
     case Editor::ActiveDebugView::Depth:
       name = "Depth";
@@ -57,7 +60,8 @@ namespace {
 } // namespace
 
 void Editor::initMeta() {
-  metaFunc<NCL::Rendering::Mesh>();
+  metaFunc<components::Mesh>();
+  metaFunc<components::Material>();
   metaFunc<components::PerspectiveCameraZO>();
   metaFunc<components::PointLight>();
 }
@@ -117,7 +121,85 @@ Editor::Editor(NCL::Rendering::Renderer& renderer, NCL::Scene& scene)
 
 void Editor::onWindowResize(int w, int h) {}
 
-void Editor::onUpdate(float ts) { drawGui(); }
+void Editor::onUpdate(float ts) {
+  auto& keyboard = *NCL::Window::GetKeyboard();
+  auto& mouse = *NCL::Window::GetMouse();
+
+  if (mouse.ButtonDown(NCL::MouseButtons::Right)) {
+    NCL::Window::GetWindow()->LockMouseToWindow(true);
+    auto camBaseSpeed = 5.f;
+    auto camSpeed = camBaseSpeed;
+
+    auto mouseSensitivity = 0.1f;
+
+    if (keyboard.KeyDown(NCL::KeyCodes::SHIFT)) {
+      camSpeed *= 5.f;
+    }
+
+    camSpeed *= ts;
+
+    const Vector3 GLOBAL_FORWARD = {0, 0, 1};
+    const Vector3 GLOBAL_UP = {0, 1, 0};
+
+    auto [camTransform, camComp] =
+        camera.getComponents<components::Transform,
+                             components::PerspectiveCameraZO>();
+
+    auto camForward = camTransform.getLocal().GetOrientation() * GLOBAL_FORWARD;
+    auto camRight = camTransform.getLocal().GetOrientation() * Vector3{1, 0, 0};
+
+    if (keyboard.KeyDown(NCL::KeyCodes::W)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() + camForward * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::S)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() - camForward * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::A)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() - camRight * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::D)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() + camRight * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::Q)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() - GLOBAL_UP * camSpeed);
+    }
+    if (keyboard.KeyDown(NCL::KeyCodes::E)) {
+      camTransform.getLocalMut().SetPosition(
+          camTransform.getLocal().GetPosition() + GLOBAL_UP * camSpeed);
+    }
+
+    const auto& rot = camTransform.getLocal().GetOrientation();
+
+    auto euler = rot.ToEuler();
+
+    euler.y += mouse.GetRelativePosition().x * mouseSensitivity;
+    euler.x += mouse.GetRelativePosition().y * mouseSensitivity;
+
+    if (euler.x > 89.f) {
+      euler.x = 89.f;
+    } else if (euler.x < -89.f) {
+      euler.x = -89.f;
+    }
+
+    if (euler.y > 360.f) {
+      euler.y -= 360.f;
+    } else if (euler.y < 0.f) {
+      euler.y += 360.f;
+    }
+
+    camTransform.getLocalMut().SetOrientation(
+        Quaternion::EulerAnglesToQuaternion(euler.x, euler.y, euler.z));
+  } else {
+    NCL::Window::GetWindow()->LockMouseToWindow(false);
+  }
+
+  drawGui();
+}
 
 void Editor::initDocks() {
   ImGuiID dockspace_id = ImGui::GetID("Editor Dock");
@@ -203,12 +285,18 @@ void Editor::drawViewport() {
                  {0, 1}, {1, 0});
     break;
 
-  case ActiveDebugView::Material:
-    ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().material.id(),
+  case ActiveDebugView::EmissionAo:
+    ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().emissionAo.id(),
                  size, {0, 1}, {1, 0});
     break;
+  case ActiveDebugView::MetallicRoughness:
+    ImGui::Image(
+        (ImTextureID)(intptr_t)renderer.getGBuffer().metallicRoughness.id(),
+        size, {0, 1}, {1, 0});
+    break;
   case ActiveDebugView::Depth:
-    ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().depth.id(), size);
+    ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().depth.id(), size,
+                 {0, 1}, {1, 0});
     break;
   case ActiveDebugView::Diffuse:
     ImGui::Image((ImTextureID)(intptr_t)renderer.getLightBuffer().diffuse.id(),
@@ -249,6 +337,14 @@ void Editor::drawToolbar() {
   }
   if (combo.item("Normals", activeDebugView == ActiveDebugView::Normals)) {
     activeDebugView = ActiveDebugView::Normals;
+  }
+  if (combo.item("EmissionAO",
+                 activeDebugView == ActiveDebugView::EmissionAo)) {
+    activeDebugView = ActiveDebugView::EmissionAo;
+  }
+  if (combo.item("MetallicRoughness",
+                 activeDebugView == ActiveDebugView::MetallicRoughness)) {
+    activeDebugView = ActiveDebugView::MetallicRoughness;
   }
   if (combo.item("Depth", activeDebugView == ActiveDebugView::Depth)) {
     activeDebugView = ActiveDebugView::Depth;
@@ -481,12 +577,14 @@ void Editor::drawEntityProperties(::gui::Frame& propertiesPanel,
     auto pos = transform->getLocal().GetPosition();
     auto rot = transform->getLocal().GetOrientation();
     auto scale = transform->getLocal().GetScale();
+    auto euler = rot.ToEuler();
 
     if (propertiesPanel.inputFloat3("Pos:", &pos.x, "%.3f")) {
       transform->getLocalMut().SetPosition(pos);
     }
-    if (propertiesPanel.inputFloat3("Rot:", &rot.x, "%.3f")) {
-      transform->getLocalMut().SetOrientation(rot);
+    if (propertiesPanel.inputFloat3("Rot:", &euler.x, "%.3f")) {
+      transform->getLocalMut().SetOrientation(
+          Quaternion::EulerAnglesToQuaternion(euler.x, euler.y, euler.z));
     }
     if (propertiesPanel.inputFloat3("Scl:", &scale.x, "%.3f")) {
       transform->getLocalMut().SetScale(scale);
@@ -568,6 +666,14 @@ void Editor::drawLoadedAssetsPanel() {
 
 void Editor::inspectorUi(::gui::Frame& frame, NCL::Rendering::Mesh& mesh) {
   frame.separatorText("Mesh");
+}
+
+void Editor::inspectorUi(::gui::Frame& frame, components::Material& material) {
+  frame.separatorText("Material");
+
+  auto layersArrayStr = fmt::format("[{}]", fmt::join(material.indices, ", "));
+
+  frame.text("Layers: %s", layersArrayStr.c_str());
 }
 
 void Editor::inspectorUi(::gui::Frame& frame,

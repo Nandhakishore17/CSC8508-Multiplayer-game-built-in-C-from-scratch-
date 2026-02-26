@@ -5,7 +5,7 @@
 #include "PhysicsSetup.h"
 
 #ifdef _PS5
-#include "GameTechAGCRenderer.h"
+#include "AGCRenderer.h"
 #include "PS5Window.h"
 
 size_t sceUserMainThreadStackSize = 2 * 1024 * 1024;
@@ -26,12 +26,16 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "GameTechRendererInterface.h"
 #include "GameWorld.h"
 #include "MainMenu.h"
+#include "PhysicsSystem.h"
+#include "PhysicsSetup.h"
 #include "TestGame.h"
 #include "TutorialGame.h"
+#include "ZetaGame.h"
 #include "scene.hpp"
 #include "NetworkSync.h"
 
 #include "components/camera.hpp"
+#include <memory>
 
 using namespace NCL;
 
@@ -48,20 +52,19 @@ int main() {
   constexpr int WINDOW_HEIGHT = 1080;
 
 #ifdef _WIN32
-  Window* window = Window::CreateGameWindow(WindowInitialisation{
+  Window& window = *Window::CreateGameWindow(WindowInitialisation{
       .width = WINDOW_WIDTH,
       .height = WINDOW_HEIGHT,
       .windowTitle = WINDOW_TITLE,
   });
 #endif
 
-  GameWorld world{};
-
+  // Jolt Physics (used by all game modes)
   NCL::Physics::InitializeJolt();
   NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
   NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
   NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
-  JPH::PhysicsSystem* physics = NCL::Physics::CreatePhysicsSystem(
+  JPH::PhysicsSystem* joltPhysics = NCL::Physics::CreatePhysicsSystem(
       {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
 
   NCL::Scene scene{};
@@ -73,16 +76,12 @@ int main() {
 
   NetCodeSession netcode(scene, false, false);
 
-#ifdef USEVULKAN
-  GameTechVulkanRenderer renderer{world};
-#elif defined(_PS5)
-  std::unique_ptr<GameTechAGCRenderer> renderer =
-      std::make_unique<GameTechAGCRenderer>(*world);
+#ifdef _PS5
+  PS5Window window{"Hello!", 1920, 1080};
 
-  std::unique_ptr<PS5Window> window =
-      std::make_unique<PS5Window>("Hello!", 1920, 1080);
+  AGCRenderer renderer{window, scene};
 
-  PS5Controller* c = window->GetController();
+  PS5Controller* c = window.GetController();
 
   c->MapAxis(0, "LeftX");
   c->MapAxis(1, "LeftY");
@@ -108,7 +107,7 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-  Renderer renderer{*window, scene, rendererInfo};
+  Renderer renderer{window, scene, rendererInfo};
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
@@ -116,9 +115,10 @@ int main() {
   MainMenu menu;
   std::unique_ptr<TutorialGame> game = nullptr;
   std::unique_ptr<TestGame> testGame = nullptr;
+  std::unique_ptr<ZetaGame> zetaGame = nullptr;
 
-  while (window->UpdateWindow()) {
-    float dt = window->GetTimer().GetTimeDeltaSeconds();
+  while (window.UpdateWindow()) {
+    float dt = window.GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
 
     auto state = menu.GetState();
@@ -129,12 +129,15 @@ int main() {
 
     // ESC toggles pause when in gameplay
     if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
-      if (state == GameState::TestMode) {
-        menu.TogglePause(GameState::TestMode);
+      if (state == GameState::TestMode || state == GameState::TestLevel1 ||
+          state == GameState::TestLevel2) {
+        menu.TogglePause(state);
       } else if (state == GameState::Playing) {
         menu.TogglePause(GameState::Playing);
       } else if (state == GameState::Paused) {
         menu.TogglePause(GameState::Paused);
+      } else if (state == GameState::TestLevelSelect) {
+        menu.ReturnToMainMenu();
       }
     }
 
@@ -145,22 +148,39 @@ int main() {
       // Destroy game instances when returning to menu
       game.reset();
       testGame.reset();
+      zetaGame.reset();
       menu.Update(dt);
+    } else if (state == GameState::TestLevelSelect) {
+      // Show level selection UI
+      game.reset();
+      testGame.reset();
+      zetaGame.reset();
+      menu.UpdateLevelSelect(dt);
     } else if (state == GameState::Paused) {
       // Game is paused: render the scene but don't update game logic
       menu.UpdatePauseMenu(dt);
-    } else if (state == GameState::TestMode) {
+    } else if (state == GameState::TestMode || state == GameState::TestLevel1) {
       if (!testGame) {
         game.reset();
+        zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *physics, netcode);
+            std::make_unique<TestGame>(scene, rendererInterface, *physics);
       }
       testGame->UpdateGame(dt);
+    } else if (state == GameState::TestLevel2) {
+      if (!zetaGame) {
+        game.reset();
+        testGame.reset();
+        zetaGame =
+            std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics);
+      }
+      zetaGame->UpdateGame(dt);
     } else {
       if (!game) {
         testGame.reset();
+        zetaGame.reset();
         game =
-            std::make_unique<TutorialGame>(scene, rendererInterface, *physics);
+            std::make_unique<TutorialGame>(scene, rendererInterface, *joltPhysics);
       }
       game->UpdateGame(dt);
     }

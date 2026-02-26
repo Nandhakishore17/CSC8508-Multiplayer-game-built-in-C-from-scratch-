@@ -1,4 +1,6 @@
 //server!!!
+#include "Netcode.h"
+
 #include "Window.h"
 
 #include "GameClient.h"

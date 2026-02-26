@@ -43,7 +43,6 @@ void GLTFLoader::SetTextureConstructionFunction(
 }
 
 template <typename T, typename F>
-  requires std::is_invocable_v<F, uint32_t, const T&>
 void iterateAcessor(const tinygltf::Accessor& accessor,
                     const tinygltf::Model& model, F func) {
   const tinygltf::BufferView& v = model.bufferViews[accessor.bufferView];
@@ -225,6 +224,13 @@ bool GLTFLoader::Load(const std::string& filename, GLTFScene& intoScene) {
 
   // LoadSkinningData(model, intoScene, state);
 
+  GLTF_DEBUG("Finished loading GLTF model {}. Meshes: {}, Materials: {}, "
+             "Material Layers: {}, "
+             "Textures: {}, Animations: {}",
+             filename, model.meshes.size(), intoScene.materials.size(),
+             intoScene.materialLayers.size(), model.images.size(),
+             model.animations.size());
+
   return true;
 }
 
@@ -329,8 +335,8 @@ void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
 
     bool hasAttribute[VertexAttribute::MAX_ATTRIBUTES] = {false};
 
-    GLTFMaterial material;
-    material.allLayers.reserve(m.primitives.size());
+    Material material;
+    material.indices.reserve(m.primitives.size());
 
     for (const auto& p : m.primitives) {
 
@@ -340,8 +346,9 @@ void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
       });
 
       if (p.material >= 0) {
-        material.allLayers.push_back(
-            scene.materialLayers[state.firstMatLayer + p.material]);
+        material.indices.push_back(state.firstMatLayer + p.material);
+      } else {
+        material.indices.push_back(0);
       }
 
       auto firstVertex = vertices.size();
@@ -472,7 +479,6 @@ void GLTFLoader::AssignNodeMeshes(tinygltf::Model& model, GLTFScene& scene,
 
     if (fileNode.mesh >= 0) {
       sceneNode->mesh = state.firstMesh + fileNode.mesh;
-      sceneNode->material = state.firstMat + fileNode.mesh;
     }
 
     if (fileNode.skin >= 0) {
@@ -517,6 +523,7 @@ void GLTFLoader::LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
 
     sceneNode.name = fileNode.name;
     sceneNode.nodeID = state.firstNode + i;
+    sceneNode.mesh = fileNode.mesh;
 
     Matrix4 mat;
     if (!fileNode.matrix.empty()) { // node can be defined with a matrix - never
@@ -689,7 +696,9 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
       std::map<int, Vector3> frameJointScales;
       std::map<int, Quaternion> frameJointRotations;
 
-      std::ranges::fill(inAnim, 0);
+      for (auto& anim : inAnim) {
+        anim = 0;
+      }
 
       for (const auto& channel : anim.channels) {
         const auto& sampler = anim.samplers[channel.sampler];

@@ -38,7 +38,7 @@ namespace NCL::CSC8503 {
   public:
     TutorialGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
                  JPH::PhysicsSystem& physics);
-    ~TutorialGame();
+    virtual ~TutorialGame();
 
     virtual void UpdateGame(float dt);
 
@@ -69,16 +69,26 @@ namespace NCL::CSC8503 {
 
     void InitDefaultFloor();
 
-    void InitFixedConstraint(int numBodies, const Maths::Vector3& startPosition);
+    void InitFixedConstraint(int numBodies,
+                             const Maths::Vector3& startPosition);
+
+    void InitHingeConstraint(int numBodies,
+                             const Maths::Vector3& startPosition, float MinAngle, float MaxAngle);
+
+    NCL::Maths::Vector3 Unproject(const NCL::Maths::Vector3& screenPos, ecs::Entity& camEntity);
+
+    ecs::Entity RaycastFind(const Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
+                     const float rayLength = 1000.0f);
 
     ecs::Entity AddFloorToWorld(std::string name,
                                 const NCL::Maths::Vector3& position);
     ecs::Entity AddSphereToWorld(std::string name,
                                  const NCL::Maths::Vector3& position,
-                                 float radius, float inverseMass = 10.0f, bool isStatic = false);
+                                 float radius, float inverseMass = 10.0f,
+                                 bool isStatic = false);
     ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
                                Maths::Vector3 dimensions,
-                               float inverseMass = 10.0f);
+                               float inverseMass = 10.0f, bool isStatic = false);
 
     ecs::Entity AddPlayerToWorld(std::string name,
                                  const Maths::Vector3& position);

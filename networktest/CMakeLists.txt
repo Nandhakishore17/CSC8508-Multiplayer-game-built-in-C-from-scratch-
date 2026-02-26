@@ -80,3 +80,15 @@ target_precompile_headers(testclient PRIVATE
     <GameTimer.h>
     <TextureLoader.h>
 )
+
+if (PS5)
+  target_link_libraries(testserver
+    PRIVATE
+      PS5::Core
+  )
+
+  target_link_libraries(testclient
+    PRIVATE
+      PS5::Core
+  )
+endif()

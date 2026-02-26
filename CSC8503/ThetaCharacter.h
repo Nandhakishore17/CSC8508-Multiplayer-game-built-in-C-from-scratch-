@@ -1,0 +1,36 @@
+#pragma once
+
+#include "PlayerCharacter.h"
+#include "Mesh.h"
+
+namespace NCL::CSC8503 {
+
+  class ThetaCharacter : public PlayerCharacter {
+  public:
+    ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
+                   JPH::BodyInterface& bodyInterface,
+                   const NCL::Rendering::Mesh& capsuleMesh);
+
+    // ── PlayerCharacter interface ──────────────────────────────────
+    void HandleInput(float dt) override;
+    void Update(float dt) override;
+    void TakeDamage(float amount, ElementType type) override;
+    void DrawHUD(float& yOffset) override;
+    const char* GetName() const override { return "Theta"; }
+
+    // ── Theta-specific ─────────────────────────────────────────────
+    bool IsLockedDown() const { return isLockedDown; }
+    bool IsCharged();
+    void CheckPressurePlates();
+
+  private:
+    void PerformGroundSlam();
+
+    bool isLockedDown = false;
+    bool lockdownKeyWasDown = false;
+    bool slamKeyWasDown = false;
+    bool slamActivated = false; // true only after pressing F in air
+    float prevYVelocity = 0.0f;
+  };
+
+} // namespace NCL::CSC8503

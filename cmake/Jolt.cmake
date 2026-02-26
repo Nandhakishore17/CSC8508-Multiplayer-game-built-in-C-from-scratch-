@@ -3,7 +3,7 @@ set(DOUBLE_PRECISION OFF)
 
 # When turning this option on, the library will be compiled with debug symbols
 if (NOT ${CMAKE_BUILD_TYPE} STREQUAL "Release")
-    set(GENERATE_DEBUG_SYMBOLS ON)
+  set(GENERATE_DEBUG_SYMBOLS ON)
 endif ()
 
 # When turning this option on, the library will override the default CMAKE_CXX_FLAGS_DEBUG/RELEASE values, otherwise they will use the platform defaults
@@ -17,8 +17,8 @@ set(CROSS_PLATFORM_DETERMINISTIC ON)
 # If you don't do this you may get an error: /usr/bin/ld: libJolt.a: error adding symbols: file format not recognized
 set(INTERPROCEDURAL_OPTIMIZATION ON)
 
-# When turning this on, in Debug and Release mode, the library will emit extra code to ensure that the 4th component of a 3-vector is kept the same as the 3rd component 
-# and will enable floating point exceptions during simulation to detect divisions by zero. 
+# When turning this on, in Debug and Release mode, the library will emit extra code to ensure that the 4th component of a 3-vector is kept the same as the 3rd component
+# and will enable floating point exceptions during simulation to detect divisions by zero.
 # Note that this currently only works using MSVC. Clang turns Float2 into a SIMD vector sometimes causing floating point exceptions (the option is ignored).
 set(FLOATING_POINT_EXCEPTIONS_ENABLED OFF)
 
@@ -52,7 +52,52 @@ FetchContent_Declare(
         JoltPhysics
         GIT_REPOSITORY "https://github.com/jrouwe/JoltPhysics"
         GIT_TAG "v5.5.0"
-		SOURCE_SUBDIR "Build"
+  SOURCE_SUBDIR "Build"
+    SYSTEM
 )
 FetchContent_MakeAvailable(JoltPhysics)
 
+# Get compile and link options
+get_target_property(JOLT_COMPILE_OPTIONS Jolt::Jolt COMPILE_OPTIONS)
+get_target_property(JOLT_INTERFACE_COMPILE_OPTIONS Jolt::Jolt INTERFACE_COMPILE_OPTIONS)
+get_target_property(JOLT_LINK_OPTIONS Jolt::Jolt LINK_OPTIONS)
+get_target_property(JOLT_INTERFACE_LINK_OPTIONS Jolt::Jolt INTERFACE_LINK_OPTIONS)
+
+# Remove -pthread
+list(REMOVE_ITEM JOLT_COMPILE_OPTIONS "-pthread")
+list(REMOVE_ITEM JOLT_INTERFACE_COMPILE_OPTIONS "-pthread")
+list(REMOVE_ITEM JOLT_LINK_OPTIONS "-pthread")
+list(REMOVE_ITEM JOLT_INTERFACE_LINK_OPTIONS "-pthread")
+
+if (JOLT_COMPILE_OPTIONS STREQUAL "JOLT_COMPILE_OPTIONS-NOTFOUND")
+  set(JOLT_COMPILE_OPTIONS "")
+endif()
+
+if(JOLT_INTERFACE_COMPILE_OPTIONS STREQUAL "JOLT_INTERFACE_COMPILE_OPTIONS-NOTFOUND")
+  set(JOLT_INTERFACE_COMPILE_OPTIONS "")
+endif()
+
+if(JOLT_LINK_OPTIONS STREQUAL "JOLT_LINK_OPTIONS-NOTFOUND")
+  set(JOLT_LINK_OPTIONS "")
+endif()
+
+if(JOLT_INTERFACE_LINK_OPTIONS STREQUAL "JOLT_INTERFACE_LINK_OPTIONS-NOTFOUND")
+  set(JOLT_INTERFACE_LINK_OPTIONS "")
+endif()
+
+set_property(TARGET Jolt PROPERTY COMPILE_OPTIONS ${JOLT_COMPILE_OPTIONS})
+set_property(TARGET Jolt PROPERTY INTERFACE_COMPILE_OPTIONS ${JOLT_INTERFACE_COMPILE_OPTIONS})
+set_property(TARGET Jolt PROPERTY LINK_OPTIONS ${JOLT_LINK_OPTIONS})
+set_property(TARGET Jolt PROPERTY INTERFACE_LINK_OPTIONS ${JOLT_INTERFACE_LINK_OPTIONS})
+
+set_target_properties(Jolt PROPERTIES
+    CXX_STANDARD 20
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+
+if (PS5)
+  target_link_libraries(Jolt PUBLIC
+    ScePosix_stub_weak
+  )
+endif()

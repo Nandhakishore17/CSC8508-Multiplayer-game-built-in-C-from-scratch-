@@ -23,18 +23,17 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(entt)
 
 target_link_libraries(${PROJECT_NAME}
-  PRIVATE
-    NCL::Core
   PUBLIC
     EnTT::EnTT
+    NCL::Loggers
 )
 
-# Sourses
+# Sources
 
 target_sources(${PROJECT_NAME}
    PUBLIC
     FILE_SET HEADERS
     BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
+   PRIVATE
+    src/ecs-logger.cpp
 )
-
-add_subdirectory(src)
