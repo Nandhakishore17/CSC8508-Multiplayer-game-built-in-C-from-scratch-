@@ -13,12 +13,8 @@
 #include "settings/WorldSettings.hpp"
 
 #include "Debug.h"
+#include "Gamepad.h"
 #include "Window.h"
-
-#ifdef _WIN32
-#include <Xinput.h>
-#include <windows.h>
-#endif
 
 #include <cmath>
 #include <cstdlib>
@@ -57,32 +53,6 @@ namespace {
                     (static_cast<float>(RAND_MAX / (hi - lo)));
   }
 
-  struct GamepadState {
-    float leftX = 0;
-    float leftY = 0;
-    bool aButton = false;
-    bool connected = false;
-  };
-
-  GamepadState PollGamepad() {
-    GamepadState gp;
-#ifdef _WIN32
-    XINPUT_STATE state{};
-    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
-      gp.connected = true;
-      float lx = state.Gamepad.sThumbLX / 32767.0f;
-      float ly = state.Gamepad.sThumbLY / 32767.0f;
-      if (fabsf(lx) < settings::Input::GamepadDeadzone)
-        lx = 0;
-      if (fabsf(ly) < settings::Input::GamepadDeadzone)
-        ly = 0;
-      gp.leftX = lx;
-      gp.leftY = ly;
-      gp.aButton = (state.Gamepad.wButtons & XINPUT_GAMEPAD_A) != 0;
-    }
-#endif
-    return gp;
-  }
 } // namespace
 
 // iterate ECS entities with a Jolt BodyID
@@ -417,7 +387,7 @@ void TestGame::HandlePlayerInput(float dt) {
   }
 
   // Gamepad input (seamless switch)
-  auto gp = PollGamepad();
+  auto gp = NCL::CSC8503::Input::PollGamepad(0);
   if (gp.connected) {
     bool gpActive = (fabsf(gp.leftX) > 0 || fabsf(gp.leftY) > 0 || gp.aButton);
     if (gpActive) {
@@ -613,7 +583,11 @@ void TestGame::UpdateGame(float dt) {
   const char* inputStr =
       (activeInput == InputDevice::Gamepad) ? "Gamepad" : "Keyboard";
   Debug::Print(std::string("Input: ") + inputStr, Vector2(5, 5), Debug::WHITE);
-  Debug::Print("WASD: Move | Space: Jump | Gamepad: LStick+A", Vector2(5, 10),
+  auto gpHud = NCL::CSC8503::Input::PollGamepad(0);
+  Debug::Print(gpHud.connected ? "Gamepad: Connected"
+                               : "Gamepad: Not Connected",
+               Vector2(5, 10), Debug::WHITE);
+  Debug::Print("WASD: Move | Space: Jump | Gamepad: LStick+A", Vector2(5, 20),
                Debug::WHITE);
 
   if (playerEntity.isValid()) {
