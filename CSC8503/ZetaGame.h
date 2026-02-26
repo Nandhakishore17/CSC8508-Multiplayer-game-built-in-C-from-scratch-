@@ -46,7 +46,7 @@ namespace NCL::CSC8503 {
     void SpawnWaterEnemies();
     void SpawnRockEnemies();
     void SpawnCableNodes();
-    void SpawnPressurePlates();
+    void SpawnPressurePlates(std::vector<Vector2> spawns);
     void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height, float thickness);
 
     void HandleCharacterSwitch();

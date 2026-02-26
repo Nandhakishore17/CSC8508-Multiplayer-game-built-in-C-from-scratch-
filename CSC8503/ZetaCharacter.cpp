@@ -32,7 +32,7 @@ namespace Layers {
 ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                              JPH::BodyInterface& bi,
                              const NCL::Rendering::Mesh& capsuleMesh,
-                             const NCL::Rendering::Mesh& inSphereMesh)
+                             const NCL::Rendering::Mesh& inSphereMesh, const Vector2& position)
     : PlayerCharacter(scene, physics, bi), sphereMesh(inSphereMesh) {
   // Configure base-class fields
   health = settings::Zeta::MaxHealth;
@@ -47,7 +47,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity = scene.createEntity("Zeta");
   auto& t = entity.addComponent<components::Transform>();
   t.getLocalMut()
-      .SetPosition({0, settings::Zeta::GroundY, 0})
+      .SetPosition({position.x, settings::Zeta::GroundY, position.y})
       .SetScale({settings::Zeta::ScaleX, settings::Zeta::ScaleY,
                  settings::Zeta::ScaleZ});
   entity.addComponent<Rendering::Mesh>(capsuleMesh);
@@ -56,7 +56,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   // Create physics body
   BodyCreationSettings bodySettings(
       new CapsuleShape(0.5f, 1.0f),
-      RVec3(0, settings::Zeta::GroundY, 0),
+      RVec3(position.x, settings::Zeta::GroundY, position.y),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
   bodySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
