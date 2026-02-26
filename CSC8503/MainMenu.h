@@ -16,6 +16,12 @@ namespace NCL::CSC8503 {
     ExitGame
   };
 
+  enum class HostingMode {
+      Singleplayer = 0,
+      Host = 1,
+      Join = 2
+  };
+
   class MainMenu {
   public:
     MainMenu() = default;
@@ -26,8 +32,8 @@ namespace NCL::CSC8503 {
     void UpdatePauseMenu(float dt);
 
     GameState GetState() const { return currentState; }
-    bool GetSingleplayer() const { return singleplayer; }
-    void SetSingleplayer(bool setSP) { singleplayer = setSP; }
+    HostingMode GetMode() const { return mode; }
+    void SetMode(HostingMode setSP) { mode = setSP; }
 
     bool ShouldExit() const { return currentState == GameState::ExitGame; }
     bool IsPaused() const { return currentState == GameState::Paused; }
@@ -41,7 +47,7 @@ namespace NCL::CSC8503 {
   private:
     GameState currentState = GameState::MainMenu;
 
-    bool singleplayer = false;
+    HostingMode mode = HostingMode::Singleplayer;
     /// The gameplay state to resume when un-pausing
     GameState stateBeforePause = GameState::TestMode;
   };

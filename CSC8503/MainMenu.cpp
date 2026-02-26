@@ -214,12 +214,26 @@ void MainMenu::UpdateLevelSelect(float dt) {
   PopButtonStyle();
 
   ImGui::SetCursorPosY(cursorY);
-  ImVec4 colour = (GetSingleplayer()) ? ImVec4(1.00f, 0.f, 0.f, 1.0f) : ImVec4(0.f, 0.5f, 0.5f, 1.0f);
-  std::string text = (GetSingleplayer()) ? "Mode: Join Server" : "Mode: Host Server";
+  ImVec4 colour;
+  std::string text;
+  switch (GetMode()) {
+    case HostingMode::Singleplayer:
+        colour = ImVec4(0.75f,0.f,0.f,1.0f);
+        text = "Mode: Singleplayer";
+        break;
+    case HostingMode::Host:
+        colour = ImVec4(0.f, 0.75f, 0.f, 1.0f);
+        text = "Mode: Host Server";
+        break;
+    case HostingMode::Join:
+        colour = ImVec4(0.f, 0.f, 0.75f, 1.0f);
+        text = "Mode: Join Server";
+        break;
+  }
   PushButtonStyle(colour);
   float altWidth = windowWidth * 0.75;
   if (CenteredButton(text.c_str(), buttonSize, altWidth)) {
-      SetSingleplayer(!GetSingleplayer());
+      SetMode(static_cast<HostingMode>((static_cast<int>(GetMode()) + 1) % 3));
   }
   PopButtonStyle();
 
