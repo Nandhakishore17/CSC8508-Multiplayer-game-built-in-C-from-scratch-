@@ -124,8 +124,10 @@ int main() {
 
     // ESC toggles pause when in gameplay
     if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
-      if (state == GameState::TestMode || state == GameState::TestLevel1 ||
-          state == GameState::TestLevel2) {
+      if (state == GameState::TestMode || state == GameState::GraphicDesign ||
+          state == GameState::CharacterDesign ||
+          state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
+          state == GameState::TestLevel3) {
         menu.TogglePause(state);
       } else if (state == GameState::Playing) {
         menu.TogglePause(GameState::Playing);
@@ -154,7 +156,7 @@ int main() {
     } else if (state == GameState::Paused) {
       // Game is paused: render the scene but don't update game logic
       menu.UpdatePauseMenu(dt);
-    } else if (state == GameState::TestMode || state == GameState::TestLevel1) {
+    } else if (state == GameState::TestMode || state == GameState::GraphicDesign) {
       if (!testGame) {
         game.reset();
         zetaGame.reset();
@@ -162,7 +164,7 @@ int main() {
             std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
       }
       testGame->UpdateGame(dt);
-    } else if (state == GameState::TestLevel2) {
+    } else if (state == GameState::CharacterDesign) {
       if (!zetaGame) {
         game.reset();
         testGame.reset();
@@ -170,6 +172,16 @@ int main() {
             std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics);
       }
       zetaGame->UpdateGame(dt);
+    } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
+               state == GameState::TestLevel3) {
+      // TODO: create dedicated game instances per level
+      if (!testGame) {
+        game.reset();
+        zetaGame.reset();
+        testGame =
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
+      }
+      testGame->UpdateGame(dt);
     } else {
       if (!game) {
         testGame.reset();

@@ -7,8 +7,11 @@ namespace NCL::CSC8503 {
     Playing,
     TestMode,
     TestLevelSelect,
+    GraphicDesign,
+    CharacterDesign,
     TestLevel1,
     TestLevel2,
+    TestLevel3,
     Paused,
     ExitGame
   };
