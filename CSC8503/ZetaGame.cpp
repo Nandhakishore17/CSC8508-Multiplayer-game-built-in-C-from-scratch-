@@ -163,9 +163,9 @@ void ZetaGame::InitWorld() {
 
   // Spawn characters via OOP classes
   zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-                                          capsuleMesh, sphereMesh);
+                                         capsuleMesh, sphereMesh, Vector2{-12.5f, -10.0f});
   theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface,
-                                            capsuleMesh);
+                                           capsuleMesh, Vector2{12.5f, -5.0f});
   activeCharacter = zeta.get();
 
   // World objects

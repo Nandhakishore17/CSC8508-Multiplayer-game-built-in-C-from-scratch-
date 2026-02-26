@@ -9,7 +9,7 @@ namespace NCL::CSC8503 {
   public:
     ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                    JPH::BodyInterface& bodyInterface,
-                   const NCL::Rendering::Mesh& capsuleMesh);
+                   const NCL::Rendering::Mesh& capsuleMesh, const Vector2& position);
 
     // ── PlayerCharacter interface ──────────────────────────────────
     void HandleInput(float dt) override;
