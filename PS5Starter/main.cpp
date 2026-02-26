@@ -106,10 +106,6 @@ int main() {
   c->MapButton(2, "Down");
 #else
     Renderer renderer{window, scene, rendererInfo};
-
-    NetworkBase::Initialise();
-
-    NetCodeSession netcode(scene, false, false);
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
@@ -135,7 +131,7 @@ int main() {
           state == GameState::CharacterDesign ||
           state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
           state == GameState::TestLevel3) {
-        menu.TogglePause(state);
+        menu.TogglePause(state); 
       } else if (state == GameState::Playing) {
         menu.TogglePause(GameState::Playing);
       } else if (state == GameState::Paused) {
