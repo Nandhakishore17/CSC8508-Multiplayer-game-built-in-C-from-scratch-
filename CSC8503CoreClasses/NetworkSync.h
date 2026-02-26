@@ -174,7 +174,7 @@ private:
 
 class NetCodeSession {
 public:
-	NetCodeSession(NCL::Scene& scene, bool runningServer, bool singleplayer);
+	NetCodeSession(NCL::Scene& scene, bool runningServer);
 
 	void UpdateAsClient(float dt, InputTracker inputList); //TODO: Abstract inputsinto one formal struct structure, need to do this one Ziyang sends me the list over
 
@@ -186,7 +186,7 @@ public:
 	void SetupNetworking();
 	void CloseNetworking();
 
-	void Update(float dt);
+	void Update(float dt, InputTracker inputList);
 protected:
 	std::optional<GameServerWrapper> Gserver;
 	GameClientWrapper Gclient; //local client

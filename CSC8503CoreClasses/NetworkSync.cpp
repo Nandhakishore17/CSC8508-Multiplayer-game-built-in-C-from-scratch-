@@ -280,14 +280,11 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 	}
 }
 
-NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, bool singleplayer) : scene(scene), runningServer(runningServer), Gclient("client1",1) {
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client",1) {
 	if (runningServer) {
 		Gserver = GameServerWrapper("Host");
 		Gclient.ChangeClientID(0);
 		this->singleplayer = false;
-	}
-	else {
-		this->singleplayer = singleplayer;
 	}
 }
 
@@ -374,9 +371,9 @@ void NetCodeSession::CloseNetworking() {
 	Gclient.ClientDisconnect();
 }
 
-void NetCodeSession::Update(float dt) {
+void NetCodeSession::Update(float dt,InputTracker inputList) {
 	if (runningServer) {
 		BroadcastSnapshot();
 	}
-	//UpdateAsClient(dt); //TODO create struct for this
+	UpdateAsClient(dt, inputList);
 }
