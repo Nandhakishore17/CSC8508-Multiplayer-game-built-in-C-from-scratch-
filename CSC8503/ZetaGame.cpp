@@ -174,7 +174,7 @@ void ZetaGame::InitWorld() {
   SpawnWaterEnemies();
   SpawnRockEnemies();
   SpawnCableNodes();
-  SpawnPressurePlates();
+  SpawnPressurePlates({{12.5f, -15.0f}});
 
   InitWalls();
 }
@@ -443,15 +443,13 @@ void ZetaGame::SpawnCableNodes() {
 
 // == Spawn pressure plates ====================================================
 
-void ZetaGame::SpawnPressurePlates() {
-  struct PS { float x; float z; };
-  PS spawns[] = {{12.0f, -12.0f}, {-12.0f, 12.0f}};
-  for (int i = 0; i < 2; ++i) {
+void ZetaGame::SpawnPressurePlates(vector<Vector2> spawns) {
+  for (int i = 0; i < spawns.size(); ++i) {
     auto e = scene.createEntity("PressurePlate_" + std::to_string(i));
     auto& t = e.addComponent<components::Transform>();
     float s = settings::Theta::PlateSize;
     float h = settings::Theta::PlateHeight;
-    t.getLocalMut().SetPosition({spawns[i].x, h*0.5f, spawns[i].z}).SetScale({s, h, s});
+    t.getLocalMut().SetPosition({spawns[i].x, h*0.5f, spawns[i].y}).SetScale({s, h, s});
     e.addComponent<Rendering::Mesh>(cubeMesh);
     e.addComponent<components::Color>(settings::Theta::PlateOffColor);
     e.addComponent<PressurePlate>(PressurePlate{
@@ -459,7 +457,7 @@ void ZetaGame::SpawnPressurePlates() {
     BoxShapeSettings ss(Vec3(s*0.5f, h*0.5f, s*0.5f));
     ss.SetEmbedded();
     auto sr = ss.Create();
-    BodyCreationSettings bs(sr.Get(), RVec3(spawns[i].x, h*0.5f, spawns[i].z),
+    BodyCreationSettings bs(sr.Get(), RVec3(spawns[i].x, h*0.5f, spawns[i].y),
                             Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
