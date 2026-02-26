@@ -198,6 +198,9 @@ void ZetaGame::InitWalls() {
     SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
         {settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
               10.0f, 1.0f);
+    // Dividing wall
+    SpawnWall({0, 0, settings::World::FloorHalfZ},
+        {0, 0, -settings::World::FloorHalfZ}, 10.0f, 1.0f);
 }
 
 
