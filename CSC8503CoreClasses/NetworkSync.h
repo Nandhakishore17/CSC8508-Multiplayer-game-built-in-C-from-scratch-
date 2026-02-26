@@ -36,13 +36,15 @@ struct DeltaPacket : public GamePacket {
 
 struct ClientPacket : public GamePacket {
 	int		lastID;
-	char	buttonstates[8];
-	//0 = Which Character?
+	char	buttonstates[16];
+	//0 = Which Character? 0 = Theta, 1 = Zeta
 	//1 = W, Move Z += 1
 	//2 = S, Move Z -= 1
 	//3 = A, Move X += 1
 	//4 = D, Move X -= 1
 	//5 = Jump, Jump = True - if zeta is selected, check for grounded state
+	//6 = F, Theta:GroundSlam, Zeta:FireProjectile
+	//7 = E or Q, Zeta:CableTeleport,Theta:Lockdown
 
 	ClientPacket() {
 		size = sizeof(ClientPacket);
@@ -54,6 +56,8 @@ struct InputTracker {
 	float moveX = 0;
 	float moveY = 0;
 	bool jump = false;
+	bool f = false;
+	bool q = false;
 };
 
 class StringPacketReceiver : public PacketReceiver {

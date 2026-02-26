@@ -345,8 +345,14 @@ void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
 		newPacket.buttonstates[5] = 1;
 		checkChange = true;
 	}
-	// TODO: Add Theta and Zeta's features to the game packet
-	// note: keep in mind we can check who's who.
+	if (inputList.f) {
+		newPacket.buttonstates[6] = 1;
+		checkChange = true;
+	}
+	if (inputList.q) {
+		newPacket.buttonstates[7] = 1;
+		checkChange = true;
+	}
 
 	if (checkChange) {
 		newPacket.lastID = Gclient.GetPacketID();
