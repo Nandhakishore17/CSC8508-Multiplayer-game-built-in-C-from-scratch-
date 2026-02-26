@@ -17,9 +17,9 @@ namespace NCL::CSC8503 {
   };
 
   enum class HostingMode {
-      Singleplayer = 0,
-      Host = 1,
-      Join = 2
+      Singleplayer,
+      Host,
+      Join
   };
 
   class MainMenu {
