@@ -164,7 +164,7 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *physics);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, netcode);
       }
       testGame->UpdateGame(dt);
     } else if (state == GameState::TestLevel2) {

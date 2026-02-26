@@ -1,5 +1,4 @@
 //server!!!
-#include "Netcode.h"
 
 #include "Window.h"
 
@@ -7,7 +6,7 @@
 #include "GameServer.h"
 #include "NetworkBase.h"
 #include <iostream>
-
+#include "NetworkSync.h"
 #include "GameTechRendererInterface.h"
 #include "GameWorld.h"
 #include "PhysicsSystem.h"

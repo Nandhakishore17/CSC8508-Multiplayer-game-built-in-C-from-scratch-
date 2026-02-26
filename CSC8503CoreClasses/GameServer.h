@@ -1,7 +1,8 @@
 #pragma once
 #include "NetworkBase.h"
-#include "enet/enet.h"
 #include <map>
+
+struct _ENetPeer;
 
 namespace NCL {
 	namespace CSC8503 {
@@ -30,7 +31,7 @@ namespace NCL {
 			int			clientCount;
 			GameWorld*	gameWorld;
 
-			std::map<int, ENetPeer*> connectedPeers;
+			std::map<int, _ENetPeer*> connectedPeers;
 
 			int incomingDataRate;
 			int outgoingDataRate;
