@@ -1,5 +1,7 @@
 #pragma once
 #include "NetworkBase.h"
+#include "enet/enet.h"
+#include <vector>
 
 namespace NCL {
 	namespace CSC8503 {
@@ -17,6 +19,8 @@ namespace NCL {
 			bool SendGlobalPacket(int msgID);
 			bool SendGlobalPacket(GamePacket& packet);
 
+			bool SendPeerPacket(GamePacket& packet, int peerMapping);
+
 			virtual void UpdateServer();
             int GetClientCount() { return clientCount; };
 
@@ -25,6 +29,8 @@ namespace NCL {
 			int			clientMax;
 			int			clientCount;
 			GameWorld*	gameWorld;
+
+			std::map<int, ENetPeer*> connectedPeers;
 
 			int incomingDataRate;
 			int outgoingDataRate;

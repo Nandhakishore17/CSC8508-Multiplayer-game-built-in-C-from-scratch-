@@ -2,6 +2,7 @@
 #include "GameWorld.h"
 #include "enet/enet.h"
 #include "net-logger.hpp"
+#include <vector>
 
 using namespace NCL;
 using namespace CSC8503;
@@ -47,10 +48,19 @@ bool GameServer::SendGlobalPacket(int msgID) {
 }
 
 bool GameServer::SendGlobalPacket(GamePacket& packet) {
-  ENetPacket* dataPacket =
-      enet_packet_create(&packet, packet.GetTotalSize(), 0);
+  ENetPacket* dataPacket = enet_packet_create(&packet, packet.GetTotalSize(), 0);
   enet_host_broadcast(netHandle, 0, dataPacket);
   return true;
+}
+
+bool GameServer::SendPeerPacket(GamePacket& packet, int peerMapping) {
+    if (peerMapping < 0 || peerMapping >= clientMax || connectedPeers.find(peerMapping) == connectedPeers.end()) {
+        std::cout << "Server: OUT OF BOUNDS CLIENT\n";
+        return false;
+    }
+    ENetPacket* dataPacket = enet_packet_create(&packet, packet.GetTotalSize(), 0);
+    enet_peer_send(connectedPeers[peerMapping],0,dataPacket);
+    return true;
 }
 
 void GameServer::UpdateServer() {
@@ -65,11 +75,18 @@ void GameServer::UpdateServer() {
 
 		if (type == ENetEventType::ENET_EVENT_TYPE_CONNECT) {
             std::cout << "Server: New client connected" << std::endl;
+			connectedPeers[clientCount] = p;
 			clientCount++;
 		} 
 		else if (type == ENetEventType::ENET_EVENT_TYPE_DISCONNECT) {
 		    std::cout << "Server: A client has disconnected" << std::endl;
-		    clientCount++;
+            for (auto it = connectedPeers.begin(); it != connectedPeers.end(); ++it) {
+                if (it->second == p) {
+                    connectedPeers.erase(it);
+                    break;
+                }
+            }
+		    clientCount--;
 			
 		}
 		else if (type == ENetEventType::ENET_EVENT_TYPE_RECEIVE) {
