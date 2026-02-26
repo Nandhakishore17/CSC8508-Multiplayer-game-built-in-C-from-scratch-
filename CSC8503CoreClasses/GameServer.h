@@ -1,7 +1,7 @@
 #pragma once
 #include "NetworkBase.h"
 #include "enet/enet.h"
-#include <vector>
+#include <map>
 
 namespace NCL {
 	namespace CSC8503 {

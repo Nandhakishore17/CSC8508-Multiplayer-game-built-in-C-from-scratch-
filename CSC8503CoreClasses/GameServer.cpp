@@ -2,7 +2,8 @@
 #include "GameWorld.h"
 #include "enet/enet.h"
 #include "net-logger.hpp"
-#include <vector>
+#include <iostream>
+#include <map>
 
 using namespace NCL;
 using namespace CSC8503;
@@ -34,7 +35,7 @@ bool GameServer::Initialise() {
   netHandle = enet_host_create(&address, clientMax, 1, 0, 0);
 
   if (!netHandle) {
-    NET_ERROR("Failed to create network handle!");
+    std::cout << "Failed to create network handle!" << std::endl;
     return false;
   }
 
