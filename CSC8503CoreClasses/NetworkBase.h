@@ -60,6 +60,21 @@ struct ShutdownPacket : public GamePacket {
 	}
 };
 
+struct AckPacket : public GamePacket {
+	int ack;
+
+	AckPacket(int acknowledgement) {
+		type = BasicNetworkMessages::Received_State;
+		size = sizeof(acknowledgement);
+
+		ack = acknowledgement;
+	}
+
+	int GetAcknowledgementID() {
+		return ack;
+	}
+};
+
 class PacketReceiver {
 public:
 	virtual void ReceivePacket(int type, GamePacket* payload, int source = -1) = 0;
