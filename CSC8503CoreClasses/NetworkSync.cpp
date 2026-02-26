@@ -5,6 +5,9 @@
 #include <iostream>
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
+#include "../NCLCoreClasses/Maths.h"
+#include "../NCLCoreClasses/Vector.h"
+#include "../NCLCoreClasses/Quaternion.h"
 
 using namespace NCL;
 using namespace CSC8503;
@@ -67,6 +70,10 @@ void GameServerWrapper::Update() { server.UpdateServer(); }
 void GameServerWrapper::SendStringMessage(std::string msg) {
 	StringPacket serverMsg(msg);
 	server.SendGlobalPacket(serverMsg);
+}
+
+void GameServerWrapper::SendPacket(GamePacket* p, int player) {
+	server.SendPeerPacket(*p,player);
 }
 
 void GameServerWrapper::ServerDisconnect() {
@@ -288,14 +295,26 @@ void NetCodeSession::BroadcastSnapshot() {
 	ecs::Ecs& registry = scene.getEcs();
 
 	auto view = registry.view<components::NetworkObj>();
+	int latestServerPID = Gserver->GetPacketID();
 
 	for (int i = 0; i < Gserver->GetCount(); i++) { // each connected player
 		GamePacket* newPacket = nullptr;
+
+		int playerAck = Gserver->ReturnAck(i);
+		int diff = playerAck - latestServerPID;
+		int absDiff = std::abs(diff);
+
+		bool delta = (absDiff < 10);
+
 		for (auto enttEntity : view) {
 			ecs::Entity entity(enttEntity, registry);
-			// TODO, update each networked object
+			if (NetworkSync::WritePacket(entity,&newPacket,delta,latestServerPID)) {
+				Gserver->SendPacket(newPacket,i);
+			}
 		}
+		delete newPacket;
 	}
+	Gserver->IteratePacketID();
 }
 
 void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {

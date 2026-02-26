@@ -133,11 +133,17 @@ class GameServerWrapper {
 public:
 	GameServerWrapper(std::string name);
 	void Update();
+
 	void SendStringMessage(std::string msg);
+	void SendPacket(GamePacket* p, int player);
+
 	int GetCount() { return server.GetClientCount(); }
 	bool GetShutdown() { return false; /*(->GetState() == Shutdown);*/ } //TODO once we get the right packet handler set up, get this handled
 	void ServerDisconnect();
 
+	int ReturnAck(int player) { return highestAck[player]; };
+	int GetPacketID() { return highestPacketID; };
+	void IteratePacketID() { highestPacketID++; };
 protected:
 	int port;
 	NCL::CSC8503::GameServer server;
