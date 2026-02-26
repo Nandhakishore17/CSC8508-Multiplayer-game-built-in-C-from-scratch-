@@ -28,7 +28,7 @@ namespace NCL::CSC8503 {
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics, NetCodeSession& netcode);
+             JPH::PhysicsSystem& physics);
     ~TestGame();
 
     void UpdateGame(float dt);
@@ -47,7 +47,6 @@ namespace NCL::CSC8503 {
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
-    NetCodeSession& netcode;
     JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
     JPH::JobSystemThreadPool jobSystem{
