@@ -19,9 +19,9 @@ GameServer::GameServer(int onPort, int maxClients) {
 GameServer::~GameServer() { Shutdown(); }
 
 void GameServer::Shutdown() {
-	SendGlobalPacket(BasicNetworkMessages::Shutdown);
-	UpdateServer();
-	if (netHandle != nullptr) {
+    if (netHandle != nullptr) {
+        SendGlobalPacket(BasicNetworkMessages::Shutdown);
+        UpdateServer();
         enet_host_destroy(netHandle);
         netHandle = nullptr;
 	}
