@@ -72,9 +72,7 @@ int main() {
   NCL::Rendering::RendererResourceInfo rendererInfo{
 
   };
-  NetworkBase::Initialise();
 
-  NetCodeSession netcode(scene, false, false);
 
 #ifdef _PS5
   PS5Window window{"Hello!", 1920, 1080};
@@ -107,7 +105,11 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-  Renderer renderer{window, scene, rendererInfo};
+    Renderer renderer{window, scene, rendererInfo};
+
+    NetworkBase::Initialise();
+
+    NetCodeSession netcode(scene, false, false);
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
@@ -166,10 +168,10 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, netcode);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
       }
       testGame->UpdateGame(dt);
-    } else if (state == GameState::CharacterDesign) {
+    } else if (state == GameState::CharacterDesign) { //TODO: implement networking for ZetaGame
       if (!zetaGame) {
         game.reset();
         testGame.reset();
