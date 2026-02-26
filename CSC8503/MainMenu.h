@@ -26,6 +26,9 @@ namespace NCL::CSC8503 {
     void UpdatePauseMenu(float dt);
 
     GameState GetState() const { return currentState; }
+    bool GetSingleplayer() const { return singleplayer; }
+    void SetSingleplayer(bool setSP) { singleplayer = setSP; }
+
     bool ShouldExit() const { return currentState == GameState::ExitGame; }
     bool IsPaused() const { return currentState == GameState::Paused; }
 
@@ -37,6 +40,8 @@ namespace NCL::CSC8503 {
 
   private:
     GameState currentState = GameState::MainMenu;
+
+    bool singleplayer = false;
     /// The gameplay state to resume when un-pausing
     GameState stateBeforePause = GameState::TestMode;
   };

@@ -4,6 +4,8 @@
 
 #include "settings/HudSettings.hpp"
 
+#include <iostream>
+
 using namespace NCL::CSC8503;
 
 namespace {
@@ -208,6 +210,16 @@ void MainMenu::UpdateLevelSelect(float dt) {
   PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
   if (CenteredButton("Character Design", buttonSize, centerX)) {
     currentState = GameState::CharacterDesign;
+  }
+  PopButtonStyle();
+
+  ImGui::SetCursorPosY(cursorY);
+  ImVec4 colour = (GetSingleplayer()) ? ImVec4(1.00f, 0.f, 0.f, 1.0f) : ImVec4(0.f, 0.5f, 0.5f, 1.0f);
+  std::string text = (GetSingleplayer()) ? "Mode: Join Server" : "Mode: Host Server";
+  PushButtonStyle(colour);
+  float altWidth = windowWidth * 0.75;
+  if (CenteredButton(text.c_str(), buttonSize, altWidth)) {
+      SetSingleplayer(!GetSingleplayer());
   }
   PopButtonStyle();
 
