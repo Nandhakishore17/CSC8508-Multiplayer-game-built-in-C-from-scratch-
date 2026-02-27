@@ -45,6 +45,8 @@ using namespace PS5;
 
 
 int main() {
+
+    NetworkBase::Initialise();
   // TODO: Remove "FLOAT" in release, it only makes it play nice with my window
   // manager
   constexpr const char* const WINDOW_TITLE = "CSC8508 Team 4 (FLOAT)";
@@ -107,7 +109,6 @@ int main() {
 #else
     Renderer renderer{window, scene, rendererInfo};
 
-    NetworkBase::Initialise();
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;

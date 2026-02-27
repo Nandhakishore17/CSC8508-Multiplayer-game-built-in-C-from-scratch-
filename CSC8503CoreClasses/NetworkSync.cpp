@@ -288,8 +288,6 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 }
 
 NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client",1) {
-	// Always initialize ENet first
-	NetworkBase::Initialise();
 	
 	if (runningServer) {
 		Gserver = GameServerWrapper("Host");
