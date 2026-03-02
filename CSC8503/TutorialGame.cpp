@@ -170,6 +170,8 @@ void TutorialGame::InitialiseAssets() {
 void TutorialGame::UpdateGame(float dt) {
   UpdateKeys();
 
+  constexpr float fixedTimestep = 1.0f / 60.0f;
+
   if (useGravity) {
     Debug::Print("(G)ravity on", Vector2(5, 95), Debug::RED);
   } else {
@@ -181,8 +183,14 @@ void TutorialGame::UpdateGame(float dt) {
   Debug::DrawLine(Vector3(), Vector3(0, 0, 100), Vector4(0, 0, 1, 1));
 
   const int cCollisionSteps = 1;
+  static float accumalator = 0.0f;
+  accumalator += dt;
 
-  physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+  while (accumalator >= fixedTimestep) {
+    physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
+                   &jobSystem);
+    accumalator -= fixedTimestep;
+  }
 
   SyncPhysicsToTransforms();
 }
