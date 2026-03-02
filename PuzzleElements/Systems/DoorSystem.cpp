@@ -6,9 +6,8 @@
 using namespace components;
 using namespace systems;
 using namespace Events;
-
-DoorSystem::DoorSystem(entt::registry& r, entt::dispatcher& d)
-    : registry(r), dispatcher(d) {
+DoorSystem::DoorSystem(entt::registry& r, entt::dispatcher& d, JPH::BodyInterface& bi)
+    : registry(r), dispatcher(d), BI(bi) {
   dispatcher.sink<PuzzleSignalEvent>().connect<&DoorSystem::OnSignal>(*this);
 }
 
@@ -47,10 +46,12 @@ void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
 
 void DoorSystem::Update(float dt) {
 
-  auto view = registry.view<DoorComponent,NeedsUpdateTag,Transform>();
-  view.each([this](auto entity, DoorComponent& door,NeedsUpdateTag& need , Transform& Doortransform) {
+  auto view = registry.view<DoorComponent,NeedsUpdateTag,Transform,JPH::BodyID>();
+  view.each([this](auto entity, DoorComponent& door,NeedsUpdateTag& need , Transform& Doortransform, JPH::BodyID& bodyID) {
+
     switch (door.state) {
     case DoorState::Inactive:
+      BI.SetIsSensor(bodyID, false);
       if (door.puzzleSolved) {
         door.state = DoorState::Completed;
         registry.remove<NeedsUpdateTag>(entity);
@@ -58,12 +59,13 @@ void DoorSystem::Update(float dt) {
       }
       if (door.hasPower) {
         door.state = DoorState::Active;
+        BI.SetIsSensor(bodyID, true);
       }
-      // TODO: set physics to block player from passing through
+        
       break;
 
     case DoorState::Active:
-      
+      BI.SetIsSensor(bodyID, true);
       if (door.isExitDoor) {
         if (door.isExitDoor) {
 
@@ -92,7 +94,6 @@ void DoorSystem::Update(float dt) {
           }
         }
       }
-      // TODO: set physics to allow player to pass through
 
       if (door.puzzleSolved) {
         door.state = DoorState::Completed;
@@ -100,11 +101,13 @@ void DoorSystem::Update(float dt) {
       }
       if (!door.hasPower) {
         door.state = DoorState::Inactive;
+        BI.SetIsSensor(bodyID, false);
       }
       
       break;
 
     case DoorState::Completed:
+      BI.SetIsSensor(bodyID, true);
       registry.remove<NeedsUpdateTag>(entity);
       break;
     }

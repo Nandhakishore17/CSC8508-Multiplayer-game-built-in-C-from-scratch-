@@ -114,8 +114,9 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
   srand(static_cast<unsigned>(time(nullptr)));
 
+  auto& joltBodyInterface = physics.GetBodyInterface();
   // puzzleElements Systems
-  doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher);
+  doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
   buttonSystem = std::make_unique<systems::ButtonSystem>(scene.getEcs(), dispatcher);
 
   InitialiseAssets();

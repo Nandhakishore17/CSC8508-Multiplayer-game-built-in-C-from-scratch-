@@ -92,7 +92,7 @@ void CableSystem::Update(float dt) {
 
         // TODO: reset physicobject position and velocity
 
-        hasTeleportedThisFrame = true; // 标记本帧已传送
+        hasTeleportedThisFrame = true; 
         ECS_INFO("Electric Player teleported from Cable {} to Cable {}",
                  (int)entity, (int)cable.connectedNode);
       }

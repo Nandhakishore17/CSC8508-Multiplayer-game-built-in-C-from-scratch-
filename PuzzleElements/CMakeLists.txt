@@ -12,4 +12,5 @@ target_link_libraries(PuzzleElements PUBLIC
     NCLCoreClasses   
     NCL::ecs             
     EnTT::EnTT
+    Jolt::Jolt
 )

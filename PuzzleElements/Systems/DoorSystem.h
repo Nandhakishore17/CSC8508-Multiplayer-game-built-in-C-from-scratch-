@@ -2,11 +2,13 @@
 #include "../Events/PuzzleEvents.h"
 #include <entt/entt.hpp>
 #include <unordered_map>
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/PhysicsSystem.h>
 #include <vector>
 namespace systems {
   class DoorSystem {
   public:
-    DoorSystem(entt::registry& r, entt::dispatcher& d);
+    DoorSystem(entt::registry& r, entt::dispatcher& d, JPH::BodyInterface& BI);
     void Update(float dt);
 
     void BuildSignalMap();
@@ -17,6 +19,7 @@ namespace systems {
 
     entt::registry& registry;
     entt::dispatcher& dispatcher;
+    JPH::BodyInterface& BI;
 
     // tag map: signalID -> list of entities with that signal
     std::unordered_map<int, std::vector<entt::entity>> signalToDoors;
