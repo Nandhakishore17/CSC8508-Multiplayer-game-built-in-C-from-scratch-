@@ -384,8 +384,6 @@ bool NetCodeSession::SetupNetworking() {
 			serverConnectionThread.join();
 		}
 
-		std::cout << "BRUH" << std::endl;
-
 		return connected;
 	}
 	return Gclient.AttemptConnection();
