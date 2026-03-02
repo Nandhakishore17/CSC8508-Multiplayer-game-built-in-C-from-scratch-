@@ -80,6 +80,9 @@ void ZetaGame::SyncPhysicsToTransforms() {
 ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics, HostingMode mode)
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
+
+    NetworkBase::Initialise();
+
       srand(static_cast<unsigned>(time(nullptr)));
       this->mode = mode;
     if (mode == HostingMode::Host) {
@@ -91,7 +94,7 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
         networkValid = netcode->SetupNetworking();
         if (!networkValid) {
             std::cout << "ZetaGame: Failed to connect to server. Cannot start game.\n";
-            return; // Exit constructor early
+            return; 
         }
     }
     InitialiseAssets();
@@ -115,6 +118,8 @@ ZetaGame::~ZetaGame() {
     bodyInterface->DestroyBody(bodyId);
   });
   UnregisterTypes();
+
+  NetworkBase::Destroy();
 }
 
 // == Asset loading ============================================================
