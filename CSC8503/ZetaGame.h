@@ -41,6 +41,10 @@ namespace NCL::CSC8503 {
 
     bool IsNetworkValid() const { return networkValid; }
 
+    bool HasServerShutdown() const {
+        return netcode && netcode->HasServerShutdown();
+    }
+
   private:
     void InitialiseAssets();
     void InitWorld();

@@ -63,6 +63,23 @@ struct InputTracker {
 	bool q = false;
 };
 
+class ShutdownPacketReceiver : public PacketReceiver {
+public:
+	ShutdownPacketReceiver(std::string name) : name(name), shutdownReceived(false) {}
+
+	void ReceivePacket(int type, GamePacket* payload, int source) override {
+		if (type == Shutdown) {
+			shutdownReceived = true;
+		}
+	}
+
+	bool HasReceivedShutdown() const { return shutdownReceived; };
+
+protected:
+	std::string name;
+	bool shutdownReceived;
+};
+
 class StringPacketReceiver : public PacketReceiver {
 public:
 	StringPacketReceiver(std::string name) { this->name = name; }
@@ -128,13 +145,18 @@ public:
 	bool GetPacketID() { return latestPacketID; };
 	void ChangeClientID(int newID) { clientID = newID; };
 
+	bool HasServerShutdown() const { return shutdownReceiver->HasReceivedShutdown(); };
+
 	const NCL::CSC8503::GameClient& GetClient() const { return client; }
 protected:
 	int port;
 	NCL::CSC8503::GameClient client;
 	int clientID;
+
 	StringPacketReceiver* strPacketReceiver;
 	FullPacketReceiver* fullPcktReceiver;
+	ShutdownPacketReceiver* shutdownReceiver;
+
 	int latestPacketID;
 };
 
@@ -187,6 +209,7 @@ public:
 
 	void SetServerStatus(bool state) { runningServer = state; };
 	bool GetServerStatus() { return runningServer; };
+	bool HasServerShutdown() const { return Gclient.HasServerShutdown(); }
 
 	bool SetupNetworking();
 	void CloseNetworking();

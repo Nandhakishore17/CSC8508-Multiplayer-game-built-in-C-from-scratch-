@@ -20,10 +20,12 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID)
 	client(),
 	clientID(clientID),
 	strPacketReceiver(new StringPacketReceiver(name)),
-	fullPcktReceiver(new FullPacketReceiver(name))
+	fullPcktReceiver(new FullPacketReceiver(name)),
+	shutdownReceiver(new ShutdownPacketReceiver(name))
 {
 	client.RegisterPacketHandler(String_Message, strPacketReceiver);
 	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
+	client.RegisterPacketHandler(Shutdown, shutdownReceiver);
 	latestPacketID = 0;
 }
 

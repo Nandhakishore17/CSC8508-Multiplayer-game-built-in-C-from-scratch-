@@ -182,7 +182,13 @@ int main() {
                 }
           }
           if (zetaGame) { 
-            zetaGame->UpdateGame(dt);
+              if (zetaGame->HasServerShutdown()) {
+                  zetaGame.reset();
+                  menu.ReturnToMainMenu();
+              }
+              else {
+                  zetaGame->UpdateGame(dt);
+              }
           }
     } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
                state == GameState::TestLevel3) {
