@@ -61,8 +61,9 @@ namespace NCL::CSC8503 {
 
     void InitSphereGridWorld(int numRows, int numCols, float rowSpacing,
                              float colSpacing, float radius);
-    void InitMixedGridWorld(int numRows, int numCols, float rowSpacing,
-                            float colSpacing);
+    void InitMixedGridWorld(int numRows, int numCols, int numLayers,
+                            float rowSpacing, float colSpacing,
+                            float layerSpacing);
 
     void InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
                            float colSpacing, const Maths::Vector3& cubeDims);
