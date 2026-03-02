@@ -10,8 +10,8 @@
 #include "GameServer.h"
 #include "GameClient.h"
 #include "scene.hpp"
-#include <optional>
 
+#include <optional>
 #include <atomic>
 #include <thread>
 
