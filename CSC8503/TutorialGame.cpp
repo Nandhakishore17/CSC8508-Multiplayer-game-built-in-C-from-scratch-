@@ -297,9 +297,11 @@ void TutorialGame::InitWorld() {
           .intensity = settings::Tutorial::LightIntensity,
       });
 
-  InitMixedGridWorld(settings::Tutorial::GridRows, settings::Tutorial::GridCols,
+  InitMixedGridWorld(
+      settings::Tutorial::GridRows, settings::Tutorial::GridCols, settings::Tutorial::GridLayers,
                      settings::Tutorial::RowSpacing,
-                     settings::Tutorial::ColSpacing);
+                     settings::Tutorial::ColSpacing,
+                     settings::Tutorial::LayerSpacing);
 
   InitDefaultFloor();
 
@@ -805,23 +807,27 @@ void TutorialGame::InitSphereGridWorld(int numRows, int numCols,
   AddFloorToWorld("Floor", Vector3(0, -2, 0));
 }
 
-void TutorialGame::InitMixedGridWorld(int numRows, int numCols,
-                                      float rowSpacing, float colSpacing) {
+void TutorialGame::InitMixedGridWorld(int numRows, int numCols, int numLayers,
+                                      float rowSpacing, float colSpacing, float layerSpacing) {
   float sphereRadius = settings::Tutorial::SphereRadius;
   float cubeDim = settings::Tutorial::CubeDimension;
   Vector3 cubeDims = Vector3(cubeDim, cubeDim, cubeDim);
 
-  for (int x = 0; x < numCols; ++x) {
-    for (int z = 0; z < numRows; ++z) {
-      Vector3 position = Vector3(
-          x * colSpacing, settings::Tutorial::SpawnHeight, z * rowSpacing);
+  for (int y = settings::Tutorial::SpawnHeight;
+       y < settings::Tutorial::SpawnHeight + numLayers * layerSpacing;
+       y += layerSpacing) {
+    for (int x = 0; x < numCols; ++x) {
+      for (int z = 0; z < numRows; ++z) {
+        Vector3 position = Vector3(
+            x * colSpacing, y, z * rowSpacing);
 
-      if (rand() % 2) {
-        AddCubeToWorld("Cube", position, cubeDims,
-                       settings::Tutorial::CubeMass);
-      } else {
-        AddSphereToWorld("Sphere", position, sphereRadius,
-                         settings::Tutorial::SphereMass);
+        if (rand() % 2) {
+          AddCubeToWorld("Cube", position, cubeDims,
+                         settings::Tutorial::CubeMass);
+        } else {
+          AddSphereToWorld("Sphere", position, sphereRadius,
+                           settings::Tutorial::SphereMass);
+        }
       }
     }
   }
