@@ -79,16 +79,13 @@ void DoorSystem::Update(float dt) {
             Vector3 playerPos = Playertransform.getGlobal().GetColumn(3);
 
             Vector3 diff = playerPos - doorPos;
-            float distSq = diff.x * diff.x + diff.y * diff.y + diff.z * diff.z;
-            float distance = sqrt(distSq);
+            float distance = Vector::Length(diff);
 
             const float touchThreshold = 2.0f; 
 
             if (distance <= touchThreshold) {
 
-              // 如果 PlayerTag 里有 index
-              int playerIndex =
-                  registry.get<PlayerTag>(playerEntity).playerIndex;
+              int playerIndex = registry.get<PlayerTag>(playerEntity).playerIndex;
 
               OnPlayerTouchDoor(entity, playerIndex);
             }
@@ -96,6 +93,7 @@ void DoorSystem::Update(float dt) {
         }
       }
       // TODO: set physics to allow player to pass through
+
       if (door.puzzleSolved) {
         door.state = DoorState::Completed;
         registry.remove<NeedsUpdateTag>(entity);

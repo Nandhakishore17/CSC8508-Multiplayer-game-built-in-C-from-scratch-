@@ -11,6 +11,8 @@
 #include "../PuzzleElements/Components/DoorComponent.h"
 #include "../PuzzleElements/Events/PuzzleEvents.h"
 #include "../PuzzleElements/Systems/DoorSystem.h"
+#include "../PuzzleElements/Components/ButtonComponent.h"
+#include "../PuzzleElements/Systems/ButtonSystem.h"
 
 #include <Jolt/Jolt.h>
 
@@ -66,8 +68,9 @@ namespace NCL::CSC8503 {
     ecs::Entity cameraEntity{};
 
     //puzzleElements System
-    entt::dispatcher dispathcer;
+    entt::dispatcher dispatcher;
     std::unique_ptr<systems::DoorSystem> doorSystem;
+    std::unique_ptr<systems::ButtonSystem> buttonSystem;
 
     // Input state
     enum class InputDevice { Keyboard, Gamepad };

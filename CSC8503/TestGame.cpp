@@ -114,7 +114,9 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
   srand(static_cast<unsigned>(time(nullptr)));
 
-  doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispathcer);
+  // puzzleElements Systems
+  doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher);
+  buttonSystem = std::make_unique<systems::ButtonSystem>(scene.getEcs(), dispatcher);
 
   InitialiseAssets();
 }
@@ -250,12 +252,12 @@ void TestGame::InitWorld() {
   auto& doorTransform = doorEntity.addComponent<components::Transform>();
   doorTransform.getLocalMut().SetPosition({0, 0, 0}).SetScale({1, 2, 0.1f});
   doorEntity.addComponent<components::DoorComponent>(components::DoorComponent{
-      .state = components::DoorState::Active,
-      .hasPower = true,   
+      .state = components::DoorState::Inactive,
+      .hasPower = false,   
       .puzzleSolved = false,
       .isExitDoor = true,
       .PlayerIndex = 0,
-      .powerSignalID = -1,
+      .powerSignalID = 0,
       .solveSignalID = -1,
 
   });
@@ -274,6 +276,38 @@ void TestGame::InitWorld() {
   Body* doorBody = bodyInterface->CreateBody(doorSettings);
   bodyInterface->AddBody(doorBody->GetID(), EActivation::DontActivate);
   doorEntity.addComponent<JPH::BodyID>(doorBody->GetID());
+  
+  //Test Button
+  auto buttonEntity = scene.createEntity("Button");
+  auto& buttonTransform = buttonEntity.addComponent<components::Transform>();
+  buttonTransform.getLocalMut()
+      .SetPosition({-3, 0.5f, -3})
+      .SetScale({0.5f, 0.2f, 0.5f});
+  buttonEntity.addComponent<components::ButtonComponent>(
+      components::ButtonComponent{
+          .state = components::ButtonState::Inactive,
+          .signalID = 0,
+          .isRepeatable = false,
+          .isPressed = false,
+      });
+  buttonEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  buttonEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
+  buttonEntity.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings buttonShapeSettings(Vec3(0.25f, 0.1f, 0.25f));
+  ShapeSettings::ShapeResult buttonShapeResult = buttonShapeSettings.Create();
+  ShapeRefC buttonShape = buttonShapeResult.Get();
+
+  BodyCreationSettings buttonSettings(buttonShape, RVec3(-3, 0.5f, -3), Quat::sIdentity(), EMotionType::Static,
+                                      Layers::NON_MOVING);
+  buttonSettings.mIsSensor = true;
+
+  Body* buttonBody = bodyInterface->CreateBody(buttonSettings);
+  bodyInterface->AddBody(buttonBody->GetID(), EActivation::DontActivate);
+  buttonEntity.addComponent<JPH::BodyID>(buttonBody->GetID());
+
+  if (doorSystem)
+    doorSystem->BuildSignalMap();
 
   SpawnRandomObjects();
 }
@@ -640,6 +674,9 @@ void TestGame::UpdateGame(float dt) {
   UpdateCamera(dt);
 
   //Puzzle Systems
+  if (buttonSystem) {
+    buttonSystem->Update(dt);
+  }
   if (doorSystem) {
     doorSystem->Update(dt);
   }
