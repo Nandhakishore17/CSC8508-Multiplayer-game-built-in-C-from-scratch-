@@ -66,6 +66,7 @@ bool GameServer::SendPeerPacket(GamePacket& packet, int peerMapping) {
 
 void GameServer::UpdateServer() {
   if (!netHandle) {
+    std::cout << "No nethandle..." << std::endl;
     return;
   }
   ENetEvent event;

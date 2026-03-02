@@ -12,6 +12,9 @@
 #include "scene.hpp"
 #include <optional>
 
+#include <atomic>
+#include <thread>
+
 struct FullPacket : public GamePacket {
 	int	objectID;
 	NCL::CSC8503::NetworkState fullState;
@@ -138,12 +141,12 @@ protected:
 class GameServerWrapper {
 public:
 	GameServerWrapper(std::string name);
+	
 	void Update();
-
 	void SendStringMessage(std::string msg);
 	void SendPacket(GamePacket* p, int player);
 
-	int GetCount() { return server.GetClientCount(); }
+	int GetCount() { return server->GetClientCount(); }
 	bool GetShutdown() { return false; /*(->GetState() == Shutdown);*/ } //TODO once we get the right packet handler set up, get this handled
 	void ServerDisconnect();
 
@@ -152,8 +155,8 @@ public:
 	void IteratePacketID() { highestPacketID++; };
 protected:
 	int port;
-	NCL::CSC8503::GameServer server;
-	StringPacketReceiver* strPacketReceiver;
+	std::unique_ptr<NCL::CSC8503::GameServer> server;
+	std::unique_ptr<StringPacketReceiver> strPacketReceiver;
 	int highestPacketID;
 	vector<int> highestAck; // 0 - client 1, 1 - client 2
 };
@@ -192,7 +195,7 @@ public:
 
 	void Update(float dt, InputTracker inputList);
 protected:
-	std::optional<GameServerWrapper> Gserver;
+	std::unique_ptr<GameServerWrapper> Gserver;
 	GameClientWrapper Gclient; //local client
 	bool runningServer;
 	bool singleplayer = false;

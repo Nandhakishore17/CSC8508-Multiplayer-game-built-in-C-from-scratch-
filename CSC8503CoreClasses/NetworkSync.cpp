@@ -62,29 +62,27 @@ void GameClientWrapper::SendGamePacket(ClientPacket c) {
 
 GameServerWrapper::GameServerWrapper(std::string name)
 	: port(NetworkBase::GetDefaultPort()),
-	server(port, 2),
-	strPacketReceiver(new StringPacketReceiver(name))
+	server(std::make_unique<NCL::CSC8503::GameServer>(port, 2)),
+	strPacketReceiver(new StringPacketReceiver(name)),
+	highestAck(2,0),
+	highestPacketID(0)
 {
-	server.RegisterPacketHandler(String_Message, strPacketReceiver);
-
-	if (!server.Initialise()) {
-		std::cout << "Failed to initialize game server!" << std::endl;
-	}
+	server->RegisterPacketHandler(String_Message, strPacketReceiver.get());
 }
 
-void GameServerWrapper::Update() { server.UpdateServer(); }
+void GameServerWrapper::Update() { server->UpdateServer(); }
 
 void GameServerWrapper::SendStringMessage(std::string msg) {
 	StringPacket serverMsg(msg);
-	server.SendGlobalPacket(serverMsg);
+	server->SendGlobalPacket(serverMsg);
 }
 
 void GameServerWrapper::SendPacket(GamePacket* p, int player) {
-	server.SendPeerPacket(*p,player);
+	server->SendPeerPacket(*p,player);
 }
 
 void GameServerWrapper::ServerDisconnect() {
-	server.Shutdown();
+	server->Shutdown();
 }
 
 
@@ -287,10 +285,9 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 	}
 }
 
-NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client",1) {
-	
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client",1), Gserver(nullptr) {
 	if (runningServer) {
-		Gserver = GameServerWrapper("Host");
+		Gserver = std::make_unique<GameServerWrapper>("Host");
 		Gclient.ChangeClientID(0);
 		this->singleplayer = false;
 	}
@@ -366,6 +363,31 @@ void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
 }
 
 bool NetCodeSession::SetupNetworking() {
+	if (runningServer && Gserver != nullptr) {
+		bool success = false;
+		const int maxAttempts = 500;
+
+		std::atomic<bool> connected{ false };
+		std::atomic<bool> keepRunning{true};
+
+		std::thread serverConnectionThread([this, &keepRunning]() {
+			while (keepRunning) {
+				Gserver->Update();
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			}
+		});
+
+		connected = Gclient.AttemptConnection();
+
+		keepRunning = false;
+		if (serverConnectionThread.joinable()) {
+			serverConnectionThread.join();
+		}
+
+		std::cout << "BRUH" << std::endl;
+
+		return connected;
+	}
 	return Gclient.AttemptConnection();
 }
 
@@ -384,7 +406,9 @@ void NetCodeSession::CloseNetworking() {
 
 void NetCodeSession::Update(float dt,InputTracker inputList) {
 	if (runningServer) {
+		Gserver->Update();
 		BroadcastSnapshot();
 	}
+	Gclient.Update();
 	UpdateAsClient(dt, inputList);
 }
