@@ -12,6 +12,19 @@
 #include "GameClient.h"
 #include "scene.hpp"
 
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Body/BodyActivationListener.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/RegisterTypes.h>
+
 #include <optional>
 #include <atomic>
 #include <thread>
@@ -66,6 +79,7 @@ struct EntityData {
 	NCL::Maths::Vector3 scale;
 	NCL::Maths::Vector4 color;
 	NetMeshType meshType;
+	bool isStatic;
 };
 
 // what needs to be transferred: positions, quaternions, object ids, 
@@ -307,7 +321,7 @@ private:
 
 class NetCodeSession {
 public:
-	NetCodeSession(NCL::Scene& scene, bool runningServer);
+	NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::PhysicsSystem& physics);
 
 	void UpdateAsClient(float dt, InputTracker inputList); //TODO: Abstract inputsinto one formal struct structure, need to do this one Ziyang sends me the list over
 
@@ -335,6 +349,9 @@ protected:
 	GameClientWrapper Gclient; //local client
 	bool runningServer;
 	bool singleplayer = false;
+
 	NCL::Scene& scene;
+	JPH::PhysicsSystem& physics;
+
 	int lastClientCount = 0;
 };

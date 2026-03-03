@@ -86,11 +86,11 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
       srand(static_cast<unsigned>(time(nullptr)));
       this->mode = mode;
     if (mode == HostingMode::Host) {
-        netcode = new NetCodeSession(scene,true);
+        netcode = new NetCodeSession(scene,true,inPhysics);
         netcode->SetupNetworking();
     }
     else if (mode == HostingMode::Join) {
-        netcode = new NetCodeSession(scene,false);
+        netcode = new NetCodeSession(scene, false, inPhysics);
         netcode->SetEntityCreatedCallback([this](ecs::Entity& entity, const EntityData& data) {
             switch (data.meshType) {
                 case NetMeshType::Sphere:
@@ -103,7 +103,40 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                     entity.addComponent<Rendering::Mesh>(cubeMesh);
                     break;
             }
+
+            JPH::EMotionType motionType = data.isStatic ? JPH::EMotionType::Static : JPH::EMotionType::Dynamic;
+            JPH::ObjectLayer layer = data.isStatic ? 0 : 1;
+
+            JPH::Ref<JPH::Shape> shape;
+            if (data.meshType == NetMeshType::Sphere) {
+                float radius = data.scale.x;
+                shape = new JPH::SphereShape(radius);
+            }
+            else if (data.meshType == NetMeshType::Capsule) {
+                shape = new JPH::CapsuleShape(0.5f, 1.0f);
+            }
+            else {
+                shape = new JPH::BoxShape(JPH::Vec3(data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
+            }
+
+            JPH::Quat jRot(data.orientation.x, data.orientation.y, data.orientation.z, data.orientation.w);
+
+            JPH::BodyCreationSettings bodySettings(shape, JPH::RVec3(data.position.x, data.position.y, data.position.z), jRot, motionType, layer);
+
+            if (!data.isStatic) {
+                bodySettings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+                bodySettings.mMassPropertiesOverride.mMass = 1.0f;
+            }
+
+            JPH::Body* body = bodyInterface->CreateBody(bodySettings);
+
+            if (body) {
+                JPH::EActivation activation = data.isStatic ? JPH::EActivation::DontActivate : JPH::EActivation::Activate;
+                bodyInterface->AddBody(body->GetID(), activation);
+                entity.addComponent<JPH::BodyID>(body->GetID());
+            }
         });
+
         networkValid = netcode->SetupNetworking();
         if (!networkValid) {
             std::cout << "ZetaGame: Failed to connect to server. Cannot start game.\n";

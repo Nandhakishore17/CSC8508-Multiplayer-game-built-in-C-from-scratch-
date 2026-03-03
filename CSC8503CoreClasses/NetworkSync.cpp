@@ -299,7 +299,7 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 	}
 }
 
-NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client",1,scene), Gserver(nullptr) {
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::PhysicsSystem& physics) : scene(scene), physics(physics), runningServer(runningServer), Gclient("client", 1, scene), Gserver(nullptr) {
 	if (runningServer) {
 		Gserver = std::make_unique<GameServerWrapper>("Host");
 		Gclient.ChangeClientID(0);
@@ -374,11 +374,20 @@ void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 		if (name.find("Sphere") != std::string::npos) {
 			ed.meshType = NetMeshType::Sphere;
 		}
-		else if (name.find("Capsule") != std::string::npos || name.find("Zeta") != std::string::npos || name.find("Zeta") != std::string::npos) {
+		else if (name.find("Capsule") != std::string::npos || name.find("Zeta") != std::string::npos || name.find("Theta") != std::string::npos) {
 			ed.meshType = NetMeshType::Capsule;
 		}
 		else {
 			ed.meshType = NetMeshType::Cube;
+		}
+
+		ed.isStatic = true;
+		if (entity.hasAllComponents<JPH::BodyID>()) {
+			auto& bodyId = entity.getComponents<JPH::BodyID>();
+			JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
+			if (lock.Succeeded()) {
+				ed.isStatic = (lock.GetBody().GetMotionType() == JPH::EMotionType::Static);
+			}
 		}
 
 		if (worldPacket.entityCount >= 64) {
