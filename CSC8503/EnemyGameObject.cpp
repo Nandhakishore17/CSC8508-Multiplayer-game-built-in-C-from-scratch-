@@ -6,12 +6,18 @@
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/Body.h>
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/CastResult.h>
 
 using namespace NCL;
 using namespace CSC8503;
+using namespace JPH;
 
-EnemySystem::EnemySystem(NCL::Scene& scene, JPH::BodyInterface& bodyInterface)
-    : scene(scene), bodyInterface(bodyInterface) {}
+EnemySystem::EnemySystem(NCL::Scene& scene, JPH::BodyInterface& bodyInterface,
+                         JPH::PhysicsSystem& inPhysics)
+    : scene(scene), bodyInterface(bodyInterface), physics(inPhysics) {}
 
 EnemySystem::~EnemySystem() {
   // Clean up all state machines
@@ -40,7 +46,7 @@ ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
   auto& transform = enemyEntity.addComponent<components::Transform>();
   transform.getLocalMut().SetPosition(position).SetScale({0.8f, 1.5f, 0.8f});
 
-  // Add visual components (assuming you have mesh loading in TestGame)
+  // Add visual components
   enemyEntity.addComponent<components::Color>(
       NCL::Maths::Vector4{1.0f, 0.2f, 0.2f, 1.0f}); // Red color
 
@@ -282,7 +288,93 @@ float EnemySystem::GetDistanceToPlayer(const ecs::EntityHandle& enemyHandle,
 
 bool EnemySystem::CanSeePlayer(const ecs::EntityHandle& enemyHandle,
                                const EnemyAI& ai) const {
-  // Basic line-of-sight check
-  // TODO: Implement raycasting for proper line-of-sight
-  return true;
+  auto& ecs = scene.getEcs();
+
+  // Validate entities and components
+  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
+    return false;
+  if (!ecs.all_of<components::Transform>(enemyHandle))
+    return false;
+  if (!ecs.all_of<components::Transform>(ai.playerHandle))
+    return false;
+
+  // Get positions
+  auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+  auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+
+  Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+  Vector3 playerPos = playerTransform.getLocal().GetPosition();
+
+  // Calculate direction and distance
+  Vector3 directionToPlayer = playerPos - enemyPos;
+  float distanceToPlayer = NCL::Maths::Vector::Length(directionToPlayer);
+
+  if (distanceToPlayer < 0.1f) {
+    return true; // Player is practically at the same position
+  }
+
+  // Normalize direction
+  Vector3 rayDirection = NCL::Maths::Vector::Normalise(directionToPlayer);
+
+  // Perform raycast
+  JPH::Vec3 rayOrigin(enemyPos.x, enemyPos.y, enemyPos.z);
+  ecs::Entity hitEntity = const_cast<EnemySystem*>(this)->RaycastFind(
+      rayOrigin, rayDirection, distanceToPlayer);
+
+  // Check if we hit the player or nothing (clear line of sight)
+  if (hitEntity.isValid()) {
+    return true; // No obstacle between enemy and player
+  }
+
+  // Check if the hit entity is the player
+  return hitEntity.getHandle() == ai.playerHandle;
+}
+
+ecs::Entity
+NCL::CSC8503::EnemySystem::RaycastFind(const Vec3& rayOrigin,
+                                       const NCL::Maths::Vector3& dir,
+                                       const float rayLength) {
+  
+  RayCast ray{rayOrigin, JPH::Vec3(dir.x * rayLength, dir.y * rayLength,
+                                   dir.z * rayLength)};
+  AllHitCollisionCollector<RayCastBodyCollector> collector;
+  physics.GetBroadPhaseQuery().CastRay(ray, collector);
+
+  int numHits = static_cast<int>(collector.mHits.size());
+  BroadPhaseCastResult* results = collector.mHits.data();
+
+  if (numHits == 0) {
+    return ecs::Entity::null();
+  }
+
+  const BroadPhaseCastResult* closestHit = &results[1];
+
+  for (int i = 0; i < numHits; ++i) {
+    if (results[i].mFraction < closestHit->mFraction) {
+      closestHit = &results[i];
+    }
+  }
+
+  const auto& hit = closestHit;
+
+  ecs::Ecs& registry = scene.getEcs();
+  JPH::BodyID hitBodyId = hit->mBodyID;
+
+  ecs::Entity hitEntity;
+  bool found = false;
+
+  auto view = registry.view<JPH::BodyID>();
+  for (auto entity : view) {
+    if (view.get<JPH::BodyID>(entity) == hitBodyId) {
+      hitEntity = ecs::Entity(entity, registry);
+      found = true;
+      break;
+    }
+  }
+
+  if (found) {
+    return hitEntity;
+  }
+
+  return ecs::Entity::null();
 }

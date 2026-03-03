@@ -255,7 +255,7 @@ void TestGame::InitWorld() {
 
 void TestGame::SpawnEnemies() {
   // Initialize enemy system
-  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface);
+  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics);
 
   constexpr int NUM_ENEMIES = 3;
   constexpr float FLOOR_HALF = settings::World::FloorHalfX * 0.8f;

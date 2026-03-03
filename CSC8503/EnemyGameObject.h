@@ -7,8 +7,10 @@
 #include <scene.hpp>
 using namespace NCL::Maths;
 #include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/PhysicsSystem.h>
 
 namespace NCL::CSC8503 {
+
 
   // ECS component to store enemy AI data
   struct EnemyAI {
@@ -27,7 +29,8 @@ namespace NCL::CSC8503 {
   // Manager class for enemy AI system
   class EnemySystem {
   public:
-    EnemySystem(NCL::Scene& scene, JPH::BodyInterface& body_interface);
+    EnemySystem(NCL::Scene& scene, JPH::BodyInterface& body_interface,
+                JPH::PhysicsSystem& physics);
     ~EnemySystem();
 
     // Create an enemy entity with AI
@@ -35,6 +38,10 @@ namespace NCL::CSC8503 {
                            const Vector3& patrolA,
                            const Vector3& patrolB,
                            ecs::EntityHandle playerHandle);
+
+    ecs::Entity RaycastFind(const JPH::Vec3 & rayOrigin,
+                            const NCL::Maths::Vector3& dir,
+                            const float rayLength = 1000.0f);
 
     // Update all enemies
     void UpdateEnemies(float dt);
@@ -55,6 +62,7 @@ namespace NCL::CSC8503 {
 
     NCL::Scene& scene;
     JPH::BodyInterface& bodyInterface;
+    JPH::PhysicsSystem& physics;
   };
 
 } // namespace NCL::CSC8503
