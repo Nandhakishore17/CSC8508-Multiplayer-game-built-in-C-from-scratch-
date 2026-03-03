@@ -1,4 +1,4 @@
-#include "ecs/ecs-logger.hpp"
+#include "ecs-logger.hpp"
 
 #include "createLogger.hpp"
 

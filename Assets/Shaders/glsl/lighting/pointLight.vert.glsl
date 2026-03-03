@@ -1,5 +1,7 @@
 #version 460
 
+#include "glsl/camMats.glsl"
+
 layout(location = 0) in vec3 position;
 layout(location = 1) in float u;
 layout(location = 2) in vec4 color;
@@ -8,17 +10,6 @@ layout(location = 4) in float v;
 layout(location = 5) in vec4 tangent;
 layout(location = 6) in vec4 skinWeight;
 layout(location = 7) in ivec4 skinIndex;
-
-layout(std140, binding = 0) uniform CameraUniforms {
-  mat4 projectionMatrix;
-  mat4 viewMatrix;
-  mat4 viewProjectionMatrix;
-
-  mat4 invProjectionMatrix;
-  mat4 invViewMatrix;
-  mat4 invViewProjectionMatrix;
-  vec2 resolution;
-} cam;
 
 struct InstanceData {
   vec3 position;

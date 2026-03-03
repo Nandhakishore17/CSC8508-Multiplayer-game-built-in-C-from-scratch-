@@ -99,7 +99,7 @@ void MainMenu::Update(float dt) {
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
   if (CenteredButton("Test Game", buttonSize, centerX)) {
-    currentState = GameState::TestMode;
+    currentState = GameState::TestLevelSelect;
   }
   PopButtonStyle();
 
@@ -128,6 +128,126 @@ void MainMenu::Update(float dt) {
     ImGui::PopStyleColor();
     ImGui::SetWindowFontScale(1.0f);
   }
+
+  ImGui::End();
+  ImGui::PopStyleColor(1);
+  ImGui::PopStyleVar(3);
+}
+
+void MainMenu::UpdateLevelSelect(float dt) {
+  if (currentState != GameState::TestLevelSelect) {
+    return;
+  }
+
+  ImGuiIO& io = ImGui::GetIO();
+  float windowWidth = io.DisplaySize.x;
+  float windowHeight = io.DisplaySize.y;
+  float centerX = windowWidth * 0.5f;
+
+  // Style
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12.0f, 8.0f));
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.05f, 0.05f, 0.08f, 0.92f));
+
+  ImGui::SetNextWindowPos(ImVec2(0, 0));
+  ImGui::SetNextWindowSize(ImVec2(windowWidth, windowHeight));
+  ImGui::Begin("##LevelSelect", nullptr,
+               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+                   ImGuiWindowFlags_NoCollapse);
+
+  // Title
+  {
+    const char* title = "Select Level";
+    float titleScale = 2.5f;
+    ImGui::SetWindowFontScale(titleScale);
+    float titleWidth = ImGui::CalcTextSize(title).x;
+    ImGui::SetCursorPos(
+        ImVec2(centerX - titleWidth * 0.5f, windowHeight * 0.18f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.85f, 0.30f, 1.0f));
+    ImGui::Text("%s", title);
+    ImGui::PopStyleColor();
+    ImGui::SetWindowFontScale(1.0f);
+  }
+
+  // Subtitle
+  {
+    const char* subtitle = "Choose a level to test";
+    float subtitleScale = 1.3f;
+    ImGui::SetWindowFontScale(subtitleScale);
+    float subtitleWidth = ImGui::CalcTextSize(subtitle).x;
+    ImGui::SetCursorPos(
+        ImVec2(centerX - subtitleWidth * 0.5f, windowHeight * 0.28f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.7f, 0.75f, 1.0f));
+    ImGui::Text("%s", subtitle);
+    ImGui::PopStyleColor();
+    ImGui::SetWindowFontScale(1.0f);
+  }
+
+  // Buttons
+  ImVec2 buttonSize(280.0f, 52.0f);
+  float spacing = 16.0f;
+  float buttonsStartY = windowHeight * 0.45f;
+
+  float buttonScale = 1.15f;
+  ImGui::SetWindowFontScale(buttonScale);
+
+  // Graphic Design
+  float cursorY = buttonsStartY;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.18f, 0.55f, 0.34f, 1.0f));
+  if (CenteredButton("Graphic Design", buttonSize, centerX)) {
+    currentState = GameState::GraphicDesign;
+  }
+  PopButtonStyle();
+
+  // Character Design
+  cursorY += buttonSize.y + spacing;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
+  if (CenteredButton("Character Design", buttonSize, centerX)) {
+    currentState = GameState::CharacterDesign;
+  }
+  PopButtonStyle();
+
+  // Level 1
+  cursorY += buttonSize.y + spacing;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.45f, 0.25f, 0.60f, 1.0f));
+  if (CenteredButton("Level 1", buttonSize, centerX)) {
+    currentState = GameState::TestLevel1;
+  }
+  PopButtonStyle();
+
+  // Level 2
+  cursorY += buttonSize.y + spacing;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.55f, 0.35f, 0.15f, 1.0f));
+  if (CenteredButton("Level 2", buttonSize, centerX)) {
+    currentState = GameState::TestLevel2;
+  }
+  PopButtonStyle();
+
+  // Level 3
+  cursorY += buttonSize.y + spacing;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.15f, 0.50f, 0.55f, 1.0f));
+  if (CenteredButton("Level 3", buttonSize, centerX)) {
+    currentState = GameState::TestLevel3;
+  }
+  PopButtonStyle();
+
+  // Back
+  cursorY += buttonSize.y + spacing;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
+  if (CenteredButton("Back", buttonSize, centerX)) {
+    currentState = GameState::MainMenu;
+  }
+  PopButtonStyle();
+
+  ImGui::SetWindowFontScale(1.0f);
 
   ImGui::End();
   ImGui::PopStyleColor(1);

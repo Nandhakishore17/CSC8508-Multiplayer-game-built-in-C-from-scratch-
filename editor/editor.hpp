@@ -2,9 +2,7 @@
 
 #include "Mesh.h"
 #include "OGLRenderer.h"
-#include "components/camera.hpp"
-#include "components/lights.hpp"
-#include "components/name.hpp"
+#include "components.hpp"
 #include "ecs/entity.hpp"
 #include "gui.hpp"
 #include "scene.hpp"
@@ -19,7 +17,8 @@ public:
   enum class ActiveDebugView : uint8_t {
     Albedo,
     Normals,
-    Material,
+    EmissionAo,
+    MetallicRoughness,
     Depth,
     Diffuse,
     Specular,
@@ -35,7 +34,8 @@ public:
   void onUpdate(float dt);
   void onWindowResize(int w, int h);
 
-  void inspectorUi(gui::Frame& frame, NCL::Rendering::Mesh& ro);
+  void inspectorUi(gui::Frame& frame, components::Mesh& ro);
+  void inspectorUi(gui::Frame& frame, components::Material& material);
   void inspectorUi(gui::Frame& frame, components::PerspectiveCameraZO& camera);
   void inspectorUi(gui::Frame& frame, components::PointLight& light);
 

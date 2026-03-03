@@ -42,12 +42,13 @@ namespace NCL::Rendering {
     }
 
     void loadHandle() {
+      OGL_DEBUG("Getting handle for texture {}", texID);
       gl::RawTextureHandle rawHandle = glGetTextureHandleARB(texID);
       handle = gl::TextureHandle(rawHandle);
     }
 
   protected:
     GLuint texID;
-    gl::TextureHandle handle;
+    gl::TextureHandle handle{};
   };
 } // namespace NCL::Rendering

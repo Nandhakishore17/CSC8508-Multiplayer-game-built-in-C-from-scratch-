@@ -6,6 +6,12 @@ namespace NCL::CSC8503 {
     MainMenu,
     Playing,
     TestMode,
+    TestLevelSelect,
+    GraphicDesign,
+    CharacterDesign,
+    TestLevel1,
+    TestLevel2,
+    TestLevel3,
     Paused,
     ExitGame
   };
@@ -16,6 +22,7 @@ namespace NCL::CSC8503 {
     ~MainMenu() = default;
 
     void Update(float dt);
+    void UpdateLevelSelect(float dt);
     void UpdatePauseMenu(float dt);
 
     GameState GetState() const { return currentState; }
