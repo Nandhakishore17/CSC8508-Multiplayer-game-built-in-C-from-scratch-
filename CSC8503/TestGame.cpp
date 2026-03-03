@@ -680,9 +680,16 @@ void TestGame::UpdateGame(float dt) {
     Debug::Print(buf, Vector2(5, 15), Debug::YELLOW);
   }
 
-  const int cCollisionSteps = 1;
+  constexpr float fixedTimestep = 1.0f / 60.0f;
 
-  physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+  const int cCollisionSteps = 1;
+  static float accumulator = 0.0f;
+  accumulator += dt;
+
+  while (accumulator >= fixedTimestep) {
+    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    accumulator -= fixedTimestep;
+  }
 
   SyncPhysicsToTransforms();
 }
