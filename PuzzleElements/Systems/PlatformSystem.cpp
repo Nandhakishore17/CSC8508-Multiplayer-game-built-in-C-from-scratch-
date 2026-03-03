@@ -1,11 +1,13 @@
 #include "PlatformSystem.h"
 #include "Components/PlatformComponent.h"
+#include "../ecs/include/ecs/ecs-logger.hpp"
+#include "../CSC8503CoreClasses/components/transform.hpp"
 using namespace components;
 using namespace Events;
 using namespace systems;
 
-PlatformSystem::PlatformSystem(entt::registry& r, entt::dispatcher& d)
-    : registry(r), dispatcher(d) {
+PlatformSystem::PlatformSystem(entt::registry& r, entt::dispatcher& d,JPH::BodyInterface& bodyInterface)
+    : registry(r), dispatcher(d), bodyInterface(bodyInterface) {
 
   dispatcher.sink<PuzzleSignalEvent>().connect<&PlatformSystem::OnSignal>(
       *this);
@@ -41,8 +43,8 @@ void PlatformSystem::OnSignal(const PuzzleSignalEvent& e) {
 }
 
 void PlatformSystem::Update(float dt) {
-  auto view = registry.view<PlatformComponent, NeedsUpdateTag>();
-    view.each([&](auto entity, PlatformComponent& p,NeedsUpdateTag& needs) {
+  auto view = registry.view<PlatformComponent, NeedsUpdateTag,Transform,JPH::BodyID>();
+    view.each([&](auto entity, PlatformComponent& p,NeedsUpdateTag& needs, Transform& transform,JPH::BodyID& bodyID) {
 
     // FSM
     switch (p.state) {
@@ -63,8 +65,10 @@ void PlatformSystem::Update(float dt) {
       break;
     }
 
-    // 2. movement logic
+    // movement logic
     if (p.state == PlatformState::Active) {
+      Vector3 oldPos = p.currentPosition;
+
       if (p.mode == PlatformMovementMode::FixedTrack) {
         // fixed track movement
         p.progress += (p.movingToEnd ? 1.0f : -1.0f) * p.speed * dt;
@@ -87,7 +91,20 @@ void PlatformSystem::Update(float dt) {
           p.currentPosition += dir * (p.speed * dt);
         }
       }
+      if (Vector::Length(p.currentPosition - oldPos) > 0.0001f) {
+        // update ECS Transform position
+        transform.getLocalMut().SetPosition(p.currentPosition);
+
+        // update Jolt Body position
+        bodyInterface.SetPositionAndRotation(
+            bodyID,
+            JPH::RVec3(p.currentPosition.x, p.currentPosition.y,p.currentPosition.z),
+            JPH::Quat::sIdentity(),
+            JPH::EActivation::Activate // activate the body to apply the new position
+        );
+      }
     }
     // If inactive, do not modify currentPosition, achieving "freeze in place"
+
   });
 }

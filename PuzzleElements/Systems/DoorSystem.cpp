@@ -3,6 +3,7 @@
 #include "../ecs/include/ecs/ecs-logger.hpp"
 #include "../CSC8503CoreClasses/components/player.hpp"
 #include "../CSC8503CoreClasses/components/transform.hpp"
+#include "../CSC8503CoreClasses/components/color.hpp"
 using namespace components;
 using namespace systems;
 using namespace Events;
@@ -46,8 +47,8 @@ void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
 
 void DoorSystem::Update(float dt) {
 
-  auto view = registry.view<DoorComponent,NeedsUpdateTag,Transform,JPH::BodyID>();
-  view.each([this](auto entity, DoorComponent& door,NeedsUpdateTag& need , Transform& Doortransform, JPH::BodyID& bodyID) {
+  auto view = registry.view<DoorComponent,NeedsUpdateTag,Transform,JPH::BodyID,Color>();
+  view.each([this](auto entity, DoorComponent& door,NeedsUpdateTag& need , Transform& Doortransform, JPH::BodyID& bodyID, Color& doorColor) {
 
     switch (door.state) {
     case DoorState::Inactive:
@@ -66,6 +67,7 @@ void DoorSystem::Update(float dt) {
 
     case DoorState::Active:
       BI.SetIsSensor(bodyID, true);
+      doorColor.color = NCL::Maths::Vector4(0.2f, 0.6f, 1.0f, 1.0f); // same as player when active
       if (door.isExitDoor) {
         if (door.isExitDoor) {
 

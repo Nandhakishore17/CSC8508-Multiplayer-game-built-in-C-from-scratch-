@@ -118,6 +118,7 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   // puzzleElements Systems
   doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
   buttonSystem = std::make_unique<systems::ButtonSystem>(scene.getEcs(), dispatcher);
+  platformSystem = std::make_unique<systems::PlatformSystem>(scene.getEcs(), dispatcher,joltBodyInterface);
 
   InitialiseAssets();
 }
@@ -307,8 +308,53 @@ void TestGame::InitWorld() {
   bodyInterface->AddBody(buttonBody->GetID(), EActivation::DontActivate);
   buttonEntity.addComponent<JPH::BodyID>(buttonBody->GetID());
 
+  //Test Moving Platform
+  auto platformEntity = scene.createEntity("MovingPlatform");
+  auto& platformTransform = platformEntity.addComponent<components::Transform>();
+  platformTransform.getLocalMut().SetPosition({4, 2, 0}).SetScale({4, 0.1f, 4});
+  platformEntity.addComponent<components::PlatformComponent>(components::PlatformComponent{
+      .state = components::PlatformState::Active,
+      .currentPosition = {4, 2, 0},
+      .speed = 0.5f,
+      .startPos = {4, 0, 0},
+      .endPos = {4, 8, 0},
+      .progress = 1.0f,
+      .movingToEnd = false,
+      .hasPower = true,
+      .puzzleSolved = false,
+      .powerSignalID = 0,
+      .solveSignalID = -1,
+  });
+  platformEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  platformEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.8f, 0.4f, 0.1f, 1.0f));
+  platformEntity.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings platformShapeSettings(Vec3(2.0f, 0.05f, 2.0f));
+  ShapeSettings::ShapeResult platformShapeResult = platformShapeSettings.Create();
+  ShapeRefC platformShape = platformShapeResult.Get();
+
+  BodyCreationSettings platformSettings(platformShape, RVec3(4, 2, 0), Quat::sIdentity(),
+                                        EMotionType::Kinematic, Layers::MOVING);
+  platformSettings.mIsSensor = false;
+
+  Body* platformBody = bodyInterface->CreateBody(platformSettings);
+  bodyInterface->AddBody(platformBody->GetID(), EActivation::DontActivate);
+  platformEntity.addComponent<JPH::BodyID>(platformBody->GetID());
+
+  // Test Pressure Plate
+
+
+  // Test Generator
+
+  //Test Cable
+
+  //Test Key
+
+  //Test Pool
   if (doorSystem)
     doorSystem->BuildSignalMap();
+  if (platformSystem)
+    platformSystem->BuildSignalMap();
 
   SpawnRandomObjects();
 }
@@ -677,6 +723,9 @@ void TestGame::UpdateGame(float dt) {
   //Puzzle Systems
   if (buttonSystem) {
     buttonSystem->Update(dt);
+  }
+  if (platformSystem) {
+    platformSystem->Update(dt);
   }
   if (doorSystem) {
     doorSystem->Update(dt);
