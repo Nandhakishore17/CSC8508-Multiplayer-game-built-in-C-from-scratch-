@@ -91,6 +91,19 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
     }
     else if (mode == HostingMode::Join) {
         netcode = new NetCodeSession(scene,false);
+        netcode->SetEntityCreatedCallback([this](ecs::Entity& entity, const EntityData& data) {
+            switch (data.meshType) {
+                case NetMeshType::Sphere:
+                    entity.addComponent<Rendering::Mesh>(sphereMesh);
+                    break;
+                case NetMeshType::Capsule:
+                    entity.addComponent<Rendering::Mesh>(capsuleMesh);
+                    break;
+                default:
+                    entity.addComponent<Rendering::Mesh>(cubeMesh);
+                    break;
+            }
+        });
         networkValid = netcode->SetupNetworking();
         if (!networkValid) {
             std::cout << "ZetaGame: Failed to connect to server. Cannot start game.\n";
@@ -198,12 +211,14 @@ void ZetaGame::InitWorld() {
   }
 
   // World objects
-  SpawnRandomObjects();
-  SpawnGenerators();
-  SpawnWaterEnemies();
-  SpawnRockEnemies();
+  if (mode != HostingMode::Join) {
+      SpawnRandomObjects();
+      SpawnGenerators();
+      SpawnWaterEnemies();
+      SpawnRockEnemies();
+      SpawnPressurePlates({ {12.5f, -15.0f} });
+  }
   SpawnCableNodes();
-  SpawnPressurePlates({{12.5f, -15.0f}});
 
   InitWalls();
 }

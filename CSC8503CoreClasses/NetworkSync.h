@@ -3,6 +3,7 @@
 #include "NetworkBase.h"
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
+#include "components/color.hpp"
 #include <memory>
 #include <iostream>
 #include <fstream>
@@ -54,12 +55,17 @@ struct ClientPacket : public GamePacket {
 	}
 };
 
+enum class NetMeshType : uint8_t {None = 0, Cube, Capsule, Sphere};
+
 struct EntityData {
 	int networkID;
 	char nameLength;
 	char entityName[64];
 	NCL::Maths::Vector3 position;
 	NCL::Maths::Quaternion orientation;
+	NCL::Maths::Vector3 scale;
+	NCL::Maths::Vector4 color;
+	NetMeshType meshType;
 };
 
 // what needs to be transferred: positions, quaternions, object ids, 
@@ -114,8 +120,12 @@ protected:
 
 class WorldDataReceiver : public PacketReceiver { // send over all the network object data
 public:
+	using EntityCreatedCallback = std::function<void(ecs::Entity&, const EntityData&)>;
+
 	WorldDataReceiver(NCL::Scene& clientScene) : clientScene(clientScene) {}
-	
+
+	void SetEntityCreatedCallback(EntityCreatedCallback cb) { onEntityCreated = std::move(cb); }
+
 	void ReceivePacket(int type, GamePacket* payload, int source) override {
 		if (type == Hello) {
 			WorldDataPacket* worldPacket = (WorldDataPacket*)payload;
@@ -137,6 +147,13 @@ public:
 				auto& localTransform = transform.getLocalMut();
 				localTransform.SetPosition(data.position);
 				localTransform.SetOrientation(data.orientation);
+				localTransform.SetScale(data.scale);
+
+				newEntity.addComponent<components::Color>(data.color);
+
+				if (onEntityCreated) {
+					onEntityCreated(newEntity, data);
+				}
 			}
 			receivedSnapshot = true;
 
@@ -155,6 +172,7 @@ public:
 protected:
 	NCL::Scene& clientScene;
 	bool receivedSnapshot = false;
+	EntityCreatedCallback onEntityCreated;
 };
 
 class StringPacketReceiver : public PacketReceiver {
@@ -228,6 +246,10 @@ public:
 
 	bool CheckSceneSnapshot() { return wrldReceiver->CheckForSnapshot(); }
 
+	void SetEntityCreatedCallback(WorldDataReceiver::EntityCreatedCallback cb) {
+		wrldReceiver->SetEntityCreatedCallback(std::move(cb));
+	}
+
 	const NCL::CSC8503::GameClient& GetClient() const { return client; }
 protected:
 	int port;
@@ -300,6 +322,10 @@ public:
 
 	bool SetupNetworking();
 	void CloseNetworking();
+
+	void SetEntityCreatedCallback(WorldDataReceiver::EntityCreatedCallback cb) {
+		Gclient.SetEntityCreatedCallback(std::move(cb));
+	}
 
 	bool IsConnected() const;
 

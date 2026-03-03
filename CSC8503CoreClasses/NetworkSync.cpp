@@ -3,8 +3,11 @@
 #include "GameServer.h"
 #include "GameClient.h"
 #include <iostream>
+
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
+#include "components/color.hpp"
+
 #include "../NCLCoreClasses/Maths.h"
 #include "../NCLCoreClasses/Vector.h"
 #include "../NCLCoreClasses/Quaternion.h"
@@ -28,6 +31,7 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 	client.RegisterPacketHandler(String_Message, strPacketReceiver);
 	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
 	client.RegisterPacketHandler(Shutdown, shutdownReceiver);
+	client.RegisterPacketHandler(Hello, wrldReceiver);
 	latestPacketID = 0;
 }
 
@@ -356,6 +360,26 @@ void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 		}
 
 		worldPacket.AddEntity(netObj.networkID, name, localTransform.GetPosition(), localTransform.GetOrientation());
+		
+		auto& ed = worldPacket.entities[worldPacket.entityCount - 1];
+		ed.scale = localTransform.GetScale();
+
+		if (entity.hasAllComponents<components::Color>()) {
+			ed.color = entity.getComponents<components::Color>().color;
+		}
+		else {
+			ed.color = NCL::Maths::Vector4(1,1,1,1);
+		}
+		
+		if (name.find("Sphere") != std::string::npos) {
+			ed.meshType = NetMeshType::Sphere;
+		}
+		else if (name.find("Capsule") != std::string::npos || name.find("Zeta") != std::string::npos || name.find("Zeta") != std::string::npos) {
+			ed.meshType = NetMeshType::Capsule;
+		}
+		else {
+			ed.meshType = NetMeshType::Cube;
+		}
 
 		if (worldPacket.entityCount >= 64) {
 			SendPeerPacket(worldPacket, peerID);
@@ -457,7 +481,6 @@ void NetCodeSession::CloseNetworking() {
 
 void NetCodeSession::Update(float dt,InputTracker inputList) {
 	if (runningServer) {
-		lastClientCount = Gserver->GetCount();
 		Gserver->Update();
 		BroadcastSnapshot();
 	}
