@@ -15,13 +15,15 @@ using namespace NCL::Maths;
 
 // manage server and client here
 
-GameClientWrapper::GameClientWrapper(std::string name, int clientID)
+GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene& scene)
 	: port(NetworkBase::GetDefaultPort()),
 	client(),
 	clientID(clientID),
 	strPacketReceiver(new StringPacketReceiver(name)),
 	fullPcktReceiver(new FullPacketReceiver(name)),
-	shutdownReceiver(new ShutdownPacketReceiver(name))
+	shutdownReceiver(new ShutdownPacketReceiver(name)),
+	scene(scene),
+	wrldReceiver(new WorldDataReceiver(scene))
 {
 	client.RegisterPacketHandler(String_Message, strPacketReceiver);
 	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
@@ -79,8 +81,14 @@ void GameServerWrapper::SendStringMessage(std::string msg) {
 	server->SendGlobalPacket(serverMsg);
 }
 
+void GameServerWrapper::SendPacket(GamePacket& p, int player) {
+	server->SendPeerPacket(p,player);
+}
+
 void GameServerWrapper::SendPacket(GamePacket* p, int player) {
-	server->SendPeerPacket(*p,player);
+	if (p != nullptr) {
+		server->SendPeerPacket(*p, player);
+	}
 }
 
 void GameServerWrapper::ServerDisconnect() {
@@ -287,11 +295,12 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 	}
 }
 
-NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client",1), Gserver(nullptr) {
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer) : scene(scene), runningServer(runningServer), Gclient("client",1,scene), Gserver(nullptr) {
 	if (runningServer) {
 		Gserver = std::make_unique<GameServerWrapper>("Host");
 		Gclient.ChangeClientID(0);
 		this->singleplayer = false;
+		lastClientCount++;
 	}
 }
 
@@ -301,24 +310,66 @@ void NetCodeSession::BroadcastSnapshot() {
 	auto view = registry.view<components::NetworkObj>();
 	int latestServerPID = Gserver->GetPacketID();
 
-	for (int i = 0; i < Gserver->GetCount(); i++) { // each connected player
-		GamePacket* newPacket = nullptr;
-
-		int playerAck = Gserver->ReturnAck(i);
-		int diff = playerAck - latestServerPID;
-		int absDiff = std::abs(diff);
-
-		bool delta = (absDiff < 10);
-
-		for (auto enttEntity : view) {
-			ecs::Entity entity(enttEntity, registry);
-			if (NetworkSync::WritePacket(entity,&newPacket,delta,latestServerPID)) {
-				Gserver->SendPacket(newPacket,i);
-			}
-		}
-		delete newPacket;
+	if (Gserver->GetCount() > lastClientCount) {
+		int newClientID = Gserver->GetCount() - 1;
+		SendWorldState(scene, newClientID);
+		lastClientCount = Gserver->GetCount();
 	}
-	Gserver->IteratePacketID();
+	else {
+		for (int i = 0; i < Gserver->GetCount(); i++) { // each connected player
+			GamePacket* newPacket = nullptr;
+
+			int playerAck = Gserver->ReturnAck(i);
+			int diff = playerAck - latestServerPID;
+			int absDiff = std::abs(diff);
+
+			bool delta = (absDiff < 10);
+
+			for (auto enttEntity : view) {
+				ecs::Entity entity(enttEntity, registry);
+				if (NetworkSync::WritePacket(entity, &newPacket, delta, latestServerPID)) {
+					Gserver->SendPacket(newPacket, i);
+				}
+			}
+			delete newPacket;
+		}
+		Gserver->IteratePacketID();
+	}
+}
+
+void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
+	WorldDataPacket worldPacket;
+
+	auto& registry = scene.getEcs();
+	auto view = registry.view<components::NetworkObj>();
+
+	for (auto enttEntity : view) {
+		ecs::Entity entity(enttEntity, registry);
+
+		auto& netObj = entity.getComponents<components::NetworkObj>();
+		auto& transform = entity.getComponents<components::Transform>();
+		const auto& localTransform = transform.getLocal();
+
+		std::string name = "";
+		if (entity.hasAllComponents<components::Name>()) {
+			name = entity.getComponents<components::Name>().name;
+		}
+
+		worldPacket.AddEntity(netObj.networkID, name, localTransform.GetPosition(), localTransform.GetOrientation());
+
+		if (worldPacket.entityCount >= 64) {
+			SendPeerPacket(worldPacket, peerID);
+			worldPacket = WorldDataPacket();
+		}
+	}
+
+	if (worldPacket.entityCount > 0) {
+		SendPeerPacket(worldPacket, peerID);
+	}
+}
+
+void NetCodeSession::SendPeerPacket(GamePacket& packet, int peerID) {
+	Gserver->SendPacket(packet, peerID);
 }
 
 void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
@@ -406,6 +457,7 @@ void NetCodeSession::CloseNetworking() {
 
 void NetCodeSession::Update(float dt,InputTracker inputList) {
 	if (runningServer) {
+		lastClientCount = Gserver->GetCount();
 		Gserver->Update();
 		BroadcastSnapshot();
 	}

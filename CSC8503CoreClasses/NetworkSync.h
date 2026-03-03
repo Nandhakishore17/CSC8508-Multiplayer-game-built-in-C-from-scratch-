@@ -54,6 +54,38 @@ struct ClientPacket : public GamePacket {
 	}
 };
 
+struct EntityData {
+	int networkID;
+	char nameLength;
+	char entityName[64];
+	NCL::Maths::Vector3 position;
+	NCL::Maths::Quaternion orientation;
+};
+
+// what needs to be transferred: positions, quaternions, object ids, 
+struct WorldDataPacket : public GamePacket {
+	int entityCount;
+	EntityData entities[64];
+
+	WorldDataPacket() {
+		type = Hello;
+		entityCount = 0;
+		size = sizeof(WorldDataPacket) - sizeof(GamePacket);
+	}
+
+	void AddEntity(int netID, const std::string& name, const NCL::Maths::Vector3& pos, const NCL::Maths::Quaternion& orient) {
+		if (entityCount < 64) {
+			entities[entityCount].networkID = netID;
+			entities[entityCount].nameLength = std::min((int)name.length(), 63);
+			memcpy(entities[entityCount].entityName, name.c_str(), entities[entityCount].nameLength);
+			entities[entityCount].entityName[entities[entityCount].nameLength] = '\0';
+			entities[entityCount].position = pos;
+			entities[entityCount].orientation = orient;
+			entityCount++;
+		}
+	}
+};
+
 struct InputTracker {
 	bool player1 = false;
 	float moveX = 0;
@@ -78,6 +110,51 @@ public:
 protected:
 	std::string name;
 	bool shutdownReceived;
+};
+
+class WorldDataReceiver : public PacketReceiver { // send over all the network object data
+public:
+	WorldDataReceiver(NCL::Scene& clientScene) : clientScene(clientScene) {}
+	
+	void ReceivePacket(int type, GamePacket* payload, int source) override {
+		if (type == Hello) {
+			WorldDataPacket* worldPacket = (WorldDataPacket*)payload;
+
+			for (int i = 0; i < worldPacket->entityCount; i++) {
+				const EntityData& data = worldPacket->entities[i];
+
+				std::string entityName(data.entityName, data.nameLength);
+				ecs::Entity newEntity = clientScene.createEntity(entityName);
+
+				newEntity.addComponent<components::NetworkObj>(data.networkID);
+				auto& netObj = newEntity.getComponents<components::NetworkObj>();
+				netObj.lastFullState.position = data.position;
+				netObj.lastFullState.orientation = data.orientation;
+				netObj.lastFullState.stateID = 0;
+
+				newEntity.addComponent<components::Transform>();
+				auto& transform = newEntity.getComponents<components::Transform>();
+				auto& localTransform = transform.getLocalMut();
+				localTransform.SetPosition(data.position);
+				localTransform.SetOrientation(data.orientation);
+			}
+			receivedSnapshot = true;
+
+			std::cout << "CLIENT: Received world state with " << worldPacket->entityCount << " entities" << std::endl;
+		}
+	}
+
+	NCL::Scene& ReturnScene() {
+		return clientScene;
+	}
+
+	bool CheckForSnapshot() {
+		return receivedSnapshot;
+	}
+
+protected:
+	NCL::Scene& clientScene;
+	bool receivedSnapshot = false;
 };
 
 class StringPacketReceiver : public PacketReceiver {
@@ -135,7 +212,7 @@ protected:
 
 class GameClientWrapper {
 public:
-	GameClientWrapper(std::string name, int clientID);
+	GameClientWrapper(std::string name, int clientID, NCL::Scene& scene);
 	bool AttemptConnection();
 	void Update();
 	void ClientDisconnect();
@@ -147,6 +224,10 @@ public:
 
 	bool HasServerShutdown() const { return shutdownReceiver->HasReceivedShutdown(); };
 
+	NCL::Scene& GetScene() { return wrldReceiver->ReturnScene(); };
+
+	bool CheckSceneSnapshot() { return wrldReceiver->CheckForSnapshot(); }
+
 	const NCL::CSC8503::GameClient& GetClient() const { return client; }
 protected:
 	int port;
@@ -156,7 +237,9 @@ protected:
 	StringPacketReceiver* strPacketReceiver;
 	FullPacketReceiver* fullPcktReceiver;
 	ShutdownPacketReceiver* shutdownReceiver;
+	WorldDataReceiver* wrldReceiver;
 
+	NCL::Scene& scene;
 	int latestPacketID;
 };
 
@@ -166,10 +249,11 @@ public:
 	
 	void Update();
 	void SendStringMessage(std::string msg);
+
+	void SendPacket(GamePacket& p, int player);
 	void SendPacket(GamePacket* p, int player);
 
 	int GetCount() { return server->GetClientCount(); }
-	bool GetShutdown() { return false; /*(->GetState() == Shutdown);*/ } //TODO once we get the right packet handler set up, get this handled
 	void ServerDisconnect();
 
 	int ReturnAck(int player) { return highestAck[player]; };
@@ -207,6 +291,9 @@ public:
 
 	void BroadcastSnapshot();
 
+	void SendWorldState(NCL::Scene& scene, int peerID);
+	void SendPeerPacket(GamePacket& packet, int peerID);
+
 	void SetServerStatus(bool state) { runningServer = state; };
 	bool GetServerStatus() { return runningServer; };
 	bool HasServerShutdown() const { return Gclient.HasServerShutdown(); }
@@ -223,4 +310,5 @@ protected:
 	bool runningServer;
 	bool singleplayer = false;
 	NCL::Scene& scene;
+	int lastClientCount = 0;
 };
