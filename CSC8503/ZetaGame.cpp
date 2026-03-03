@@ -111,6 +111,8 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
         }
     }
     InitialiseAssets();
+    renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
+
 }
 
 ZetaGame::~ZetaGame() {

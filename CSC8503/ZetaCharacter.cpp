@@ -3,6 +3,7 @@
 #include "components/color.hpp"
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
+#include "components/lights.hpp"
 
 #include "settings/PhysicsSettings.hpp"
 #include "settings/ZetaSettings.hpp"
@@ -73,6 +74,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   bodyInterface.AddBody(body->GetID(), EActivation::Activate);
   bodyID = body->GetID();
   entity.addComponent<JPH::BodyID>(bodyID);
+  entity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f, 10.0f);
 }
 
 // ── HandleInput ────────────────────────────────────────────────────────────
