@@ -15,13 +15,3 @@ namespace Events {
 	};
 }
 
-struct PuzzleSignalEvent {
-  int signalID;
-  bool active; 
-};
-
-struct PoolsStateChangedEvent {
-  entt::entity entity;
-  components::PoolState state;
-};
-

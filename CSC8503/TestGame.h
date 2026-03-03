@@ -84,6 +84,11 @@ namespace NCL::CSC8503 {
     std::unique_ptr<systems::DoorSystem> doorSystem;
     std::unique_ptr<systems::ButtonSystem> buttonSystem;
     std::unique_ptr<systems::PlatformSystem> platformSystem;
+    std::unique_ptr<systems::PressurePlateSystem> pressurePlateSystem;
+    std::unique_ptr<systems::KeySystem> keySystem;
+    std::unique_ptr<systems::PoolsSystem> poolsSystem;
+    std::unique_ptr<systems::GeneratorSystem> generatorSystem;
+    std::unique_ptr<systems::CableSystem> cableSystem;
 
     // Input state
     enum class InputDevice { Keyboard, Gamepad };

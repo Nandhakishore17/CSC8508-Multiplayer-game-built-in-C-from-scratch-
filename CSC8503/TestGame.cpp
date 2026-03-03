@@ -119,6 +119,8 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
   buttonSystem = std::make_unique<systems::ButtonSystem>(scene.getEcs(), dispatcher);
   platformSystem = std::make_unique<systems::PlatformSystem>(scene.getEcs(), dispatcher,joltBodyInterface);
+  pressurePlateSystem = std::make_unique<systems::PressurePlateSystem>(scene.getEcs(), dispatcher,joltBodyInterface,physics);
+  generatorSystem = std::make_unique<systems::GeneratorSystem>(scene.getEcs(), dispatcher);
 
   InitialiseAssets();
 }
@@ -252,26 +254,26 @@ void TestGame::InitWorld() {
   //Test Door
   auto doorEntity = scene.createEntity("Door");
   auto& doorTransform = doorEntity.addComponent<components::Transform>();
-  doorTransform.getLocalMut().SetPosition({0, 0, 0}).SetScale({1, 2, 0.1f});
+  doorTransform.getLocalMut().SetPosition({-10, 0, 5}).SetScale({1, 2, 0.1f});
   doorEntity.addComponent<components::DoorComponent>(components::DoorComponent{
       .state = components::DoorState::Inactive,
       .hasPower = false,   
       .puzzleSolved = false,
       .isExitDoor = true,
       .PlayerIndex = 0,
-      .powerSignalID = 0,
+      .powerSignalID = 1,
       .solveSignalID = -1,
 
   });
   doorEntity.addComponent<Rendering::Mesh>(cubeMesh);
-  doorEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.8f, 0.4f, 0.1f, 1.0f));
+  doorEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
   doorEntity.addComponent<Events::NeedsUpdateTag>();
 
   BoxShapeSettings doorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
   ShapeSettings::ShapeResult doorShapeResult = doorShapeSettings.Create();
   ShapeRefC doorShape = doorShapeResult.Get();
 
-  BodyCreationSettings doorSettings(doorShape, RVec3(0, 1.0f, -5.0f), Quat::sIdentity(),
+  BodyCreationSettings doorSettings(doorShape, RVec3(-10, 1.0f, 5), Quat::sIdentity(),
                                     EMotionType::Static, Layers::NON_MOVING);
   doorSettings.mIsSensor = true;
 
@@ -283,12 +285,12 @@ void TestGame::InitWorld() {
   auto buttonEntity = scene.createEntity("Button");
   auto& buttonTransform = buttonEntity.addComponent<components::Transform>();
   buttonTransform.getLocalMut()
-      .SetPosition({-3, 0.5f, -3})
+      .SetPosition({-10, 0.5f, -3})
       .SetScale({0.5f, 0.2f, 0.5f});
   buttonEntity.addComponent<components::ButtonComponent>(
       components::ButtonComponent{
           .state = components::ButtonState::Inactive,
-          .signalID = 0,
+          .signalID = 1,
           .isRepeatable = false,
           .isPressed = false,
       });
@@ -300,7 +302,7 @@ void TestGame::InitWorld() {
   ShapeSettings::ShapeResult buttonShapeResult = buttonShapeSettings.Create();
   ShapeRefC buttonShape = buttonShapeResult.Get();
 
-  BodyCreationSettings buttonSettings(buttonShape, RVec3(-3, 0.5f, -3), Quat::sIdentity(), EMotionType::Static,
+  BodyCreationSettings buttonSettings(buttonShape, RVec3(-10, 0.5f, -3), Quat::sIdentity(), EMotionType::Static,
                                       Layers::NON_MOVING);
   buttonSettings.mIsSensor = true;
 
@@ -311,29 +313,29 @@ void TestGame::InitWorld() {
   //Test Moving Platform
   auto platformEntity = scene.createEntity("MovingPlatform");
   auto& platformTransform = platformEntity.addComponent<components::Transform>();
-  platformTransform.getLocalMut().SetPosition({4, 2, 0}).SetScale({4, 0.1f, 4});
+  platformTransform.getLocalMut().SetPosition({-5, 2, -3}).SetScale({4, 0.1f, 4});
   platformEntity.addComponent<components::PlatformComponent>(components::PlatformComponent{
       .state = components::PlatformState::Active,
-      .currentPosition = {4, 2, 0},
+      .currentPosition = {-5, 0, -3},
       .speed = 0.5f,
-      .startPos = {4, 0, 0},
-      .endPos = {4, 8, 0},
+      .startPos = {-5, 0, -3},
+      .endPos = {-5, 8, -3},
       .progress = 1.0f,
       .movingToEnd = false,
-      .hasPower = true,
+      .hasPower = false,
       .puzzleSolved = false,
       .powerSignalID = 0,
       .solveSignalID = -1,
   });
   platformEntity.addComponent<Rendering::Mesh>(cubeMesh);
-  platformEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.8f, 0.4f, 0.1f, 1.0f));
+  platformEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f));
   platformEntity.addComponent<Events::NeedsUpdateTag>();
 
   BoxShapeSettings platformShapeSettings(Vec3(2.0f, 0.05f, 2.0f));
   ShapeSettings::ShapeResult platformShapeResult = platformShapeSettings.Create();
   ShapeRefC platformShape = platformShapeResult.Get();
 
-  BodyCreationSettings platformSettings(platformShape, RVec3(4, 2, 0), Quat::sIdentity(),
+  BodyCreationSettings platformSettings(platformShape, RVec3(-5, 0, -3), Quat::sIdentity(),
                                         EMotionType::Kinematic, Layers::MOVING);
   platformSettings.mIsSensor = false;
 
@@ -342,15 +344,65 @@ void TestGame::InitWorld() {
   platformEntity.addComponent<JPH::BodyID>(platformBody->GetID());
 
   // Test Pressure Plate
+  auto pressurePlateEntity = scene.createEntity("PressurePlate");
+  auto& pressurePlateTransform = pressurePlateEntity.addComponent<components::Transform>();
+  pressurePlateTransform.getLocalMut().SetPosition({0, 0.1f, -3}).SetScale({3, 0.2f, 3});
+  pressurePlateEntity.addComponent<components::PressurePlateComponent>(
+      components::PressurePlateComponent{
+          .state = components::PressurePlateState::Inactive,
+          .signalID = 0,
+          .isRepeatable = true,
+          .isPressed = false,
+      });
+  pressurePlateEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  pressurePlateEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f));
+  pressurePlateEntity.addComponent<Events::NeedsUpdateTag>();
 
+  BoxShapeSettings pressurePlateShapeSettings(Vec3(1.5f, 0.1f, 1.5f));
+  ShapeSettings::ShapeResult pressurePlateShapeResult = pressurePlateShapeSettings.Create();
+  ShapeRefC pressurePlateShape = pressurePlateShapeResult.Get();
+
+  BodyCreationSettings pressurePlateSettings(pressurePlateShape, RVec3(0, 0.1f, -3), Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+  pressurePlateSettings.mIsSensor = true;
+
+  Body* pressurePlateBody = bodyInterface->CreateBody(pressurePlateSettings);
+  bodyInterface->AddBody(pressurePlateBody->GetID(), EActivation::DontActivate);
+  pressurePlateEntity.addComponent<JPH::BodyID>(pressurePlateBody->GetID());
 
   // Test Generator
+  auto generatorEntity = scene.createEntity("Generator");
+  auto& generatorTransform = generatorEntity.addComponent<components::Transform>();
+  generatorTransform
+      .getLocalMut()
+      .SetPosition({5, 0.5f, -3})
+      .SetScale({2.0f, 2.0f, 2.0f});
+  generatorEntity.addComponent<components::GeneratorComponent>(
+      components::GeneratorComponent{
+          .outputSignalID = 0,
+          .state = components::GeneratorState::Inactive,
+          .interactRange = 2.0f,
+          .isPowered = false
+      });
+  generatorEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  generatorEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f));
+  generatorEntity.addComponent<Events::NeedsUpdateTag>();
+  BoxShapeSettings generatorShapeSettings(Vec3(1.0f, 1.0f, 1.0f));
+  ShapeSettings::ShapeResult generatorShapeResult =generatorShapeSettings.Create();
+  ShapeRefC generatorShape = generatorShapeResult.Get();
 
+  BodyCreationSettings generatorSettings(generatorShape, RVec3(5, 0.5f, -3),Quat::sIdentity(), EMotionType::Static,Layers::NON_MOVING);
+  generatorSettings.mIsSensor = true;
+
+  Body* generatorBody = bodyInterface->CreateBody(generatorSettings);
+  bodyInterface->AddBody(generatorBody->GetID(), EActivation::DontActivate);
+  generatorEntity.addComponent<JPH::BodyID>(generatorBody->GetID());
   //Test Cable
 
   //Test Key
 
   //Test Pool
+
+  // Build signal maps for puzzle elements
   if (doorSystem)
     doorSystem->BuildSignalMap();
   if (platformSystem)
@@ -725,6 +777,12 @@ void TestGame::UpdateGame(float dt) {
   //Puzzle Systems
   if (buttonSystem) {
     buttonSystem->Update(dt);
+  }
+  if (generatorSystem) {
+    generatorSystem->Update(dt);
+  }
+  if (pressurePlateSystem) {
+    pressurePlateSystem->Update(dt);
   }
   if (platformSystem) {
     platformSystem->Update(dt);

@@ -37,7 +37,7 @@ void ButtonSystem::Update(float dt) {
         button.isPressed = true;
         button.state = ButtonState::Active;
         dispatcher.trigger<PuzzleSignalEvent>({button.signalID, true});
-        ECS_INFO("Button {} pressed via E key!", (int)entity);
+        ECS_INFO("Button {} pressed via E key!", (uint32_t)entity & 0xFFFFF);
       }
       break;
 
@@ -49,7 +49,7 @@ void ButtonSystem::Update(float dt) {
         button.isPressed = false;
         button.state = ButtonState::Inactive;
         dispatcher.trigger<PuzzleSignalEvent>({button.signalID, false});
-        ECS_INFO("Button {} toggled OFF via E key!", (int)entity);
+        ECS_INFO("Button {} toggled OFF via E key!", (uint32_t)entity & 0xFFFFF);
       }
       break;
     case ButtonState::Completed:
