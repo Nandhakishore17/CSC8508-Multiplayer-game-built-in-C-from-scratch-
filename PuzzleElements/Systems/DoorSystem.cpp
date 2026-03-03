@@ -1,9 +1,14 @@
 #include "DoorSystem.h"
 #include "Components/DoorComponent.h"
+#include "../ecs/include/ecs/ecs-logger.hpp"
+#include "../CSC8503CoreClasses/components/player.hpp"
+#include "../CSC8503CoreClasses/components/transform.hpp"
+#include "../CSC8503CoreClasses/components/color.hpp"
 using namespace components;
-
-DoorSystem::DoorSystem(entt::registry& r, entt::dispatcher& d)
-    : registry(r), dispatcher(d) {
+using namespace systems;
+using namespace Events;
+DoorSystem::DoorSystem(entt::registry& r, entt::dispatcher& d, JPH::BodyInterface& bi)
+    : registry(r), dispatcher(d), BI(bi) {
   dispatcher.sink<PuzzleSignalEvent>().connect<&DoorSystem::OnSignal>(*this);
 }
 
@@ -42,35 +47,86 @@ void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
 
 void DoorSystem::Update(float dt) {
 
-  auto view = registry.view<DoorComponent,NeedsUpdateTag>();
-  view.each([this](auto entity, DoorComponent& door) {
+  auto view = registry.view<DoorComponent,NeedsUpdateTag,Transform,JPH::BodyID,Color>();
+  view.each([this](auto entity, DoorComponent& door,NeedsUpdateTag& need , Transform& Doortransform, JPH::BodyID& bodyID, Color& doorColor) {
+
     switch (door.state) {
     case DoorState::Inactive:
+      BI.SetIsSensor(bodyID, false);
       if (door.puzzleSolved) {
         door.state = DoorState::Completed;
         registry.remove<NeedsUpdateTag>(entity);
+        return;
       }
       if (door.hasPower) {
         door.state = DoorState::Active;
+        BI.SetIsSensor(bodyID, true);
       }
-      // TODO: set physics to block player from passing through
+        
       break;
 
     case DoorState::Active:
-        
+      BI.SetIsSensor(bodyID, true);
+      doorColor.color = NCL::Maths::Vector4(0.2f, 0.6f, 1.0f, 1.0f); // same as player when active
+      if (door.isExitDoor) {
+        if (door.isExitDoor) {
+
+          // Door position
+          Vector3 doorPos = Doortransform.getGlobal().GetColumn(3);
+
+          auto playerView = registry.view<PlayerTag, Transform>();
+
+          for (auto playerEntity : playerView) {
+
+            auto& Playertransform = playerView.get<Transform>(playerEntity);
+
+            Vector3 playerPos = Playertransform.getGlobal().GetColumn(3);
+
+            Vector3 diff = playerPos - doorPos;
+            float distance = Vector::Length(diff);
+
+            const float touchThreshold = 2.0f; 
+
+            if (distance <= touchThreshold) {
+
+              int playerIndex = registry.get<PlayerTag>(playerEntity).playerIndex;
+
+              OnPlayerTouchDoor(entity, playerIndex);
+            }
+          }
+        }
+      }
+
       if (door.puzzleSolved) {
         door.state = DoorState::Completed;
         registry.remove<NeedsUpdateTag>(entity);
       }
       if (!door.hasPower) {
         door.state = DoorState::Inactive;
+        BI.SetIsSensor(bodyID, false);
       }
-      // TODO: set physics to allow player to pass through
+      
       break;
 
     case DoorState::Completed:
+      BI.SetIsSensor(bodyID, true);
       registry.remove<NeedsUpdateTag>(entity);
       break;
     }
   });
+}
+
+void DoorSystem::OnPlayerTouchDoor(entt::entity doorEntity, int playerIndex) {
+  auto& door = registry.get<DoorComponent>(doorEntity);
+  if (door.isExitDoor && door.PlayerIndex == playerIndex) {
+    if (!door.PlayerExited) {
+      door.PlayerExited = true;
+      ECS_INFO("Player {} exited through the door!", playerIndex);
+
+      if (door.solveSignalID != -1) {
+        dispatcher.trigger(PuzzleSignalEvent{door.solveSignalID, true});
+        ECS_INFO("Triggered solve signal {} for door {}", door.solveSignalID,(int)doorEntity);
+      }
+    }
+  }
 }

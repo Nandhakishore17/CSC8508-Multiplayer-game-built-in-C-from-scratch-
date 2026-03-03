@@ -1,0 +1,71 @@
+#include "PressurePlateSystem.h"
+#include "../ecs/include/ecs/ecs-logger.hpp"
+#include "../CSC8503CoreClasses/components/transform.hpp"
+#include "../PuzzleElements/Components/PressureplateComponent.h"
+#include <vector>
+
+using namespace components;
+using namespace Events;
+using namespace systems;
+
+PressurePlateSystem::PressurePlateSystem(entt::registry& r, entt::dispatcher& d,JPH::BodyInterface& BI,JPH::PhysicsSystem& PS)
+    : registry(r), dispatcher(d),bodyInterface(BI),physicsSystem(PS) {}
+
+void PressurePlateSystem::Update(float dt) {
+  auto physicsView = registry.view<Transform, JPH::BodyID>();
+
+  auto plateView = registry.view<PressurePlateComponent, Transform>();
+
+  plateView.each(
+      [&](auto entity, PressurePlateComponent& plate, Transform& transform) {
+        NCL::Maths::Vector3 platePos = transform.getGlobal().GetColumn(3);
+        float totalWeightOnPlate = 0.0f;
+
+        physicsView.each([&](auto objEntity, Transform& objTransform,JPH::BodyID& bodyID) {
+          if (entity == objEntity)
+            return;
+          NCL::Maths::Vector3 objPos = objTransform.getGlobal().GetColumn(3);
+          NCL::Maths::Vector3 diff = objPos - platePos;
+
+          float verticalDiff = objPos.y - platePos.y;
+          float horizontalDist = Vector::Length(Vector3(diff.x, 0, diff.z));
+
+          if (horizontalDist <= plate.activationRadius && verticalDiff > 0 &&
+              verticalDiff < 1.5f) {
+            float mass = 0.0f;
+
+            JPH::BodyLockRead lock(physicsSystem.GetBodyLockInterface(),
+                                   bodyID);
+            if (lock.Succeeded()) {
+              const JPH::Body& body = lock.GetBody();
+
+              if (body.IsDynamic() || body.IsKinematic()) {
+                float invMass = body.GetMotionProperties()->GetInverseMass();
+                if (invMass > 0.0f) {
+                  mass = 1.0f / invMass;
+                }
+              }
+            }
+
+            totalWeightOnPlate += mass;
+          }
+        });
+
+        plate.currentWeight = totalWeightOnPlate;
+        bool thresholdMet = (totalWeightOnPlate >= plate.weightThreshold);
+
+        if (thresholdMet && plate.state == PressurePlateState::Inactive) {
+          plate.state = PressurePlateState::Active;
+          plate.isPressed = true;
+          if (plate.signalID != -1) {
+            dispatcher.trigger<PuzzleSignalEvent>({plate.signalID, true});
+          }
+        } else if (!thresholdMet && plate.state == PressurePlateState::Active) {
+          plate.state = PressurePlateState::Inactive;
+          plate.isPressed = false;
+          if (plate.signalID != -1) {
+            dispatcher.trigger<PuzzleSignalEvent>({plate.signalID, false});
+          }
+        }
+      });
+}

@@ -1,6 +1,9 @@
 #include "PoolsSystem.h"
 
 using namespace components;
+using namespace Events;
+using namespace systems;
+
 PoolsSystem::PoolsSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {
   dispatcher.sink<PuzzleSignalEvent>().connect<&PoolsSystem::OnSignal>(*this);
@@ -42,7 +45,7 @@ void PoolsSystem::OnSignal(const PuzzleSignalEvent& e) {
 void PoolsSystem::Update(float dt) {
   auto view = registry.view<PoolsComponent, NeedsUpdateTag>();
 
-  view.each([&](auto entity, PoolsComponent& pool) {
+  view.each([&](auto entity, PoolsComponent& pool,NeedsUpdateTag& needs) {
     PoolState oldState = pool.state;
 
     // fsm
@@ -65,14 +68,13 @@ void PoolsSystem::Update(float dt) {
 
     case PoolState::Completed:
       registry.remove<NeedsUpdateTag>(entity);
-      return;
+      break;
     }
 
     // state changed event
     if (oldState != pool.state) {
       dispatcher.trigger<PoolsStateChangedEvent>({entity, pool.state});
     }
-
     // --- damage execution logic ---
     if (pool.state == PoolState::Active) {
       // physics check for player in pool bounds and apply damage

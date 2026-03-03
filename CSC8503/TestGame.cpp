@@ -113,6 +113,13 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics)
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
   srand(static_cast<unsigned>(time(nullptr)));
+
+  auto& joltBodyInterface = physics.GetBodyInterface();
+  // puzzleElements Systems
+  doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
+  buttonSystem = std::make_unique<systems::ButtonSystem>(scene.getEcs(), dispatcher);
+  platformSystem = std::make_unique<systems::PlatformSystem>(scene.getEcs(), dispatcher,joltBodyInterface);
+
   InitialiseAssets();
 }
 
@@ -242,6 +249,112 @@ void TestGame::InitWorld() {
           .particleColor = settings::Particle::Color,
           .maxParticles = settings::Particle::MaxParticles,
       });
+  //Test Door
+  auto doorEntity = scene.createEntity("Door");
+  auto& doorTransform = doorEntity.addComponent<components::Transform>();
+  doorTransform.getLocalMut().SetPosition({0, 0, 0}).SetScale({1, 2, 0.1f});
+  doorEntity.addComponent<components::DoorComponent>(components::DoorComponent{
+      .state = components::DoorState::Inactive,
+      .hasPower = false,   
+      .puzzleSolved = false,
+      .isExitDoor = true,
+      .PlayerIndex = 0,
+      .powerSignalID = 0,
+      .solveSignalID = -1,
+
+  });
+  doorEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  doorEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.8f, 0.4f, 0.1f, 1.0f));
+  doorEntity.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings doorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
+  ShapeSettings::ShapeResult doorShapeResult = doorShapeSettings.Create();
+  ShapeRefC doorShape = doorShapeResult.Get();
+
+  BodyCreationSettings doorSettings(doorShape, RVec3(0, 1.0f, -5.0f), Quat::sIdentity(),
+                                    EMotionType::Static, Layers::NON_MOVING);
+  doorSettings.mIsSensor = true;
+
+  Body* doorBody = bodyInterface->CreateBody(doorSettings);
+  bodyInterface->AddBody(doorBody->GetID(), EActivation::DontActivate);
+  doorEntity.addComponent<JPH::BodyID>(doorBody->GetID());
+  
+  //Test Button
+  auto buttonEntity = scene.createEntity("Button");
+  auto& buttonTransform = buttonEntity.addComponent<components::Transform>();
+  buttonTransform.getLocalMut()
+      .SetPosition({-3, 0.5f, -3})
+      .SetScale({0.5f, 0.2f, 0.5f});
+  buttonEntity.addComponent<components::ButtonComponent>(
+      components::ButtonComponent{
+          .state = components::ButtonState::Inactive,
+          .signalID = 0,
+          .isRepeatable = false,
+          .isPressed = false,
+      });
+  buttonEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  buttonEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
+  buttonEntity.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings buttonShapeSettings(Vec3(0.25f, 0.1f, 0.25f));
+  ShapeSettings::ShapeResult buttonShapeResult = buttonShapeSettings.Create();
+  ShapeRefC buttonShape = buttonShapeResult.Get();
+
+  BodyCreationSettings buttonSettings(buttonShape, RVec3(-3, 0.5f, -3), Quat::sIdentity(), EMotionType::Static,
+                                      Layers::NON_MOVING);
+  buttonSettings.mIsSensor = true;
+
+  Body* buttonBody = bodyInterface->CreateBody(buttonSettings);
+  bodyInterface->AddBody(buttonBody->GetID(), EActivation::DontActivate);
+  buttonEntity.addComponent<JPH::BodyID>(buttonBody->GetID());
+
+  //Test Moving Platform
+  auto platformEntity = scene.createEntity("MovingPlatform");
+  auto& platformTransform = platformEntity.addComponent<components::Transform>();
+  platformTransform.getLocalMut().SetPosition({4, 2, 0}).SetScale({4, 0.1f, 4});
+  platformEntity.addComponent<components::PlatformComponent>(components::PlatformComponent{
+      .state = components::PlatformState::Active,
+      .currentPosition = {4, 2, 0},
+      .speed = 0.5f,
+      .startPos = {4, 0, 0},
+      .endPos = {4, 8, 0},
+      .progress = 1.0f,
+      .movingToEnd = false,
+      .hasPower = true,
+      .puzzleSolved = false,
+      .powerSignalID = 0,
+      .solveSignalID = -1,
+  });
+  platformEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  platformEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.8f, 0.4f, 0.1f, 1.0f));
+  platformEntity.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings platformShapeSettings(Vec3(2.0f, 0.05f, 2.0f));
+  ShapeSettings::ShapeResult platformShapeResult = platformShapeSettings.Create();
+  ShapeRefC platformShape = platformShapeResult.Get();
+
+  BodyCreationSettings platformSettings(platformShape, RVec3(4, 2, 0), Quat::sIdentity(),
+                                        EMotionType::Kinematic, Layers::MOVING);
+  platformSettings.mIsSensor = false;
+
+  Body* platformBody = bodyInterface->CreateBody(platformSettings);
+  bodyInterface->AddBody(platformBody->GetID(), EActivation::DontActivate);
+  platformEntity.addComponent<JPH::BodyID>(platformBody->GetID());
+
+  // Test Pressure Plate
+
+
+  // Test Generator
+
+  //Test Cable
+
+  //Test Key
+
+  //Test Pool
+  if (doorSystem)
+    doorSystem->BuildSignalMap();
+  if (platformSystem)
+    platformSystem->BuildSignalMap();
 
   SpawnRandomObjects();
 }
@@ -607,7 +720,18 @@ void TestGame::UpdateGame(float dt) {
   UpdateParticles(dt);
   UpdateCamera(dt);
 
+
   Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
+  //Puzzle Systems
+  if (buttonSystem) {
+    buttonSystem->Update(dt);
+  }
+  if (platformSystem) {
+    platformSystem->Update(dt);
+  }
+  if (doorSystem) {
+    doorSystem->Update(dt);
+  }
 
   // HUD
   const char* inputStr =

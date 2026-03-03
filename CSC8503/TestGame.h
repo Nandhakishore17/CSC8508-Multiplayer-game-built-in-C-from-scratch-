@@ -7,6 +7,25 @@
 #include <ecs/entity.hpp>
 #include <vector>
 
+//puzzleelements
+#include "../PuzzleElements/Components/DoorComponent.h"
+#include "../PuzzleElements/Events/PuzzleEvents.h"
+#include "../PuzzleElements/Systems/DoorSystem.h"
+#include "../PuzzleElements/Components/ButtonComponent.h"
+#include "../PuzzleElements/Systems/ButtonSystem.h"
+#include "../PuzzleElements/Components/PlatformComponent.h"
+#include "../PuzzleElements/Systems/PlatformSystem.h"
+#include "../PuzzleElements/Components/PressurePlateComponent.h"
+#include "../PuzzleElements/Systems/PressurePlateSystem.h"
+#include "../PuzzleElements/Components/KeyComponent.h"
+#include "../PuzzleElements/Systems/KeySystem.h"
+#include "../PuzzleElements/Components/PoolsComponent.h"
+#include "../PuzzleElements/Systems/PoolsSystem.h"
+#include "../PuzzleElements/Components/GeneratorComponent.h"
+#include "../PuzzleElements/Systems/GeneratorSystem.h"
+#include "../PuzzleElements/Components/CableComponent.h"
+#include "../PuzzleElements/Systems/CableSystem.h"
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -59,6 +78,12 @@ namespace NCL::CSC8503 {
 
     ecs::Entity playerEntity{};
     ecs::Entity cameraEntity{};
+
+    //puzzleElements System
+    entt::dispatcher dispatcher;
+    std::unique_ptr<systems::DoorSystem> doorSystem;
+    std::unique_ptr<systems::ButtonSystem> buttonSystem;
+    std::unique_ptr<systems::PlatformSystem> platformSystem;
 
     // Input state
     enum class InputDevice { Keyboard, Gamepad };

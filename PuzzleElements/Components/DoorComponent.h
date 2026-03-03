@@ -10,7 +10,7 @@ namespace components {
     bool hasPower = false;
     bool puzzleSolved = false;
     bool isExitDoor = false;
-    int PlayerIndex = 0; // for exit doors, which player can use it(Zeta = 0,Theta = 1)
+    int PlayerIndex = -1; // for exit doors, which player can use it(Zeta = 0,Theta = 1)
     bool PlayerExited = false; // for exit doors, has the player exited through it
 
 

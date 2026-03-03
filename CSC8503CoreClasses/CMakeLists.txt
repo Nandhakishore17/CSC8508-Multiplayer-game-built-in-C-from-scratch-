@@ -153,7 +153,7 @@ target_sources(${PROJECT_NAME}
   FILE_SET HEADERS
   PRIVATE
   ${ALL_SOURCES}
-)
+ "settings/DoorSettings.h")
 add_subdirectory(enet)
 target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt enet::enet gltf::loader)
 
