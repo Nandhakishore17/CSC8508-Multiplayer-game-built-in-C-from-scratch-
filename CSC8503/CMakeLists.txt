@@ -12,13 +12,13 @@ set(Header_Files
     "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
-
+    "gui.hpp"
+    "EnemyGameObject.h"
     "ZetaComponents.h"
     "ZetaGame.h"
     "PlayerCharacter.h"
     "ZetaCharacter.h"
     "ThetaCharacter.h"
-
     "Gamepad.h"
 )
 
@@ -29,20 +29,14 @@ set(Source_Files
     "StateGameObject.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"
-
+    "gui.cpp"
+    "EnemyGameObject.cpp"
     "GameTechRendererInterface.cpp"
     "ZetaGame.cpp"
     "PlayerCharacter.cpp"
     "ZetaCharacter.cpp"
     "ThetaCharacter.cpp"
-
-    "Gamepad.cpp"
 )
-
-# Platform-specific gamepad backend
-if(WIN32)
-    list(APPEND Source_Files "Gamepad_Win32.cpp")
-endif()
 
 source_group("Headers" FILES ${Header_Files})
 source_group("Sources" FILES ${Source_Files})
@@ -62,6 +56,19 @@ target_sources(${PROJECT_NAME}
     ${Source_Files}
 )
 
+################################################################################
+# Platform-specific Gamepad Backends
+################################################################################
+
+# Only ONE backend compiled per platform
+if (WIN32)
+    target_sources(${PROJECT_NAME} PRIVATE "Gamepad_Win32.cpp")
+    target_compile_definitions(${PROJECT_NAME} PUBLIC CSC8503_GAMEPAD_XINPUT=1)
+    target_link_libraries(${PROJECT_NAME} PRIVATE Xinput)
+else()
+    target_sources(${PROJECT_NAME} PRIVATE "Gamepad.cpp")
+endif()
+
 set(ROOT_NAMESPACE CSC8503)
 
 ################################################################################
@@ -76,20 +83,9 @@ if(MSVC)
         "_WINSOCKAPI_"
         "_WINSOCK2API_"
         "_WINSOCK_DEPRECATED_NO_WARNINGS"
+        "NOMINMAX"
+        _AMD64_
     )
-endif()
-
-# Let code know XInput backend is active
-if(WIN32)
-  target_compile_definitions(${PROJECT_NAME} PUBLIC CSC8503_GAMEPAD_XINPUT=1)
-endif()
-
-if (WIN32)
-  target_compile_definitions(${PROJECT_NAME} PUBLIC
-    "NOMINMAX"
-    "WIN32_LEAN_AND_MEAN"
-    _AMD64_
-  )
 endif()
 
 ################################################################################
@@ -126,8 +122,3 @@ target_link_libraries(${PROJECT_NAME}
     imgui::imgui
     NCL::Physics
 )
-
-# Link XInput on Windows
-if(WIN32)
-  target_link_libraries(${PROJECT_NAME} PUBLIC xinput.lib)
-endif()

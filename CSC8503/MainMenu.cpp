@@ -193,10 +193,28 @@ void MainMenu::UpdateLevelSelect(float dt) {
   float buttonScale = 1.15f;
   ImGui::SetWindowFontScale(buttonScale);
 
-  // Level 1
+  // Graphic Design
   float cursorY = buttonsStartY;
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.18f, 0.55f, 0.34f, 1.0f));
+  if (CenteredButton("Graphic Design", buttonSize, centerX)) {
+    currentState = GameState::GraphicDesign;
+  }
+  PopButtonStyle();
+
+  // Character Design
+  cursorY += buttonSize.y + spacing;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
+  if (CenteredButton("Character Design", buttonSize, centerX)) {
+    currentState = GameState::CharacterDesign;
+  }
+  PopButtonStyle();
+
+  // Level 1
+  cursorY += buttonSize.y + spacing;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.45f, 0.25f, 0.60f, 1.0f));
   if (CenteredButton("Level 1", buttonSize, centerX)) {
     currentState = GameState::TestLevel1;
   }
@@ -205,9 +223,18 @@ void MainMenu::UpdateLevelSelect(float dt) {
   // Level 2
   cursorY += buttonSize.y + spacing;
   ImGui::SetCursorPosY(cursorY);
-  PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
+  PushButtonStyle(ImVec4(0.55f, 0.35f, 0.15f, 1.0f));
   if (CenteredButton("Level 2", buttonSize, centerX)) {
     currentState = GameState::TestLevel2;
+  }
+  PopButtonStyle();
+
+  // Level 3
+  cursorY += buttonSize.y + spacing;
+  ImGui::SetCursorPosY(cursorY);
+  PushButtonStyle(ImVec4(0.15f, 0.50f, 0.55f, 1.0f));
+  if (CenteredButton("Level 3", buttonSize, centerX)) {
+    currentState = GameState::TestLevel3;
   }
   PopButtonStyle();
 

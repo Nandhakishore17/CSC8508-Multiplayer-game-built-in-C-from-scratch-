@@ -20,7 +20,7 @@ namespace settings {
     inline const NCL::Maths::Vector4 FloorColor{0.2f, 0.8f, 0.2f, 1.0f};
 
     // Cube defaults
-    constexpr float CubeMass         = 1.0f;
+    constexpr float CubeMass         = 2.0f;
     constexpr float CubeGravityScale = 1.0f;
     constexpr float CubeFriction     = 5.0f;
     constexpr float CubeRestitution  = 0.4f;
@@ -29,7 +29,7 @@ namespace settings {
     constexpr float SphereMass         = 1.0f;
     constexpr float SphereGravityScale = 1.0f;
     constexpr float SphereFriction     = 5.0f;
-    constexpr float SphereRestitution  = 0.4f;
+    constexpr float SphereRestitution  = 1.0f;
 
     // Player
     constexpr float PlayerMeshSize    = 1.0f;
@@ -48,8 +48,10 @@ namespace settings {
     // Mixed grid world
     constexpr int   GridRows    = 10;
     constexpr int   GridCols    = 10;
+    constexpr int   GridLayers  = 3;
     constexpr float RowSpacing  = 3.5f;
     constexpr float ColSpacing  = 3.5f;
+    constexpr float LayerSpacing = 5.0f;
     constexpr float SpawnHeight = 10.0f;
     constexpr float SphereRadius = 1.0f;
     constexpr float CubeDimension = 1.0f;

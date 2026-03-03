@@ -31,7 +31,7 @@ namespace Layers {
 
 ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                                JPH::BodyInterface& bi,
-                               const NCL::Rendering::Mesh& capsuleMesh)
+                               const NCL::Rendering::Mesh& capsuleMesh, const Vector2& position)
     : PlayerCharacter(scene, physics, bi) {
   // Configure base-class fields
   health = settings::Theta::MaxHealth;
@@ -46,7 +46,7 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity = scene.createEntity("Theta");
   auto& t = entity.addComponent<components::Transform>();
   t.getLocalMut()
-      .SetPosition({3.0f, settings::Theta::GroundY, 0})
+      .SetPosition({position.x, settings::Theta::GroundY, position.y})
       .SetScale({settings::Theta::ScaleX, settings::Theta::ScaleY,
                  settings::Theta::ScaleZ});
   entity.addComponent<Rendering::Mesh>(capsuleMesh);
@@ -57,7 +57,7 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   BodyCreationSettings bodySettings(
       new CapsuleShape(settings::Theta::CapsuleHalfHeight,
                        settings::Theta::CapsuleRadius),
-      RVec3(3.0f, settings::Theta::GroundY, 0),
+      RVec3(position.x, settings::Theta::GroundY, position.y),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
   bodySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
