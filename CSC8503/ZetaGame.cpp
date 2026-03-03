@@ -233,15 +233,13 @@ void ZetaGame::InitWorld() {
   bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
   floorEntity.addComponent<JPH::BodyID>(floor->GetID());
 
-  // Spawn characters via OOP classes
-  zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-                                         capsuleMesh, sphereMesh, Vector2{-12.5f, -10.0f});
-  theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface,
-                                           capsuleMesh, Vector2{12.5f, -5.0f});
   if (mode != HostingMode::Join) {
+      zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, sphereMesh, Vector2{-12.5f, -10.0f});
+      theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
       activeCharacter = zeta.get();
   }
   else {
+      theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
       activeCharacter = theta.get();
   }
 

@@ -148,6 +148,22 @@ public:
 				const EntityData& data = worldPacket->entities[i];
 
 				std::string entityName(data.entityName, data.nameLength);
+
+				ecs::Entity existingEntity = FindEntityByName(entityName);
+				if (existingEntity.isValid()) {
+					if (!existingEntity.hasAllComponents<components::NetworkObj>()) {
+						existingEntity.addComponent<components::NetworkObj>(data.networkID);
+					} else {
+						existingEntity.getComponents<components::NetworkObj>().networkID = data.networkID;
+					}
+					auto& netObj = existingEntity.getComponents<components::NetworkObj>();
+					netObj.lastFullState.position = data.position;
+					netObj.lastFullState.orientation = data.orientation;
+					netObj.lastFullState.stateID = 0;
+					std::cout << "CLIENT: Skipped duplicate entity '" << entityName << "', assigned networkID " << data.networkID << std::endl;
+					continue;
+				}
+
 				ecs::Entity newEntity = clientScene.createEntity(entityName);
 
 				newEntity.addComponent<components::NetworkObj>(data.networkID);
@@ -187,6 +203,18 @@ protected:
 	NCL::Scene& clientScene;
 	bool receivedSnapshot = false;
 	EntityCreatedCallback onEntityCreated;
+
+	ecs::Entity FindEntityByName(const std::string& name) {
+		auto& registry = clientScene.getEcs();
+		auto view = registry.view<components::Name>();
+		for (auto enttEntity : view) {
+			ecs::Entity entity(enttEntity, registry);
+			if (entity.getComponents<components::Name>().name == name) {
+				return entity;
+			}
+		}
+		return ecs::Entity{};
+	}
 };
 
 class StringPacketReceiver : public PacketReceiver {
