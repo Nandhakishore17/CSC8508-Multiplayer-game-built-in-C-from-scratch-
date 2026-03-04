@@ -132,6 +132,41 @@ void ZetaCharacter::HandleInput(float dt) {
   }
 }
 
+void ZetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) {
+    if (!entity.isValid())
+        return;
+
+    float len = sqrtf(moveX * moveX + moveZ * moveZ);
+    if (len > 1.0f) {
+        moveX /= len;
+        moveZ /= len;
+    }
+    ApplyMovement(moveX, moveZ, moveSpeed);
+
+    if (grounded) {
+        jumpCount = 0;
+    }
+
+    bool jumpEdge = jump && !jumpKeyWasDown;
+    jumpKeyWasDown = jump;
+
+    if (jumpEdge && jumpCount < maxJumps) {
+        if (jumpCount > 0) {
+            JPH::Vec3 v = bodyInterface.GetLinearVelocity(bodyID);
+            bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3(v.GetX(), 0.0f, v.GetZ()));
+        }
+        PerformJump(jumpImpulse);
+        jumpCount++;
+    }
+
+    if (actionF) {
+        FireZap(moveX, moveZ);
+    }
+
+    if (actionQ) {
+        CheckCableTeleport();
+    }
+}
 // ── Update ─────────────────────────────────────────────────────────────────
 
 void ZetaCharacter::Update(float dt) {

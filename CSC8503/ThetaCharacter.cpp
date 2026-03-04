@@ -142,6 +142,59 @@ void ThetaCharacter::HandleInput(float dt) {
   }
 }
 
+void ThetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) {
+    if (!entity.isValid())
+        return;
+
+    if (actionQ && !lockdownKeyWasDown) {
+        isLockedDown = !isLockedDown;
+        if (isLockedDown) {
+            bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3(0, 0, 0));
+            bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Kinematic,
+                JPH::EActivation::DontActivate);
+        }
+        else {
+            bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Dynamic,
+                JPH::EActivation::Activate);
+        }
+    }
+    lockdownKeyWasDown = actionQ;
+
+    if (isLockedDown)
+        return;
+
+    bool jumpEdge = jump && !jumpKeyWasDown;
+    jumpKeyWasDown = jump;
+
+    bool slamPressed = actionF && !slamKeyWasDown;
+    slamKeyWasDown = actionF;
+
+    prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
+
+    float len = sqrtf(moveX * moveX + moveZ * moveZ);
+    if (len > 1.0f) {
+        moveX /= len;
+        moveZ /= len;
+    }
+
+    ApplyMovement(moveX, moveZ, moveSpeed);
+
+    if (jumpEdge && grounded) {
+        PerformJump(jumpImpulse);
+    }
+
+    if (slamPressed && !grounded) {
+        slamActivated = true;
+        bodyInterface.AddImpulse(bodyID,
+            JPH::Vec3(0, -settings::Theta::SlamImpulse, 0));
+    }
+
+    if (grounded && slamActivated) {
+        slamActivated = false;
+        PerformGroundSlam();
+    }
+}
+
 // ── Update ─────────────────────────────────────────────────────────────────
 
 void ThetaCharacter::Update(float dt) {
