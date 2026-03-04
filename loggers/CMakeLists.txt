@@ -10,11 +10,11 @@ target_sources(loggers
   PUBLIC
   FILE_SET HEADERS
   PRIVATE
+    ecs-logger.cpp
+    gltf-logger.cpp
     net-logger.cpp
     phys-logger.cpp
     ncl-logger.cpp
-    ecs-logger.cpp
-    gltf-logger.cpp
 )
 
 include(spdlog)

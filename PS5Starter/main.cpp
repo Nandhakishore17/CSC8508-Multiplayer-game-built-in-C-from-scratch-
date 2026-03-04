@@ -103,7 +103,7 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-  Renderer renderer{window, scene, rendererInfo};
+  NCL::Rendering::Renderer renderer{window, scene, rendererInfo};
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
@@ -138,9 +138,13 @@ int main() {
         menu.ReturnToMainMenu();
       } else if (state == GameState::ModeSelect) {
         menu.ReturnToMainMenu();
+      } else if (state == GameState::MultiplayerLobby) {
+        menu.ReturnToMainMenu();
       } else if (state == GameState::TypeName) {
         menu.ReturnToMainMenu();
       } else if (state == GameState::SelectCharacter) {
+        menu.ReturnToMainMenu();
+      } else if (state == GameState::WaitingRoom) {
         menu.ReturnToMainMenu();
       }
     }
@@ -168,10 +172,17 @@ int main() {
       testGame.reset();
       zetaGame.reset();
       menu.UpdateModeSelect(dt);
+    } else if (state == GameState::MultiplayerLobby) {
+      game.reset();
+      testGame.reset();
+      zetaGame.reset();
+      menu.UpdateMultiplayerLobby(dt);
     } else if (state == GameState::TypeName) {
       menu.UpdateTypeName(dt);
     } else if (state == GameState::SelectCharacter) {
       menu.UpdateSelectCharacter(dt);
+    } else if (state == GameState::WaitingRoom) {
+      menu.UpdateWaitingRoom(dt);
     } else if (state == GameState::Paused) {
       // Game is paused: render the scene but don't update game logic
       menu.UpdatePauseMenu(dt);
