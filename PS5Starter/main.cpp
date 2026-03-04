@@ -103,7 +103,7 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-  Renderer renderer{window, scene, rendererInfo};
+  NCL::Rendering::Renderer renderer{window, scene, rendererInfo};
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
