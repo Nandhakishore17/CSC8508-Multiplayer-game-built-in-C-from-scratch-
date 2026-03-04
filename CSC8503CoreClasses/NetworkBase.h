@@ -13,6 +13,7 @@ enum BasicNetworkMessages {
 	Delta_State,	//1 byte per channel since the last state
 	Full_State,		//Full transform etc
 	Received_State, //received from a client, informs that its received packet n
+	Client_State,
 	Player_Connected,
 	Player_Disconnected,
 	Shutdown
