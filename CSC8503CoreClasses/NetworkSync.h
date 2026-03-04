@@ -12,6 +12,7 @@
 #include "GameClient.h"
 #include "scene.hpp"
 
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -28,6 +29,10 @@
 #include <optional>
 #include <atomic>
 #include <thread>
+
+namespace NCL::CSC8503 {
+	class PlayerCharacter;
+}
 
 struct FullPacket : public GamePacket {
 	int	objectID;
@@ -64,7 +69,8 @@ struct ClientPacket : public GamePacket {
 	//7 = E or Q, Zeta:CableTeleport,Theta:Lockdown
 
 	ClientPacket() {
-		size = sizeof(ClientPacket);
+		type = Client_State;
+		size = sizeof(ClientPacket) - sizeof(GamePacket);
 	}
 };
 
@@ -254,20 +260,38 @@ protected:
 
 class FullPacketReceiver : public PacketReceiver {
 public:
-	FullPacketReceiver(std::string name) { this->name = name; }
+	FullPacketReceiver(std::string name, NCL::Scene& scene) : name(name), scene(scene) {}
 
-	void ReceivePacket(int type, GamePacket* payload, int source) {
-		if (type == Full_State) {
-			FullPacket* fullPacket = (FullPacket*)payload;
-			latestID = fullPacket->fullState.stateID;
-		}
-	}
+	void ReceivePacket(int type, GamePacket* payload, int source);
 
 	int GetState() { return latestID; };
 
 protected:
 	std::string name;
+	NCL::Scene& scene;
 	int latestID = 0;
+};
+
+class ClientPacketReceiver : public PacketReceiver {
+public:
+	using InputApplyCallback = std::function<void(int peerID, const ClientPacket& packet)>;
+
+	ClientPacketReceiver(std::string name) : name(name) {}
+
+	void SetInputCallback(InputApplyCallback cb) { onInputReceived = std::move(cb); }
+
+	void ReceivePacket(int type, GamePacket* payload, int source) override {
+		if (type == Client_State) {
+			ClientPacket* clientPacket = (ClientPacket*)payload;
+			if (onInputReceived) {
+				onInputReceived(source, *clientPacket);
+			}
+		}
+	}
+
+protected:
+	std::string name;
+	InputApplyCallback onInputReceived;
 };
 
 class GameClientWrapper {
@@ -323,9 +347,12 @@ public:
 	int ReturnAck(int player) { return highestAck[player]; };
 	int GetPacketID() { return highestPacketID; };
 	void IteratePacketID() { highestPacketID++; };
+	void SetCallback(ClientPacketReceiver::InputApplyCallback input) { clientPacketReceiver->SetInputCallback(input); }
+
 protected:
 	int port;
 	std::unique_ptr<NCL::CSC8503::GameServer> server;
+	std::unique_ptr<ClientPacketReceiver> clientPacketReceiver;
 	std::unique_ptr<StringPacketReceiver> strPacketReceiver;
 	int highestPacketID;
 	vector<int> highestAck; // 0 - client 1, 1 - client 2
@@ -371,6 +398,11 @@ public:
 
 	bool IsConnected() const;
 
+	void SetPlayerCharacters(NCL::CSC8503::PlayerCharacter* hostChar, NCL::CSC8503::PlayerCharacter* clientChar) {
+		hostCharacter = hostChar;
+		clientCharacter = clientChar;
+	}
+
 	void Update(float dt, InputTracker inputList);
 protected:
 	std::unique_ptr<GameServerWrapper> Gserver;
@@ -380,6 +412,9 @@ protected:
 
 	NCL::Scene& scene;
 	JPH::PhysicsSystem& physics;
+
+	NCL::CSC8503::PlayerCharacter* hostCharacter = nullptr;
+	NCL::CSC8503::PlayerCharacter* clientCharacter = nullptr;
 
 	int lastClientCount = 0;
 };

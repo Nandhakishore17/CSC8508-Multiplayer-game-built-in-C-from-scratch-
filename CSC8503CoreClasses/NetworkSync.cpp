@@ -12,6 +12,8 @@
 #include "../NCLCoreClasses/Vector.h"
 #include "../NCLCoreClasses/Quaternion.h"
 
+#include "../CSC8503/PlayerCharacter.h"
+
 using namespace NCL;
 using namespace CSC8503;
 using namespace NCL::Maths;
@@ -23,13 +25,14 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 	client(),
 	clientID(clientID),
 	strPacketReceiver(new StringPacketReceiver(name)),
-	fullPcktReceiver(new FullPacketReceiver(name)),
+	fullPcktReceiver(new FullPacketReceiver(name, scene)),
 	shutdownReceiver(new ShutdownPacketReceiver(name)),
 	scene(scene),
 	wrldReceiver(new WorldDataReceiver(scene))
 {
 	client.RegisterPacketHandler(String_Message, strPacketReceiver);
 	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
+	client.RegisterPacketHandler(Delta_State, fullPcktReceiver);
 	client.RegisterPacketHandler(Shutdown, shutdownReceiver);
 	client.RegisterPacketHandler(Hello, wrldReceiver);
 	latestPacketID = 0;
@@ -72,10 +75,12 @@ GameServerWrapper::GameServerWrapper(std::string name)
 	: port(NetworkBase::GetDefaultPort()),
 	server(std::make_unique<NCL::CSC8503::GameServer>(port, 2)),
 	strPacketReceiver(new StringPacketReceiver(name)),
+	clientPacketReceiver(new ClientPacketReceiver(name)),
 	highestAck(2,0),
 	highestPacketID(0)
 {
 	server->RegisterPacketHandler(String_Message, strPacketReceiver.get());
+	server->RegisterPacketHandler(Client_State, clientPacketReceiver.get());
 }
 
 void GameServerWrapper::Update() { server->UpdateServer(); }
@@ -126,6 +131,38 @@ const std::string& StringPacketReceiver::returnToken(std::vector<std::string>& t
 	}
 	static const std::string empty_string("");
 	return empty_string;
+}
+
+void FullPacketReceiver::ReceivePacket(int type, GamePacket* payload, int source) {
+	if (type == Full_State) {
+		FullPacket* fullPacket = (FullPacket*)payload;
+		latestID = fullPacket->fullState.stateID;
+
+		auto& registry = scene.getEcs();
+		auto view = registry.view<components::NetworkObj>();
+		for (auto enttEntity : view) {
+			ecs::Entity entity(enttEntity, registry);
+			auto& netObj = entity.getComponents<components::NetworkObj>();
+			if (netObj.networkID == fullPacket->objectID) {
+				NetworkSync::ReadPacket(entity, *payload);
+				break;
+			}
+		}
+	}
+	else if (type == Delta_State) {
+		DeltaPacket* deltaPacket = (DeltaPacket*)payload;
+
+		auto& registry = scene.getEcs();
+		auto view = registry.view<components::NetworkObj>();
+		for (auto enttEntity : view) {
+			ecs::Entity entity(enttEntity, registry);
+			auto& netObj = entity.getComponents<components::NetworkObj>();
+			if (netObj.networkID == deltaPacket->objectID) {
+				NetworkSync::ReadPacket(entity, *payload);
+				break;
+			}
+		}
+	}
 }
 
 // manage packets here
@@ -305,6 +342,31 @@ NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::Physi
 		Gclient.ChangeClientID(0);
 		this->singleplayer = false;
 		lastClientCount++;
+
+		Gserver->SetCallback([this](int peerID, const ClientPacket& packet) {
+
+			if (peerID == 0) {
+				return;
+			}
+
+			if (clientCharacter == nullptr) {
+				return;
+			}
+
+			InputTracker input;
+			input.player1 = packet.buttonstates[0];
+			input.moveX = 0;
+			input.moveY = 0;
+			if (packet.buttonstates[1]) input.moveX += 1.f;
+			if (packet.buttonstates[2]) input.moveX -= 1.f;
+			if (packet.buttonstates[3]) input.moveY += 1.f;
+			if (packet.buttonstates[4]) input.moveY -= 1.f;
+			input.jump = packet.buttonstates[5];
+			input.f = packet.buttonstates[6];
+			input.q = packet.buttonstates[7];
+
+			clientCharacter->ApplyNetworkInput(input.moveX, input.moveY, input.jump, input.f, input.q);
+		});
 	}
 }
 
@@ -321,8 +383,6 @@ void NetCodeSession::BroadcastSnapshot() {
 	}
 	else {
 		for (int i = 0; i < Gserver->GetCount(); i++) { // each connected player
-			GamePacket* newPacket = nullptr;
-
 			int playerAck = Gserver->ReturnAck(i);
 			int diff = playerAck - latestServerPID;
 			int absDiff = std::abs(diff);
@@ -330,12 +390,13 @@ void NetCodeSession::BroadcastSnapshot() {
 			bool delta = (absDiff < 10);
 
 			for (auto enttEntity : view) {
+				GamePacket* newPacket = nullptr;
 				ecs::Entity entity(enttEntity, registry);
 				if (NetworkSync::WritePacket(entity, &newPacket, delta, latestServerPID)) {
 					Gserver->SendPacket(newPacket, i);
 				}
+				delete newPacket;
 			}
-			delete newPacket;
 		}
 		Gserver->IteratePacketID();
 	}
@@ -494,5 +555,7 @@ void NetCodeSession::Update(float dt,InputTracker inputList) {
 		BroadcastSnapshot();
 	}
 	Gclient.Update();
-	UpdateAsClient(dt, inputList);
+	if (!runningServer) {
+		UpdateAsClient(dt, inputList);
+	}
 }
