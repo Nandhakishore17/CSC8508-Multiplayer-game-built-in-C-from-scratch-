@@ -1,5 +1,7 @@
 #pragma once
 
+#include "defs.hpp"
+
 #ifndef _PS5
 #include <spdlog/spdlog.h>
 #else
@@ -7,10 +9,10 @@
 #endif
 
 #ifndef ECS_LOG_LEVEL
-#define ECS_LOG_LEVEL SPDLOG_ACTIVE_LEVEL
+#define ECS_LOG_LEVEL ACTIVE_LOG_LEVEL
 #endif
 
-#if ECS_LOG_LEVEL <= SPDLOG_LEVEL_TRACE
+#if ECS_LOG_LEVEL <= LOG_LEVEL_TRACE
 #ifdef _PS5
 #define ECS_TRACE(...)                                                         \
   NCL::utils::log("ECS", "T", __FILE__, __LINE__, __VA_ARGS__)
@@ -23,7 +25,7 @@
 #define ECS_TRACE(...) (void)0
 #endif
 
-#if ECS_LOG_LEVEL <= SPDLOG_LEVEL_DEBUG
+#if ECS_LOG_LEVEL <= LOG_LEVEL_DEBUG
 #ifdef _PS5
 #define ECS_DEBUG(...)                                                         \
   NCL::utils::log("ECS", "D", __FILE__, __LINE__, __VA_ARGS__)
@@ -36,7 +38,7 @@
 #define ECS_DEBUG(...) (void)0
 #endif
 
-#if ECS_LOG_LEVEL <= SPDLOG_LEVEL_INFO
+#if ECS_LOG_LEVEL <= LOG_LEVEL_INFO
 #ifdef _PS5
 #define ECS_INFO(...)                                                          \
   NCL::utils::log("ECS", "I", __FILE__, __LINE__, __VA_ARGS__)
@@ -49,7 +51,7 @@
 #define ECS_INFO(...) (void)0
 #endif
 
-#if ECS_LOG_LEVEL <= SPDLOG_LEVEL_WARN
+#if ECS_LOG_LEVEL <= LOG_LEVEL_WARN
 #ifdef _PS5
 #define ECS_WARN(...)                                                          \
   NCL::utils::log("ECS", "W", __FILE__, __LINE__, __VA_ARGS__)
@@ -62,7 +64,7 @@
 #define ECS_WARN(...) (void)0
 #endif
 
-#if ECS_LOG_LEVEL <= SPDLOG_LEVEL_ERROR
+#if ECS_LOG_LEVEL <= LOG_LEVEL_ERROR
 #ifdef _PS5
 #define ECS_ERROR(...)                                                         \
   NCL::utils::log("ECS", "E", __FILE__, __LINE__, __VA_ARGS__)
@@ -75,7 +77,7 @@
 #define ECS_ERROR(...) (void)0
 #endif
 
-#if ECS_LOG_LEVEL <= SPDLOG_LEVEL_CRITICAL
+#if ECS_LOG_LEVEL <= LOG_LEVEL_CRITICAL
 #ifdef _PS5
 #define ECS_CRITICAL(...)                                                      \
   NCL::utils::log("ECS", "C", __FILE__, __LINE__, __VA_ARGS__)

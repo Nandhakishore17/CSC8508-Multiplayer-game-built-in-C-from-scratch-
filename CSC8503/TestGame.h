@@ -3,9 +3,11 @@
 #include "GameTechRendererInterface.h"
 #include "Shader.h"
 #include "scene.hpp"
+#include "EnemyGameObject.h"
 
 #include <ecs/entity.hpp>
 #include <vector>
+#include <memory>
 
 #include <Jolt/Jolt.h>
 
@@ -33,6 +35,7 @@ namespace NCL::CSC8503 {
     void InitialiseAssets();
     void InitWorld();
     void SpawnRandomObjects();
+    void SpawnEnemies();
 
     void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
@@ -59,6 +62,9 @@ namespace NCL::CSC8503 {
 
     ecs::Entity playerEntity{};
     ecs::Entity cameraEntity{};
+
+    // Enemy system
+    std::unique_ptr<EnemySystem> enemySystem;
 
     // Input state
     enum class InputDevice { Keyboard, Gamepad };

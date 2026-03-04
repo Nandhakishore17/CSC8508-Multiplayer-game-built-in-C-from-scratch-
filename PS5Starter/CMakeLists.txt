@@ -80,20 +80,24 @@ if(PS5)
   ${COMPILE_ASSET_ROOT}Shaders/PSSL/*.pssl
   )
   source_group("Shader Files" FILES ${ALL_SHADERS})
+  message("Found shader files:")
+  message("${ALL_SHADERS}")
 
   # Set the tool and GenerateHeader on PSSL files in ${PSSL_SHADERS}
   set_property(SOURCE ${ALL_SHADERS} PROPERTY VS_TOOL_OVERRIDE WavePsslc)
-  set_property(SOURCE ${ALL_SHADERS} PROPERTY VS_SETTINGS "GenerateHeader=false")
-  set_property(SOURCE ${ALL_SHADERS} PROPERTY VS_SETTINGS "OutputFileName=${COMPILE_ASSET_ROOT}Shaders/PSSL/%(FileName).ags")
+  set_property(SOURCE ${ALL_SHADERS} PROPERTY VS_SETTINGS "Embed=true" "OutputFileName=${COMPILE_ASSET_ROOT}Shaders/PSSL/%(FileName).ags" "$<$<CONFIG:DEBUG>:Optimization=Od>" "$<$<CONFIG:DEBUG>:SymbolCacheFile=true>")
   set_property(SOURCE ${ALL_SHADERS} PROPERTY OUTPUT_NAME "$(Test)%(FileName).ags")
 
 
   # Set FileType to Document for all files using the WavePsslc tool
   set_property(TARGET PS5Starter PROPERTY VS_SOURCE_SETTINGS_WavePsslc "FileType=Document")
 
-  add_custom_target(
+  add_library(
     Shaders
+    STATIC
+    ${ALL_SHADERS}
   )
+  set_target_properties(Shaders PROPERTIES LINKER_LANGUAGE WavePsslc)
 
   foreach (file ${ALL_TEXTURES})
     get_filename_component(file_name ${file} NAME)
@@ -125,13 +129,13 @@ if(PS5)
   )
 
   add_dependencies(${PROJECT_NAME}
-    Shaders
     Textures
   )
 
   target_link_libraries(${PROJECT_NAME}
   PRIVATE
         PS5::Core
+        Shaders
   )
 else()
   target_link_libraries(${PROJECT_NAME}

@@ -10,22 +10,25 @@ License: MIT (see LICENSE file at the top of the source tree)
 
 #include <agc.h>
 
-namespace NCL::PS5 {
-	class MemoryAllocator;
-	class AGCShader : public NCL::Rendering::Shader {
-	public:
-		AGCShader(const std::string&filename, MemoryAllocator& a);
+namespace NCL {
+  namespace PS5 {
+    class MemoryAllocator;
+    class AGCShader : public NCL::Rendering::Shader {
+    public:
+      AGCShader() = default;
+      AGCShader(const std::string& filename);
 
-		void ReloadShader() override;
+      void ReloadShader() override;
 
-		const sce::Agc::Shader* GetAGCPointer() const {
-			return binary;
-		}
+      const sce::Agc::Shader* GetAGCPointer() const { return binary; }
 
-	protected:
+      bool isValid() const { return binary != nullptr; }
 
-		uint8_t* allocation = nullptr;
-		sce::Agc::Shader* binary = nullptr;
-	private:
-	};
-}
+    protected:
+      uint8_t* allocation = nullptr;
+      sce::Agc::Shader* binary = nullptr;
+
+    private:
+    };
+  } // namespace PS5
+} // namespace NCL

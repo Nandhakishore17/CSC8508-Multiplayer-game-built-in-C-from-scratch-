@@ -14,36 +14,8 @@ using namespace Rendering;
 using namespace CSC8503;
 using namespace PS5;
 
-const int SHADOW_SIZE = 8192;
-const int FRAMES_IN_FLIGHT = 2;
-
-const int BINDLESS_TEX_COUNT = 128;
-const int BINDLESS_BUFFER_COUNT = 128;
-
-const size_t LINE_STRIDE = sizeof(Vector4) + sizeof(Vector4);
-const size_t TEXT_STRIDE = sizeof(Vector2) + sizeof(Vector2) + sizeof(Vector4);
-
 GameTechAGCRenderer::GameTechAGCRenderer(GameWorld& world)
     : AGCRenderer(*Window::GetWindow()), gameWorld(world) {
-  SceError error = SCE_OK;
-  bindlessTextures = (sce::Agc::Core::Texture*)allocator.Allocate(
-      BINDLESS_TEX_COUNT * sizeof(sce::Agc::Core::Texture),
-      sce::Agc::Alignment::kBuffer);
-  sce::Agc::Core::BufferSpec texSpec;
-  texSpec.initAsRegularBuffer(bindlessTextures, sizeof(sce::Agc::Core::Texture),
-                              BINDLESS_TEX_COUNT);
-  error = sce::Agc::Core::initialize(&textureBuffer, &texSpec);
-
-  bindlessBuffers = (sce::Agc::Core::Buffer*)allocator.Allocate(
-      BINDLESS_BUFFER_COUNT * sizeof(sce::Agc::Core::Buffer),
-      sce::Agc::Alignment::kBuffer);
-  sce::Agc::Core::BufferSpec buffSpec;
-  buffSpec.initAsRegularBuffer(bindlessBuffers, sizeof(sce::Agc::Core::Buffer),
-                               BINDLESS_BUFFER_COUNT);
-  error = sce::Agc::Core::initialize(&arrayBuffer, &buffSpec);
-  bufferCount =
-      1; // We skip over index 0, makes some selection logic easier later
-
   defaultTexture = LoadTexture("doge.png");
   skyboxTexture = LoadTexture("Skybox.dds");
 
@@ -93,11 +65,6 @@ GameTechAGCRenderer::GameTechAGCRenderer(GameWorld& world)
   shadowTarget = CreateDepthBufferTarget(SHADOW_SIZE, SHADOW_SIZE);
   shadowMap = CreateFrameBufferTextureSlot("Shadowmap");
 
-  screenTarget =
-      CreateColourBufferTarget(Window::GetWindow()->GetScreenSize().x,
-                               Window::GetWindow()->GetScreenSize().y, true);
-  screenTex = CreateFrameBufferTextureSlot("Screen");
-
   error =
       sce::Agc::Core::translate(screenTex->GetAGCPointer(), &screenTarget,
                                 sce::Agc::Core::RenderTargetComponent::kData);
@@ -124,18 +91,6 @@ Mesh* GameTechAGCRenderer::LoadMesh(const std::string& name) {
   m->UploadToGPU(this);
 
   return m;
-}
-
-NCL::PS5::AGCTexture*
-GameTechAGCRenderer::CreateFrameBufferTextureSlot(const std::string& name) {
-  uint32_t index = textureMap.size();
-  AGCTexture* t = new AGCTexture(allocator);
-
-  textureMap.insert({name, t});
-  t->SetAssetID(index);
-  bindlessTextures[t->GetAssetID()] = *t->GetAGCPointer();
-
-  return t;
 }
 
 SharedTexture GameTechAGCRenderer::LoadTexture(const std::string& name) {
