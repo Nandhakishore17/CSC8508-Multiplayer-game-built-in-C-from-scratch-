@@ -161,288 +161,37 @@ void TestGame::InitialiseAssets() {
   InitWorld();
 }
 
-void TestGame::InitWorld() {
-  scene.clear();
-  particles.clear();
-  physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
+void TestGame::InitWorld() { InitLevel_1(); }
 
-  bodyInterface = &physics.GetBodyInterface();
-
-  // Camera
-  cameraEntity = scene.createEntity("Camera");
-  auto& camTransform = cameraEntity.addComponent<components::Transform>();
-  camTransform.getLocalMut()
-      .SetPosition({settings::World::CameraStartX,
-                    settings::World::CameraStartY,
-                    settings::World::CameraStartZ})
-      .SetOrientation(Quaternion::AxisAngleToQuaterion(
-          Vector3(1, 0, 0), settings::World::CameraStartPitch));
-  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
-      components::PerspectiveCamera::Params{
-          .fov = settings::World::CameraFov,
-          .aspect = Window::GetWindow()->GetScreenAspect(),
-      });
-  camComp.setSkybox(skybox);
-
-  // Directional light (sun)
-  auto lightEntity = scene.createEntity("DirectionalLight");
-  lightEntity.addComponent<components::DirectionalLight>(
-      components::DirectionalLight{
-          .direction = settings::World::LightDirection,
-          .color = settings::World::LightColor,
-          .intensity = settings::World::LightIntensity,
-      });
-
-  // White ground plane
-  auto floorEntity = scene.createEntity("Floor");
-  auto& floorTransform = floorEntity.addComponent<components::Transform>();
-  floorTransform.getLocalMut()
-      .SetPosition({0, settings::World::FloorPosY, 0})
-      .SetScale({settings::World::FloorScaleX, settings::World::FloorScaleY,
-                 settings::World::FloorScaleZ});
-  floorEntity.addComponent<Rendering::Mesh>(cubeMesh);
-  floorEntity.addComponent<components::Color>(settings::World::FloorColor);
-
-  BoxShapeSettings floorShapeSettings(Vec3(
-      settings::World::FloorScaleX * 0.5f, settings::World::FloorScaleY * 0.5f,
-      settings::World::FloorScaleZ * 0.5f));
-  floorShapeSettings.SetEmbedded();
-
-  ShapeSettings::ShapeResult floorShapeResult = floorShapeSettings.Create();
-  ShapeRefC floorShape = floorShapeResult.Get();
-
-  BodyCreationSettings floorSettings(
-      floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
-
-  Body* floor = bodyInterface->CreateBody(floorSettings);
-
-  bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
-
-  floorEntity.addComponent<JPH::BodyID>(floor->GetID());
-
-  // West Walls
-  SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
-            {-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
-            10.0f, 0.5f);
-  // East Walls
-  SpawnWall({settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
-            {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
-            10.0f, 0.5f);
-  // South Walls
-  SpawnWall({-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
-            {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
-            10.0f, 0.5f);
-  // North Walls
-  SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
-            {settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
-            10.0f, 0.5f);
-  // North Middle Walls
-  SpawnWall({0, 0, settings::World::FloorHalfZ}, {0, 0, 2}, 10.0f, 0.5f);
-  // South Middle Walls
-  SpawnWall({0, 0, -settings::World::FloorHalfZ}, {0, 0, -2}, 10.0f, 0.5f);
-  // Player capsule
-  playerEntity = scene.createEntity("Player");
-  auto& pTransform = playerEntity.addComponent<components::Transform>();
-  pTransform.getLocalMut()
-      .SetPosition({20, settings::Player::GroundY, -20})
-      .SetScale({settings::Player::ScaleX, settings::Player::ScaleY,
-                 settings::Player::ScaleZ});
-  playerEntity.addComponent<Rendering::Mesh>(capsuleMesh);
-  playerEntity.addComponent<components::Color>(settings::Player::Color);
-  playerEntity.addComponent<components::PlayerTag>();
-
-  BodyCreationSettings playerSettings(
-      new CapsuleShape(0.5f, 1.0f), RVec3(20, settings::Player::GroundY, -20),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
-
-  playerSettings.mOverrideMassProperties =
-      EOverrideMassProperties::CalculateInertia;
-  playerSettings.mMassPropertiesOverride.mMass = settings::Player::Mass;
-  playerSettings.mLinearDamping = settings::Physics::LinearDamping;
-  playerSettings.mGravityFactor = settings::Player::GravityScale;
-  playerSettings.mAllowedDOFs =
-      EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
-      EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
-
-  Body* player = bodyInterface->CreateBody(playerSettings);
-
-  bodyInterface->AddBody(player->GetID(), EActivation::Activate);
-  playerEntity.addComponent<JPH::BodyID>(player->GetID());
-
-  playerEntity.addComponent<components::ParticleEmitter>(
-      components::ParticleEmitter{
-          .spawnRate = settings::Particle::SpawnRate,
-          .spawnTimer = 0.0f,
-          .particleLifetime = settings::Particle::Lifetime,
-          .particleSpeed = settings::Particle::Speed,
-          .particleSize = settings::Particle::Size,
-          .particleColor = settings::Particle::Color,
-          .maxParticles = settings::Particle::MaxParticles,
-      });
-  //ZETA Door
-  auto ZETAdoor = scene.createEntity("ZETADoor");
-  auto& ZETAdoorTransform = ZETAdoor.addComponent<components::Transform>();
-  ZETAdoorTransform.getLocalMut().SetPosition({20, 0, 20}).SetScale({1, 2, 0.1f});
-  ZETAdoor.addComponent<components::DoorComponent>(components::DoorComponent{
-      .state = components::DoorState::Inactive,
-      .hasPower = false,   
-      .puzzleSolved = false,
-      .isExitDoor = true,
-      .PlayerIndex = 0,
-      .powerSignalID = 1,
-      .solveSignalID = -1,
-
-  });
-  ZETAdoor.addComponent<Rendering::Mesh>(cubeMesh);
-  ZETAdoor.addComponent<components::Color>(NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
-  ZETAdoor.addComponent<Events::NeedsUpdateTag>();
-
-  BoxShapeSettings ZETAdoorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
-  ShapeSettings::ShapeResult ZETAdoorShapeResult = ZETAdoorShapeSettings.Create();
-  ShapeRefC ZETAdoorShape = ZETAdoorShapeResult.Get();
-
-  BodyCreationSettings ZETAdoorSettings(ZETAdoorShape, RVec3(20, 1.0f, 20), Quat::sIdentity(),
-                                    EMotionType::Static, Layers::NON_MOVING);
-  ZETAdoorSettings.mIsSensor = true;
-
-  Body* ZETAdoorBody = bodyInterface->CreateBody(ZETAdoorSettings);
-  bodyInterface->AddBody(ZETAdoorBody->GetID(), EActivation::DontActivate);
-  ZETAdoor.addComponent<JPH::BodyID>(ZETAdoorBody->GetID());
-  //THETA Door
-  auto THETAdoor = scene.createEntity("THETADoor");
-  auto& THETAdoorTransform = THETAdoor.addComponent<components::Transform>();
-  THETAdoorTransform.getLocalMut()
-      .SetPosition({-20, 0, 20})
-      .SetScale({1, 2, 0.1f});
-  THETAdoor.addComponent<components::DoorComponent>(components::DoorComponent{
+void TestGame::SpawnDoors(const std::string& doorName,const Vector3& position,
+                          const Vector3& scale, const Vector3& rotation,
+                          bool isExit, bool isRepeatable, int playerID, int powerID,
+                          int signalNums,Vector4 color) {
+  auto doorEntity = scene.createEntity(doorName);
+  auto& doorTransform = doorEntity.addComponent<components::Transform>();
+  doorTransform.getLocalMut().SetPosition(position).SetScale(scale);
+  doorEntity.addComponent<components::DoorComponent>(components::DoorComponent{
       .state = components::DoorState::Inactive,
       .hasPower = false,
       .puzzleSolved = false,
-      .isExitDoor = true,
-      .PlayerIndex = 1,
-      .powerSignalID = 2,
-      .solveSignalID = -1,
-
+      .isExitDoor = isExit,
+      .isrepeatable = isRepeatable,
+      .PlayerIndex = playerID,
+      .powerSignalID = powerID,
+      .solveSignalID = signalNums,
   });
-  THETAdoor.addComponent<Rendering::Mesh>(cubeMesh);
-  THETAdoor.addComponent<components::Color>(
-      NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
-  THETAdoor.addComponent<Events::NeedsUpdateTag>();
-
-  BoxShapeSettings THETAdoorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
-  ShapeSettings::ShapeResult THETAdoorShapeResult =
-      THETAdoorShapeSettings.Create();
-  ShapeRefC THETAdoorShape = THETAdoorShapeResult.Get();
-
-  BodyCreationSettings THETAdoorSettings(THETAdoorShape, RVec3(-20, 1.0f, 20),
-                                    Quat::sIdentity(), EMotionType::Static,
-                                    Layers::NON_MOVING);
-  THETAdoorSettings.mIsSensor = true;
-
-  Body* THETAdoorBody = bodyInterface->CreateBody(THETAdoorSettings);
-  bodyInterface->AddBody(THETAdoorBody->GetID(), EActivation::DontActivate);
-  THETAdoor.addComponent<JPH::BodyID>(THETAdoorBody->GetID());
-
-  // Mid Door
-  auto MIDdoor = scene.createEntity("MIDDoor");
-  auto& MIDdoorTransform = MIDdoor.addComponent<components::Transform>();
-  MIDdoorTransform.getLocalMut()
-      .SetPosition({0, 0, 0})
-      .SetScale({1, 2, 0.1f});
-  MIDdoor.addComponent<components::DoorComponent>(components::DoorComponent{
-      .state = components::DoorState::Inactive,
-      .hasPower = false,
-      .puzzleSolved = false,
-      .isExitDoor = false,
-      .isrepeatable = false,
-      .PlayerIndex = 1,
-      .powerSignalID = 0,
-      .solveSignalID = -1,
-      .requiredSignals = 2,
-
-  });
-  MIDdoor.addComponent<Rendering::Mesh>(cubeMesh);
-  MIDdoor.addComponent<components::Color>(
-      NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
-  MIDdoor.addComponent<Events::NeedsUpdateTag>();
-
-  BoxShapeSettings MIDdoorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
-  ShapeSettings::ShapeResult MIDdoorShapeResult = MIDdoorShapeSettings.Create();
-  ShapeRefC MIDdoorShape = MIDdoorShapeResult.Get();
-
-  BodyCreationSettings MIDdoorSettings(MIDdoorShape, RVec3(0, 1.0f, 0),
-                                         Quat::sIdentity(), EMotionType::Static,
-                                         Layers::NON_MOVING);
-  MIDdoorSettings.mIsSensor = true;
-
-  Body* MIDdoorBody = bodyInterface->CreateBody(MIDdoorSettings);
-  bodyInterface->AddBody(MIDdoorBody->GetID(), EActivation::DontActivate);
-  MIDdoor.addComponent<JPH::BodyID>(MIDdoorBody->GetID());
-
-  // Test Pressure Plate
-  auto pressurePlateEntity = scene.createEntity("PressurePlate");
-  auto& pressurePlateTransform = pressurePlateEntity.addComponent<components::Transform>();
-  pressurePlateTransform.getLocalMut().SetPosition({5, 0.1f, -10}).SetScale({3, 0.2f, 3});
-  pressurePlateEntity.addComponent<components::PressurePlateComponent>(
-      components::PressurePlateComponent{
-          .state = components::PressurePlateState::Inactive,
-          .signalID = 0,
-          .weightThreshold = 1.0f,
-          .isRepeatable = true,
-          .isPressed = false,
-      });
-  pressurePlateEntity.addComponent<Rendering::Mesh>(cubeMesh);
-  pressurePlateEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f));
-  pressurePlateEntity.addComponent<Events::NeedsUpdateTag>();
-
-  BoxShapeSettings pressurePlateShapeSettings(Vec3(1.5f, 0.1f, 1.5f));
-  ShapeSettings::ShapeResult pressurePlateShapeResult = pressurePlateShapeSettings.Create();
-  ShapeRefC pressurePlateShape = pressurePlateShapeResult.Get();
-
-  BodyCreationSettings pressurePlateSettings(pressurePlateShape, RVec3(5, 0.1f, -10), Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
-  pressurePlateSettings.mIsSensor = true;
-
-  Body* pressurePlateBody = bodyInterface->CreateBody(pressurePlateSettings);
-  bodyInterface->AddBody(pressurePlateBody->GetID(), EActivation::DontActivate);
-  pressurePlateEntity.addComponent<JPH::BodyID>(pressurePlateBody->GetID());
-
-  // Test Generator
-  auto generatorEntity = scene.createEntity("Generator");
-  auto& generatorTransform = generatorEntity.addComponent<components::Transform>();
-  generatorTransform
-      .getLocalMut()
-      .SetPosition({-20, 0.5f, 10})
-      .SetScale({2.0f, 2.0f, 2.0f});
-  generatorEntity.addComponent<components::GeneratorComponent>(
-      components::GeneratorComponent{
-          .outputSignalID = 0,
-          .state = components::GeneratorState::Inactive,
-          .interactRange = 2.0f,
-          .isPowered = false
-      });
-  generatorEntity.addComponent<Rendering::Mesh>(cubeMesh);
-  generatorEntity.addComponent<components::Color>(NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f));
-  generatorEntity.addComponent<Events::NeedsUpdateTag>();
-  BoxShapeSettings generatorShapeSettings(Vec3(1.0f, 1.0f, 1.0f));
-  ShapeSettings::ShapeResult generatorShapeResult =generatorShapeSettings.Create();
-  ShapeRefC generatorShape = generatorShapeResult.Get();
-
-  BodyCreationSettings generatorSettings(generatorShape, RVec3(-20, 0.5f, 10),Quat::sIdentity(), EMotionType::Static,Layers::NON_MOVING);
-  generatorSettings.mIsSensor = true;
-
-  Body* generatorBody = bodyInterface->CreateBody(generatorSettings);
-  bodyInterface->AddBody(generatorBody->GetID(), EActivation::DontActivate);
-  generatorEntity.addComponent<JPH::BodyID>(generatorBody->GetID());
-  // Build signal maps for puzzle elements
-  if (doorSystem)
-    doorSystem->BuildSignalMap();
-  if (platformSystem)
-    platformSystem->BuildSignalMap();
-
-  //SpawnRandomObjects();
-  SpawnRandomObjects();
-  SpawnEnemies();
+  doorEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  doorEntity.addComponent<components::Color>(color);
+  doorEntity.addComponent<Events::NeedsUpdateTag>();
+  BoxShapeSettings doorShapeSettings(Vec3(0.5f * scale.x, 0.5f * scale.y, 0.05f * scale.z));
+  ShapeSettings::ShapeResult doorShapeResult = doorShapeSettings.Create();
+  ShapeRefC doorShape = doorShapeResult.Get();
+  BodyCreationSettings doorSettings(doorShape, RVec3(position.x, position.y + scale.y * 0.5f, position.z),
+                                   Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+  doorSettings.mIsSensor = true;
+  Body* doorBody = bodyInterface->CreateBody(doorSettings);
+  bodyInterface->AddBody(doorBody->GetID(), EActivation::DontActivate);
+  doorEntity.addComponent<JPH::BodyID>(doorBody->GetID());
 }
 
 void TestGame::SpawnEnemies() {
@@ -957,4 +706,302 @@ void TestGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
   bodyInterface->AddBody(wall->GetID(), EActivation::DontActivate);
 
   e.addComponent<JPH::BodyID>(wall->GetID());
+}
+
+// Levels Initialization
+void TestGame::InitLevel_1() {
+  scene.clear();
+  particles.clear();
+  physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
+
+  bodyInterface = &physics.GetBodyInterface();
+
+  // Camera
+  cameraEntity = scene.createEntity("Camera");
+  auto& camTransform = cameraEntity.addComponent<components::Transform>();
+  camTransform.getLocalMut()
+      .SetPosition({settings::World::CameraStartX,
+                    settings::World::CameraStartY,
+                    settings::World::CameraStartZ})
+      .SetOrientation(Quaternion::AxisAngleToQuaterion(
+          Vector3(1, 0, 0), settings::World::CameraStartPitch));
+  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+      components::PerspectiveCamera::Params{
+          .fov = settings::World::CameraFov,
+          .aspect = Window::GetWindow()->GetScreenAspect(),
+      });
+  camComp.setSkybox(skybox);
+
+  // Directional light (sun)
+  auto lightEntity = scene.createEntity("DirectionalLight");
+  lightEntity.addComponent<components::DirectionalLight>(
+      components::DirectionalLight{
+          .direction = settings::World::LightDirection,
+          .color = settings::World::LightColor,
+          .intensity = settings::World::LightIntensity,
+      });
+
+  // White ground plane
+  auto floorEntity = scene.createEntity("Floor");
+  auto& floorTransform = floorEntity.addComponent<components::Transform>();
+  floorTransform.getLocalMut()
+      .SetPosition({0, settings::World::FloorPosY, 0})
+      .SetScale({settings::World::FloorScaleX, settings::World::FloorScaleY,
+                 settings::World::FloorScaleZ});
+  floorEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  floorEntity.addComponent<components::Color>(settings::World::FloorColor);
+
+  BoxShapeSettings floorShapeSettings(Vec3(
+      settings::World::FloorScaleX * 0.5f, settings::World::FloorScaleY * 0.5f,
+      settings::World::FloorScaleZ * 0.5f));
+  floorShapeSettings.SetEmbedded();
+
+  ShapeSettings::ShapeResult floorShapeResult = floorShapeSettings.Create();
+  ShapeRefC floorShape = floorShapeResult.Get();
+
+  BodyCreationSettings floorSettings(
+      floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
+      EMotionType::Static, Layers::NON_MOVING);
+
+  Body* floor = bodyInterface->CreateBody(floorSettings);
+
+  bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
+
+  floorEntity.addComponent<JPH::BodyID>(floor->GetID());
+
+  // West Walls
+  SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+            {-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            10.0f, 0.5f);
+  // East Walls
+  SpawnWall({settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+            {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            10.0f, 0.5f);
+  // South Walls
+  SpawnWall({-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            10.0f, 0.5f);
+  // North Walls
+  SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+            {settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+            10.0f, 0.5f);
+  // North Middle Walls
+  SpawnWall({0, 0, settings::World::FloorHalfZ}, {0, 0, 2}, 10.0f, 0.5f);
+  // South Middle Walls
+  SpawnWall({0, 0, -settings::World::FloorHalfZ}, {0, 0, -2}, 10.0f, 0.5f);
+  // Player capsule
+  playerEntity = scene.createEntity("Player");
+  auto& pTransform = playerEntity.addComponent<components::Transform>();
+  pTransform.getLocalMut()
+      .SetPosition({20, settings::Player::GroundY, -20})
+      .SetScale({settings::Player::ScaleX, settings::Player::ScaleY,
+                 settings::Player::ScaleZ});
+  playerEntity.addComponent<Rendering::Mesh>(capsuleMesh);
+  playerEntity.addComponent<components::Color>(settings::Player::Color);
+  playerEntity.addComponent<components::PlayerTag>();
+
+  BodyCreationSettings playerSettings(
+      new CapsuleShape(0.5f, 1.0f), RVec3(20, settings::Player::GroundY, -20),
+      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+
+  playerSettings.mOverrideMassProperties =
+      EOverrideMassProperties::CalculateInertia;
+  playerSettings.mMassPropertiesOverride.mMass = settings::Player::Mass;
+  playerSettings.mLinearDamping = settings::Physics::LinearDamping;
+  playerSettings.mGravityFactor = settings::Player::GravityScale;
+  playerSettings.mAllowedDOFs =
+      EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
+      EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
+
+  Body* player = bodyInterface->CreateBody(playerSettings);
+
+  bodyInterface->AddBody(player->GetID(), EActivation::Activate);
+  playerEntity.addComponent<JPH::BodyID>(player->GetID());
+
+  playerEntity.addComponent<components::ParticleEmitter>(
+      components::ParticleEmitter{
+          .spawnRate = settings::Particle::SpawnRate,
+          .spawnTimer = 0.0f,
+          .particleLifetime = settings::Particle::Lifetime,
+          .particleSpeed = settings::Particle::Speed,
+          .particleSize = settings::Particle::Size,
+          .particleColor = settings::Particle::Color,
+          .maxParticles = settings::Particle::MaxParticles,
+      });
+  // ZETA Door
+  auto ZETAdoor = scene.createEntity("ZETADoor");
+  auto& ZETAdoorTransform = ZETAdoor.addComponent<components::Transform>();
+  ZETAdoorTransform.getLocalMut()
+      .SetPosition({20, 0, 20})
+      .SetScale({1, 2, 0.1f});
+  ZETAdoor.addComponent<components::DoorComponent>(components::DoorComponent{
+      .state = components::DoorState::Inactive,
+      .hasPower = false,
+      .puzzleSolved = false,
+      .isExitDoor = true,
+      .PlayerIndex = 0,
+      .powerSignalID = 1,
+      .solveSignalID = -1,
+
+  });
+  ZETAdoor.addComponent<Rendering::Mesh>(cubeMesh);
+  ZETAdoor.addComponent<components::Color>(
+      NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
+  ZETAdoor.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings ZETAdoorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
+  ShapeSettings::ShapeResult ZETAdoorShapeResult =
+      ZETAdoorShapeSettings.Create();
+  ShapeRefC ZETAdoorShape = ZETAdoorShapeResult.Get();
+
+  BodyCreationSettings ZETAdoorSettings(ZETAdoorShape, RVec3(20, 1.0f, 20),
+                                        Quat::sIdentity(), EMotionType::Static,
+                                        Layers::NON_MOVING);
+  ZETAdoorSettings.mIsSensor = true;
+
+  Body* ZETAdoorBody = bodyInterface->CreateBody(ZETAdoorSettings);
+  bodyInterface->AddBody(ZETAdoorBody->GetID(), EActivation::DontActivate);
+  ZETAdoor.addComponent<JPH::BodyID>(ZETAdoorBody->GetID());
+  // THETA Door
+  auto THETAdoor = scene.createEntity("THETADoor");
+  auto& THETAdoorTransform = THETAdoor.addComponent<components::Transform>();
+  THETAdoorTransform.getLocalMut()
+      .SetPosition({-20, 0, 20})
+      .SetScale({1, 2, 0.1f});
+  THETAdoor.addComponent<components::DoorComponent>(components::DoorComponent{
+      .state = components::DoorState::Inactive,
+      .hasPower = false,
+      .puzzleSolved = false,
+      .isExitDoor = true,
+      .PlayerIndex = 1,
+      .powerSignalID = 2,
+      .solveSignalID = -1,
+
+  });
+  THETAdoor.addComponent<Rendering::Mesh>(cubeMesh);
+  THETAdoor.addComponent<components::Color>(
+      NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
+  THETAdoor.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings THETAdoorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
+  ShapeSettings::ShapeResult THETAdoorShapeResult =
+      THETAdoorShapeSettings.Create();
+  ShapeRefC THETAdoorShape = THETAdoorShapeResult.Get();
+
+  BodyCreationSettings THETAdoorSettings(THETAdoorShape, RVec3(-20, 1.0f, 20),
+                                         Quat::sIdentity(), EMotionType::Static,
+                                         Layers::NON_MOVING);
+  THETAdoorSettings.mIsSensor = true;
+
+  Body* THETAdoorBody = bodyInterface->CreateBody(THETAdoorSettings);
+  bodyInterface->AddBody(THETAdoorBody->GetID(), EActivation::DontActivate);
+  THETAdoor.addComponent<JPH::BodyID>(THETAdoorBody->GetID());
+
+  // Mid Door
+  auto MIDdoor = scene.createEntity("MIDDoor");
+  auto& MIDdoorTransform = MIDdoor.addComponent<components::Transform>();
+  MIDdoorTransform.getLocalMut().SetPosition({0, 0, 0}).SetScale({1, 2, 0.1f});
+  MIDdoor.addComponent<components::DoorComponent>(components::DoorComponent{
+      .state = components::DoorState::Inactive,
+      .hasPower = false,
+      .puzzleSolved = false,
+      .isExitDoor = false,
+      .isrepeatable = false,
+      .PlayerIndex = 1,
+      .powerSignalID = 0,
+      .solveSignalID = -1,
+      .requiredSignals = 2,
+
+  });
+  MIDdoor.addComponent<Rendering::Mesh>(cubeMesh);
+  MIDdoor.addComponent<components::Color>(
+      NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f));
+  MIDdoor.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings MIDdoorShapeSettings(Vec3(1.0f, 1.0f, 0.1f));
+  ShapeSettings::ShapeResult MIDdoorShapeResult = MIDdoorShapeSettings.Create();
+  ShapeRefC MIDdoorShape = MIDdoorShapeResult.Get();
+
+  BodyCreationSettings MIDdoorSettings(MIDdoorShape, RVec3(0, 1.0f, 0),
+                                       Quat::sIdentity(), EMotionType::Static,
+                                       Layers::NON_MOVING);
+  MIDdoorSettings.mIsSensor = true;
+
+  Body* MIDdoorBody = bodyInterface->CreateBody(MIDdoorSettings);
+  bodyInterface->AddBody(MIDdoorBody->GetID(), EActivation::DontActivate);
+  MIDdoor.addComponent<JPH::BodyID>(MIDdoorBody->GetID());
+
+  // Test Pressure Plate
+  auto pressurePlateEntity = scene.createEntity("PressurePlate");
+  auto& pressurePlateTransform =
+      pressurePlateEntity.addComponent<components::Transform>();
+  pressurePlateTransform.getLocalMut()
+      .SetPosition({5, 0.1f, -10})
+      .SetScale({3, 0.2f, 3});
+  pressurePlateEntity.addComponent<components::PressurePlateComponent>(
+      components::PressurePlateComponent{
+          .state = components::PressurePlateState::Inactive,
+          .signalID = 0,
+          .weightThreshold = 1.0f,
+          .isRepeatable = true,
+          .isPressed = false,
+      });
+  pressurePlateEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  pressurePlateEntity.addComponent<components::Color>(
+      NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f));
+  pressurePlateEntity.addComponent<Events::NeedsUpdateTag>();
+
+  BoxShapeSettings pressurePlateShapeSettings(Vec3(1.5f, 0.1f, 1.5f));
+  ShapeSettings::ShapeResult pressurePlateShapeResult =
+      pressurePlateShapeSettings.Create();
+  ShapeRefC pressurePlateShape = pressurePlateShapeResult.Get();
+
+  BodyCreationSettings pressurePlateSettings(
+      pressurePlateShape, RVec3(5, 0.1f, -10), Quat::sIdentity(),
+      EMotionType::Static, Layers::NON_MOVING);
+  pressurePlateSettings.mIsSensor = true;
+
+  Body* pressurePlateBody = bodyInterface->CreateBody(pressurePlateSettings);
+  bodyInterface->AddBody(pressurePlateBody->GetID(), EActivation::DontActivate);
+  pressurePlateEntity.addComponent<JPH::BodyID>(pressurePlateBody->GetID());
+
+  // Test Generator
+  auto generatorEntity = scene.createEntity("Generator");
+  auto& generatorTransform =
+      generatorEntity.addComponent<components::Transform>();
+  generatorTransform.getLocalMut()
+      .SetPosition({-20, 0.5f, 10})
+      .SetScale({2.0f, 2.0f, 2.0f});
+  generatorEntity.addComponent<components::GeneratorComponent>(
+      components::GeneratorComponent{.outputSignalID = 0,
+                                     .state =
+                                         components::GeneratorState::Inactive,
+                                     .interactRange = 2.0f,
+                                     .isPowered = false});
+  generatorEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  generatorEntity.addComponent<components::Color>(
+      NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f));
+  generatorEntity.addComponent<Events::NeedsUpdateTag>();
+  BoxShapeSettings generatorShapeSettings(Vec3(1.0f, 1.0f, 1.0f));
+  ShapeSettings::ShapeResult generatorShapeResult =
+      generatorShapeSettings.Create();
+  ShapeRefC generatorShape = generatorShapeResult.Get();
+
+  BodyCreationSettings generatorSettings(generatorShape, RVec3(-20, 0.5f, 10),
+                                         Quat::sIdentity(), EMotionType::Static,
+                                         Layers::NON_MOVING);
+  generatorSettings.mIsSensor = true;
+
+  Body* generatorBody = bodyInterface->CreateBody(generatorSettings);
+  bodyInterface->AddBody(generatorBody->GetID(), EActivation::DontActivate);
+  generatorEntity.addComponent<JPH::BodyID>(generatorBody->GetID());
+  // Build signal maps for puzzle elements
+  if (doorSystem)
+    doorSystem->BuildSignalMap();
+  if (platformSystem)
+    platformSystem->BuildSignalMap();
+
+  // SpawnRandomObjects();
+  SpawnRandomObjects();
+  SpawnEnemies();
 }

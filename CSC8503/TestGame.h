@@ -53,9 +53,17 @@ namespace NCL::CSC8503 {
   private:
     void InitialiseAssets();
     void InitWorld();
+    // Object spawning
     void SpawnRandomObjects();
     void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
     void SpawnEnemies();
+    void SpawnDoors(const std::string& doorName, const Vector3& position, const Vector3& scale,
+                    const Vector3& rotation, bool isExit, bool isRepeatable,
+                    int playerID, int powerID, int signalNums, Vector4 color);
+    // Levels initialisation
+    void InitLevel_1();
+    void InitLevel_2();
+    void InitLevel_3();
 
     void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
