@@ -7,27 +7,24 @@
 #ifdef _PS5
 #include "AGCRenderer.h"
 #include "PS5Window.h"
+#include <ps5-logger.hpp>
 
 size_t sceUserMainThreadStackSize = 2 * 1024 * 1024;
 extern const char sceUserMainThreadName[] = "TeamProjectGameMain";
 int sceUserMainThreadPriority = SCE_KERNEL_PRIO_FIFO_DEFAULT;
 size_t sceLibcHeapSize = 256 * 1024 * 1024;
-
-#elif defined(USEVULKAN)
-#include "GameTechVulkanRenderer.h"
-#else
-#include "OGLRenderer.h"
 #endif
 
 #ifndef _PS5
 #include <Win32Window.h>
+#include "../OpenGLRendering/OGLRenderer.h"
 #endif
 
 #include "GameTechRendererInterface.h"
 #include "GameWorld.h"
 #include "MainMenu.h"
-#include "PhysicsSystem.h"
 #include "PhysicsSetup.h"
+#include "PhysicsSystem.h"
 #include "TestGame.h"
 #include "TutorialGame.h"
 #include "ZetaGame.h"
@@ -35,6 +32,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 
 #include "components/camera.hpp"
 #include <memory>
+#include <ncl-logger.hpp>
 
 using namespace NCL;
 
@@ -72,10 +70,13 @@ int main() {
   };
 
 #ifdef _PS5
-  PS5Window window{"Hello!", 1920, 1080};
+  PS5_TRACE("Creating PS5 Window");
+  PS5Window window{WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT};
+  PS5_TRACE("Creating AGC Renderer");
 
   AGCRenderer renderer{window, scene};
 
+  PS5_TRACE("Mapping controller inputs");
   PS5Controller* c = window.GetController();
 
   c->MapAxis(0, "LeftX");
@@ -102,7 +103,7 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-  Renderer renderer{window, scene, rendererInfo};
+  NCL::Rendering::Renderer renderer{window, scene, rendererInfo};
 #endif
 
   GameTechRendererInterface& rendererInterface = renderer;
@@ -135,8 +136,21 @@ int main() {
         menu.TogglePause(GameState::Paused);
       } else if (state == GameState::TestLevelSelect) {
         menu.ReturnToMainMenu();
+      } else if (state == GameState::ModeSelect) {
+        menu.ReturnToMainMenu();
+      } else if (state == GameState::MultiplayerLobby) {
+        menu.ReturnToMainMenu();
+      } else if (state == GameState::TypeName) {
+        menu.ReturnToMainMenu();
+      } else if (state == GameState::SelectCharacter) {
+        menu.ReturnToMainMenu();
+      } else if (state == GameState::WaitingRoom) {
+        menu.ReturnToMainMenu();
       }
     }
+
+    // Background input device detection (hot-switching)
+    menu.DetectInputDevice();
 
     // Re-read state after potential toggle
     state = menu.GetState();
@@ -153,6 +167,22 @@ int main() {
       testGame.reset();
       zetaGame.reset();
       menu.UpdateLevelSelect(dt);
+    } else if (state == GameState::ModeSelect) {
+      game.reset();
+      testGame.reset();
+      zetaGame.reset();
+      menu.UpdateModeSelect(dt);
+    } else if (state == GameState::MultiplayerLobby) {
+      game.reset();
+      testGame.reset();
+      zetaGame.reset();
+      menu.UpdateMultiplayerLobby(dt);
+    } else if (state == GameState::TypeName) {
+      menu.UpdateTypeName(dt);
+    } else if (state == GameState::SelectCharacter) {
+      menu.UpdateSelectCharacter(dt);
+    } else if (state == GameState::WaitingRoom) {
+      menu.UpdateWaitingRoom(dt);
     } else if (state == GameState::Paused) {
       // Game is paused: render the scene but don't update game logic
       menu.UpdatePauseMenu(dt);
@@ -186,8 +216,8 @@ int main() {
       if (!game) {
         testGame.reset();
         zetaGame.reset();
-        game =
-            std::make_unique<TutorialGame>(scene, rendererInterface, *joltPhysics);
+        game = std::make_unique<TutorialGame>(scene, rendererInterface,
+                                              *joltPhysics);
       }
       game->UpdateGame(dt);
     }
@@ -195,6 +225,8 @@ int main() {
     renderer.Render();
     Debug::UpdateRenderables(dt);
   }
+
+  NCL_DEBUG("Shutting Down");
 
   return 0;
 }

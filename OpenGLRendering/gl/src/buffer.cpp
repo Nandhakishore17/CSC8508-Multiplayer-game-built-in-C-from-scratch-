@@ -106,7 +106,29 @@ namespace gl {
 
   gl::Mapping gl::Buffer::map(MappingBitFlag flags, GLuint offset,
                               GLuint length) {
-    OGL_ASSERT(m_id != 0, "Attempted to map an uncreated buffer.")
+    OGL_ASSERT(m_id != 0, "Attempted to map an uncreated buffer.");
+    OGL_ASSERT(!persistentMapping.has_value(),
+               "Attempted to map an already mapped buffer.");
+
+    OGL_ASSERT(flags.has(Mapping::WRITE) || flags.has(Mapping::READ),
+               "Attempted to create a mapping with no read or write access.");
+
+    OGL_ASSERT(!flags.has(Mapping::PERSISTENT) ||
+                   m_usage.has(Usage::PERSISTENT),
+               "Attempted to create a persistent mapping on a non-persistent "
+               "buffer.");
+    OGL_ASSERT(
+        !flags.has(Mapping::WRITE) || m_usage.has(Usage::WRITE),
+        "Attempted to create a writable mapping on a non-writable buffer.");
+    OGL_ASSERT(
+        !flags.has(Mapping::READ) || m_usage.has(Usage::READ),
+        "Attempted to create a readable mapping on a non-readable buffer.");
+    OGL_ASSERT(
+        !flags.has(Mapping::COHERENT) || m_usage.has(Usage::COHERENT),
+        "Attempted to create a coherent mapping on a non-coherent buffer.");
+    OGL_ASSERT(
+        !flags.has(Mapping::COHERENT) || flags.has(Mapping::PERSISTENT),
+        "Attempted to create a coherent mapping that is not persistent.");
 
     length = (length == ~0u) ? m_size : length;
 
@@ -117,8 +139,16 @@ namespace gl {
 
     auto ptr = glMapNamedBufferRange(m_id, offset, length, f);
 
-    return {this, static_cast<uint8_t*>(ptr) + offset, length,
-            flags.has(Mapping::PERSISTENT)};
+    gl::Mapping map{this, static_cast<uint8_t*>(ptr) + offset, length,
+                    flags.has(Mapping::PERSISTENT)};
+
+    if (flags.has(Mapping::PERSISTENT)) {
+      persistentMapping = {this, static_cast<uint8_t*>(ptr), m_size,
+                           flags.has(Mapping::PERSISTENT)};
+      m_mappingFlags = flags;
+    }
+
+    return map;
   }
 
   inline bool gl::Buffer::unmap() {

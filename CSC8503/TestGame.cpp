@@ -26,6 +26,10 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "StateMachine.h"
+#include "State.h"
+#include "StateTransition.h"
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -129,6 +133,8 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
 }
 
 TestGame::~TestGame() {
+  enemySystem.reset();
+
   ecs::Ecs& registry = scene.getEcs();
   auto view = registry.view<JPH::BodyID>();
 
@@ -435,6 +441,54 @@ void TestGame::InitWorld() {
     platformSystem->BuildSignalMap();
 
   //SpawnRandomObjects();
+  SpawnRandomObjects();
+  SpawnEnemies();
+}
+
+void TestGame::SpawnEnemies() {
+  // Initialize enemy system
+  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface);
+
+  constexpr int NUM_ENEMIES = 3;
+  constexpr float FLOOR_HALF = settings::World::FloorHalfX * 0.8f;
+
+  for (int i = 0; i < NUM_ENEMIES; ++i) {
+    // Random spawn position
+    float x = RandF(-FLOOR_HALF, FLOOR_HALF);
+    float z = RandF(-FLOOR_HALF, FLOOR_HALF);
+    float y = 1.0f;
+    Vector3 spawnPos(x, y, z);
+
+    // Random patrol points around spawn
+    Vector3 patrolA(x - RandF(5, 10), y, z - RandF(5, 10));
+    Vector3 patrolB(x + RandF(5, 10), y, z + RandF(5, 10));
+
+    // Spawn enemy through the system
+    auto enemy = enemySystem->SpawnEnemy(spawnPos, patrolA, patrolB,
+                                         playerEntity.getHandle());
+
+    // Add mesh
+    enemy.addComponent<Rendering::Mesh>(capsuleMesh);
+
+    // Create physics body
+    BodyCreationSettings enemySettings(new CapsuleShape(0.4f, 0.75f),
+                                       RVec3(x, y, z), Quat::sIdentity(),
+                                       EMotionType::Dynamic, Layers::MOVING);
+
+    enemySettings.mOverrideMassProperties =
+        EOverrideMassProperties::CalculateInertia;
+    enemySettings.mMassPropertiesOverride.mMass = 50.0f;
+    enemySettings.mLinearDamping = settings::Physics::LinearDamping;
+    enemySettings.mGravityFactor = 1.0f;
+    enemySettings.mAllowedDOFs =
+        EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
+        EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
+
+    Body* enemyBody = bodyInterface->CreateBody(enemySettings);
+    bodyInterface->AddBody(enemyBody->GetID(), EActivation::Activate);
+    enemy.addComponent<JPH::BodyID>(enemyBody->GetID());
+  }
+
 }
 
 void TestGame::SpawnRandomObjects() {
@@ -796,6 +850,9 @@ void TestGame::UpdateCamera(float dt) {
 void TestGame::UpdateGame(float dt) {
   HandlePlayerInput(dt);
   UpdateParticles(dt);
+  if (enemySystem) {
+    enemySystem->UpdateEnemies(dt);
+  }
   UpdateCamera(dt);
 
 
@@ -833,9 +890,16 @@ void TestGame::UpdateGame(float dt) {
     Debug::Print(buf, Vector2(5, 15), Debug::YELLOW);
   }
 
-  const int cCollisionSteps = 1;
+  constexpr float fixedTimestep = 1.0f / 60.0f;
 
-  physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+  const int cCollisionSteps = 1;
+  static float accumulator = 0.0f;
+  accumulator += dt;
+
+  while (accumulator >= fixedTimestep) {
+    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    accumulator -= fixedTimestep;
+  }
 
   SyncPhysicsToTransforms();
 }

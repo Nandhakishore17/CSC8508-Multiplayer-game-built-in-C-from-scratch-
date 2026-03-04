@@ -3,9 +3,11 @@
 #include "GameTechRendererInterface.h"
 #include "Shader.h"
 #include "scene.hpp"
+#include "EnemyGameObject.h"
 
 #include <ecs/entity.hpp>
 #include <vector>
+#include <memory>
 
 //puzzleelements
 #include "../PuzzleElements/Components/DoorComponent.h"
@@ -53,6 +55,7 @@ namespace NCL::CSC8503 {
     void InitWorld();
     void SpawnRandomObjects();
     void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
+    void SpawnEnemies();
 
     void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
@@ -80,6 +83,7 @@ namespace NCL::CSC8503 {
     ecs::Entity playerEntity{};
     ecs::Entity cameraEntity{};
 
+
     //puzzleElements System
     entt::dispatcher dispatcher;
     std::unique_ptr<systems::DoorSystem> doorSystem;
@@ -90,6 +94,8 @@ namespace NCL::CSC8503 {
     std::unique_ptr<systems::PoolsSystem> poolsSystem;
     std::unique_ptr<systems::GeneratorSystem> generatorSystem;
     std::unique_ptr<systems::CableSystem> cableSystem;
+    // Enemy system
+    std::unique_ptr<EnemySystem> enemySystem;
 
     // Input state
     enum class InputDevice { Keyboard, Gamepad };

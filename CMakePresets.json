@@ -122,8 +122,10 @@
       "generator": "Visual Studio 17 2022",
       "binaryDir": "${sourceDir}/__output/${presetName}",
       "cacheVariables": {
-        "CMAKE_GENERATOR_PLATFORM": "Prospero",
+
+        "CMAKE_GENERATOR_PLATFORM" : "Prospero",
         "CMAKE_TOOLCHAIN_FILE": "$env{SCE_ROOT_DIR}/Prospero/Tools/CMake/PS5.cmake",
+        "CMAKE_EXECUTABLE_SUFFIX": ".elf",
         "DEBUG_ASSET_ROOT": {
           "type": "STRING",
           "value": "/app0/Assets/"

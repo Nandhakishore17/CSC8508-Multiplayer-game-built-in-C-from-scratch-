@@ -6,215 +6,166 @@ Contact:richgdavison@gmail.com
 License: MIT (see LICENSE file at the top of the source tree)
 *//////////////////////////////////////////////////////////////////////////////
 #include "AGCRenderer.h"
+#include "GameTimer.h"
+#include "Mesh.h"
+#include "Window.h"
+#include "components.hpp"
+#include "imgui_impl_ps5.h"
 #include "scene.hpp"
+#include <ps5-logger.hpp>
 #include <video_out.h>
+
+SHADER(TriangleShader, gs)
+SHADER(TriangleShader, ps)
 
 namespace NCL {
   namespace PS5 {
-    const uint32_t DCB_SIZE = 1024 * 1024; // 10KB command buffer storage
 
-    void AGCRenderer::Render() {}
+    void AGCRenderer::BeginFrame() {
+      PS5_TRACE("Begin Frame");
+      float dt = NCL::Window::GetWindow()->GetTimer().GetTimeDeltaSeconds();
+      ImGui_ImplPS5_NewFrame(dt);
+      ImGui::NewFrame();
+    }
+
+    void AGCRenderer::Render() {
+      PS5_TRACE("Render");
+      StartFrame();
+
+      auto& f = currentFrame();
+
+      ShaderConstants frame{};
+
+      WriteCameraData();
+      WriteObjectData();
+
+      RenderScene();
+
+      frameContext->setShaders(nullptr, triShaderV, triShaderF,
+                               sce::Agc::UcPrimitiveType::Type::kTriList);
+
+      frameContext->m_sb.setState(backBuffers[currentSwap].targetMask);
+      sce::Agc::CxViewport viewPort;
+      sce::Agc::Core::setViewport(&viewPort, SCREENWIDTH, SCREENHEIGHT, 0, 0,
+                                  -1.0f, 1.0f);
+      frameContext->m_sb.setState(viewPort);
+      frameContext->m_sb.setState(backBuffers[currentSwap].renderTarget);
+      frameContext->m_sb.setState(depthTarget);
+
+      sce::Agc::CxDepthStencilControl depthControl;
+      depthControl.init()
+          .setDepth(sce::Agc::CxDepthStencilControl::Depth::kDisable)
+          .setDepthWrite(sce::Agc::CxDepthStencilControl::DepthWrite::kDisable);
+      frameContext->m_sb.setState(depthControl);
+
+      frameContext->m_bdr.getStage(sce::Agc::ShaderType::kGs)
+          .setConstantBuffers(0, 1, &currentFrame().constantBuffer);
+      frameContext->m_bdr.getStage(sce::Agc::ShaderType::kPs)
+          .setConstantBuffers(0, 1, &currentFrame().constantBuffer);
+
+      frameContext->drawIndexAuto(3);
+
+      EndFrame();
+    }
+
+    void AGCRenderer::WriteCameraData() {
+      auto& f = currentFrame();
+      std::vector<components::Camera::Uniforms> cameraData;
+      auto view = activeScene.view<components::Transform, components::Camera>();
+    }
+
+    void AGCRenderer::WriteObjectData() {}
+
+    void AGCRenderer::CullObjects() {}
+
+    void AGCRenderer::RenderScene() {}
 
     AGCRenderer::AGCRenderer(Window& w, NCL::Scene& scene)
         : RendererBase(w, scene) {
-      SceError error = sce::Agc::init();
+      setupRenderCore();
 
-      videoHandle = sceVideoOutOpen(SCE_USER_SERVICE_USER_ID_SYSTEM,
-                                    SCE_VIDEO_OUT_BUS_TYPE_MAIN, 0, NULL);
-      SCE_AGC_ASSERT_MSG(videoHandle >= 0,
-                         "sceVideoOutOpen() returns handle=%d\n", videoHandle);
-
-      sce::Agc::ResourceRegistration::registerDefaultOwner(nullptr);
-
-      const uint32_t dcb_size = 1024 * 1024;
-
-      swapLabels = (sce::Agc::Label*)allocator.Allocate(
-          sizeof(sce::Agc::Label) * SWAPCOUNT, sizeof(uint64_t));
-
-      SceVideoOutBuffers outBuffers[SWAPCOUNT];
-      for (int i = 0; i < SWAPCOUNT; ++i) {
-        RenderTargetTemp& buffer = backBuffers[i];
-
-        buffer.spec.init();
-        buffer.spec.m_width = SCREENWIDTH;
-        buffer.spec.m_height = SCREENHEIGHT;
-
-        buffer.spec.m_format = {sce::Agc::Core::TypedFormat::k8_8_8_8UNorm,
-                                sce::Agc::Core::Swizzle::kRGBA_R4S4};
-        buffer.spec.m_tileMode =
-            sce::Agc::CxRenderTarget::TileMode::kRenderTarget;
-
-        buffer.renderTarget = CreateColourBufferTarget(buffer.spec);
-        buffer.targetMask.init().setMask(0, 0xf);
-
-        outBuffers[i] = {};
-        outBuffers[i].data = buffer.renderTarget.getDataAddress();
-
-        swapLabels[i].m_value = 1;
-
-        frameContexts[i].m_dcb.init(
-            allocator.Allocate(DCB_SIZE, sce::Agc::Alignment::kCommandBuffer),
-            DCB_SIZE,
-            nullptr,  // This would be the out-of-memory callback.
-            nullptr); // This would be the user defined payload for the
-                      // out-of-memory callback.
-
-        frameContexts[i].m_bdr.init(&frameContexts[i].m_dcb,
-                                    &frameContexts[i].m_dcb);
-        frameContexts[i].m_sb.init(
-            256, // This is the size of a chunk in the StateBuffer, defining the
-                 // largest size of a load packet's payload.
-            &frameContexts[i].m_dcb, &frameContexts[i].m_dcb);
+      PS5_TRACE("Loading shaders");
+      {
+        auto err = sce::Agc::createShader(
+            &triShaderV, TriangleShader::gs_header, TriangleShader::gs_text);
+        PS5_ASSERT(err == SCE_OK, "Failed to make triangle GS shader");
       }
-
-      SceVideoOutBufferAttribute2 attribute;
-      sce::Agc::Core::translate(&attribute, &backBuffers[0].spec,
-                                sce::Agc::Core::Colorimetry::kSrgb,
-                                sce::Agc::Core::Colorimetry::kBt709);
-      int32_t ret = sceVideoOutRegisterBuffers2(
-          videoHandle, videoOutputSet, 0, outBuffers, SWAPCOUNT, &attribute,
-          SCE_VIDEO_OUT_BUFFER_ATTRIBUTE_CATEGORY_UNCOMPRESSED, nullptr);
-
-      depthTarget = CreateDepthBufferTarget(SCREENWIDTH, SCREENHEIGHT);
-
-      defaultSampler.init()
-          .setXyFilterMode(
-              sce::Agc::Core::Sampler::FilterMode::kBilinear, // magnification
-              sce::Agc::Core::Sampler::FilterMode::
-                  kAnisoBilinear // minificaction
-              )
-          .setMipFilterMode(sce::Agc::Core::Sampler::MipFilterMode::kLinear);
-
-      pixelSampler.init()
-          .setXyFilterMode(
-              sce::Agc::Core::Sampler::FilterMode::kPoint, // magnification
-              sce::Agc::Core::Sampler::FilterMode::kPoint  // minificaction
-              )
-          .setMipFilterMode(sce::Agc::Core::Sampler::MipFilterMode::kPoint);
-    }
-
-    AGCRenderer::~AGCRenderer() {}
-
-    sce::Agc::CxDepthRenderTarget AGCRenderer::CreateDepthBufferTarget(
-        sce::Agc::Core::DepthRenderTargetSpec& depthSpec) {
-      sce::Agc::CxDepthRenderTarget target;
-
-      SceError error = sce::Agc::Core::initialize(&target, &depthSpec);
-      SCE_AGC_ASSERT_MSG(error == SCE_OK,
-                         "Failed to initialize Depth RenderTarget.");
-
-      target.setStencilWrite(
-          sce::Agc::CxDepthRenderTarget::StencilWrite::kDisable);
-
-      target.setDepthClearValue(1.0f);
-
-      return target;
-    }
-
-    sce::Agc::CxDepthRenderTarget
-    AGCRenderer::CreateDepthBufferTarget(uint32_t width, uint32_t height) {
-      sce::Agc::Core::DepthRenderTargetSpec depthSpec;
-      depthSpec.init();
-      depthSpec.m_width = width;
-      depthSpec.m_height = height;
-
-      depthSpec.setDepthFormat(
-          sce::Agc::CxDepthRenderTarget::DepthFormat::k32Float);
-      depthSpec.setStencilFormat(
-          sce::Agc::CxDepthRenderTarget::StencilFormat::kInvalid);
-
-      sce::Agc::SizeAlign allocationSize = sce::Agc::Core::getSize(&depthSpec);
-
-      depthSpec.setDepthAddress(
-          allocator.Allocate(allocationSize.m_size, allocationSize.m_align));
-
-      return CreateDepthBufferTarget(depthSpec);
-    }
-
-    sce::Agc::CxRenderTarget AGCRenderer::CreateColourBufferTarget(
-        sce::Agc::Core::RenderTargetSpec& renderSpec) {
-      sce::Agc::SizeAlign allocationSize = sce::Agc::Core::getSize(&renderSpec);
-
-      renderSpec.setDataAddress(
-          allocator.Allocate(allocationSize.m_size, allocationSize.m_align));
-
-      sce::Agc::SizeAlign cmaskSizeAlign = sce::Agc::Core::getSize(
-          &renderSpec, sce::Agc::Core::RenderTargetComponent::kCmask);
-      sce::Agc::SizeAlign fmaskSizeAlign = sce::Agc::Core::getSize(
-          &renderSpec, sce::Agc::Core::RenderTargetComponent::kFmask);
-      sce::Agc::SizeAlign dccSizeAlign = sce::Agc::Core::getSize(
-          &renderSpec, sce::Agc::Core::RenderTargetComponent::kDcc);
-
-      renderSpec.m_cmaskAddress =
-          allocator.Allocate(cmaskSizeAlign.m_size, cmaskSizeAlign.m_align);
-      renderSpec.m_fmaskAddress =
-          allocator.Allocate(fmaskSizeAlign.m_size, fmaskSizeAlign.m_align);
-      renderSpec.m_dccAddress =
-          allocator.Allocate(dccSizeAlign.m_size, dccSizeAlign.m_align);
-
-      sce::Agc::CxRenderTarget target;
-
-      SceError error = sce::Agc::Core::initialize(&target, &renderSpec);
-      SCE_AGC_ASSERT_MSG(error == SCE_OK,
-                         "Failed to initialize Colour RenderTarget.");
-
-      return target;
-    }
-
-    sce::Agc::CxRenderTarget
-    AGCRenderer::CreateColourBufferTarget(uint32_t width, uint32_t height,
-                                          bool isFloat) {
-      sce::Agc::Core::RenderTargetSpec renderSpec;
-      renderSpec.init();
-      renderSpec.m_width = width;
-      renderSpec.m_height = height;
-
-      if (isFloat) {
-        renderSpec.m_format = {sce::Agc::Core::TypedFormat::k16_16_16_16Float,
-                               sce::Agc::Core::Swizzle::kRGBA_R4S4};
-      } else {
-        renderSpec.m_format = {sce::Agc::Core::TypedFormat::k8_8_8_8UNorm,
-                               sce::Agc::Core::Swizzle::kRGBA_R4S4};
+      {
+        auto err = sce::Agc::createShader(
+            &triShaderF, TriangleShader::ps_header, TriangleShader::ps_text);
+        PS5_ASSERT(err == SCE_OK, "Failed to make triangle PS shader");
       }
+      PS5_TRACE("Shaders loaded");
 
-      renderSpec.m_tileMode = sce::Agc::CxRenderTarget::TileMode::kRenderTarget;
+      PS5_TRACE("Tri Gs type: ", (int)triShaderV->m_type);
+      PS5_TRACE("Tri Ps type: ", (int)triShaderF->m_type);
 
-      return CreateColourBufferTarget(renderSpec);
+      PS5_ASSERT(triShaderV->m_type == sce::Agc::ShaderType::kGs,
+                 "Triangle shader vertex shader was not of type geometry!");
+      PS5_ASSERT(triShaderF->m_type == sce::Agc::ShaderType::kPs,
+                 "Triangle shader fragment shader was not of type pixel!");
+
+      PS5_TRACE("Setting up buffers");
+      constexpr size_t initialVertexCount = 10'000;
+      constexpr size_t sizePerVertex =
+          sizeof(NCL::Rendering::MeshData::SkinnedVertex);
+      constexpr size_t totalVertexBufferSize =
+          initialVertexCount * sizePerVertex;
+      auto vertexData = MemoryAllocator::Allocate(totalVertexBufferSize,
+                                                  sce::Agc::Alignment::kBuffer);
+      PS5_TRACE("Vertex buffer allocated, setting up AGC buffer");
+      sce::Agc::Core::BufferSpec vertexBufSpec;
+      vertexBufSpec.initAsRegularBuffer(vertexData.ptr, sizePerVertex,
+                                        initialVertexCount);
+
+      {
+        SceError error = sce::Agc::Core::initialize(
+            buffers.vertices.GetAGCPointer(), &vertexBufSpec);
+        PS5_ASSERT(error == SCE_OK, "Failed to create vertex AGC Buffer.");
+      }
+      PS5_TRACE("Vertex buffer AGC buffer created");
+
+      constexpr size_t initialIndexCount = 10'000;
+      constexpr size_t sizePerIndex = sizeof(unsigned int);
+      constexpr size_t totalIndexBufferSize = initialIndexCount * sizePerIndex;
+
+      auto indexData = MemoryAllocator::Allocate(totalIndexBufferSize,
+                                                 sce::Agc::Alignment::kBuffer);
+      PS5_TRACE("Index buffer allocated, setting up AGC buffer");
+      sce::Agc::Core::BufferSpec indexBufSpec;
+      indexBufSpec.initAsRegularBuffer(indexData.ptr, sizePerIndex,
+                                       initialIndexCount);
+      {
+        SceError error = sce::Agc::Core::initialize(
+            buffers.indices.GetAGCPointer(), &indexBufSpec);
+        PS5_ASSERT(error == SCE_OK, "Failed to create index AGC Buffer.");
+      }
+      PS5_TRACE("Index buffer AGC buffer created");
+
+      PS5_TRACE("ImGui Setup");
+      IMGUI_CHECKVERSION();
+      PS5_TRACE("Creating ImGui context");
+      ImGui::CreateContext();
+      PS5_TRACE("Setting ImGui config flags and style");
+      ImGuiIO& io = ImGui::GetIO();
+      io.ConfigFlags |=
+          ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable;
+      ImGui::StyleColorsDark();
+      PS5_TRACE("Initializing ImGui for PS5");
+      ImGui_ImplPS5_Init();
+      PS5_TRACE("ImGui setup complete");
+
+      PS5_DEBUG("AGC Renderer setup complete");
     }
 
-    void AGCRenderer::SwapBuffers() {
-      frameContexts[currentSwap].m_dcb.setFlip(
-          videoHandle, currentSwap, SCE_VIDEO_OUT_FLIP_MODE_VSYNC, 0);
-
-      sce::Agc::Core::gpuSyncEvent(
-          &frameContexts[currentSwap].m_dcb,
-          // The SyncWaitMode controls how the GPU's Command Processor (CP)
-          // handles the synchronization. By setting this to kAsynchronous, we
-          // tell the CP that it doesn't have to wait for this operation to
-          // finish before it can start the next frame. Instead, we could ask it
-          // to drain all graphics work first, but that would be more aggressive
-          // than we need to be here.
-          sce::Agc::Core::SyncWaitMode::kAsynchronous,
-          // Request dirty cache lines in GL2 to be written to memory.
-          sce::Agc::Core::SyncCacheOp::kGl2Writeback,
-          // Write the flip label and make it visible to the CPU.
-          sce::Agc::Core::SyncLabelVisibility::kCpu, &swapLabels[currentSwap],
-          // We write the value "1" to the flip label.
-          1);
-
-      sce::Agc::submitGraphics(
-          sce::Agc::GraphicsQueue::kNormal,
-          frameContexts[currentSwap].m_dcb.getSubmitPointer(),
-          frameContexts[currentSwap].m_dcb.getSubmitSize());
-
-      sce::Agc::suspendPoint();
-
-      currentSwap = (currentSwap + 1) % SWAPCOUNT;
+    AGCRenderer::~AGCRenderer() {
+      ImGui_ImplPS5_Shutdown();
+      ImGui::DestroyContext();
     }
 
     void AGCRenderer::OnWindowResize(int w, int h) {}
 
-    void AGCRenderer::BeginFrame() {
+    void AGCRenderer::StartFrame() {
       while (swapLabels[currentSwap].m_value != 1) {
         sceKernelUsleep(1000);
       }
@@ -252,7 +203,7 @@ namespace NCL {
       //// Clear both color and depth targets by just using toolkit functions.
       sce::Agc::Core::Encoder::EncoderValue clearColor =
           sce::Agc::Core::Encoder::encode(
-              backBuffers[currentSwap].spec.getFormat(), {1, 0, 0, 1});
+              backBuffers[currentSwap].spec.getFormat(), {0, 0, 0, 1});
       sce::Agc::Toolkit::Result tk0 = sce::Agc::Toolkit::clearRenderTargetCs(
           &frameContext->m_dcb, &backBuffers[currentSwap].renderTarget,
           clearColor);
@@ -261,9 +212,19 @@ namespace NCL {
                                                       &depthTarget);
       sce::Agc::Toolkit::Result wat =
           frameContext->resetToolkitChangesAndSyncToGl2(tk0 | tk1);
+
+      if (wat.m_errorCode != SCE_OK) {
+        PS5_ERROR("Failed to clear targets with toolkit: error code 0x%X",
+                  wat.m_errorCode);
+      }
     }
 
-    void AGCRenderer::EndFrame() {}
+    void AGCRenderer::EndFrame() {
+      ImGui::Render();
+      ImGui_ImplPS5_RenderDrawData(ImGui::GetDrawData());
+      ImGui::EndFrame();
+      SwapBuffers();
+    }
 
     /*
     void AGCRenderer::DrawBoundMesh(sce::Agc::Core::BasicContext& context,
