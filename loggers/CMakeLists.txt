@@ -13,6 +13,8 @@ target_sources(loggers
     net-logger.cpp
     phys-logger.cpp
     ncl-logger.cpp
+    ecs-logger.cpp
+    gltf-logger.cpp
 )
 
 include(spdlog)
