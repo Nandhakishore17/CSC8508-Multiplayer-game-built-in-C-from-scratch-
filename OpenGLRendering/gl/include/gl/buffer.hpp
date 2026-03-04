@@ -43,6 +43,12 @@ namespace gl {
 
     bool unmap();
 
+    void release() {
+      buffer = nullptr;
+      ptr = nullptr;
+      m_size = 0;
+    }
+
     [[nodiscard]] bool isValid() const;
 
     operator bool() const { return isValid(); }
@@ -168,8 +174,20 @@ namespace gl {
         glCopyNamedBufferSubData(oldId, m_id, 0, 0, std::min(m_size, newsize));
       }
 
+      if (persistentMapping) {
+        OGL_TRACE(
+            "Recreating persistent mapping for buffer with new size {} bytes",
+            newsize);
+        persistentMapping->release();
+        persistentMapping = map(m_mappingFlags, 0, newsize);
+      }
+
       m_size = newsize;
       glDeleteBuffers(1, &oldId);
+    }
+
+    [[nodiscard]] inline const std::optional<Mapping>& getMapping() const {
+      return persistentMapping;
     }
 
     /// <summary>
@@ -371,6 +389,8 @@ namespace gl {
     GLuint m_size = 0;
     UsageBitFlag m_usage = Usage::DEFAULT;
     std::string m_label;
+    MappingBitFlag m_mappingFlags = MappingBitFlag(0);
+    std::optional<gl::Mapping> persistentMapping = std::nullopt;
   };
 
   inline auto format_as(Bitflag<gl::Buffer::Usage> usage) {
