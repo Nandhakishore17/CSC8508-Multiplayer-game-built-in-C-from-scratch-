@@ -1,5 +1,5 @@
 #include "PressurePlateSystem.h"
-#include "../ecs/include/ecs/ecs-logger.hpp"
+#include "ecs/ecs-logger.hpp"
 #include "../CSC8503CoreClasses/components/transform.hpp"
 #include "../PuzzleElements/Components/PressureplateComponent.h"
 #include <vector>

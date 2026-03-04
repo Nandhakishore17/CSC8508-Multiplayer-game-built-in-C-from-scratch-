@@ -1,6 +1,6 @@
 #include "PlatformSystem.h"
 #include "Components/PlatformComponent.h"
-#include "../ecs/include/ecs/ecs-logger.hpp"
+#include "ecs/ecs-logger.hpp"
 #include "../CSC8503CoreClasses/components/transform.hpp"
 using namespace components;
 using namespace Events;

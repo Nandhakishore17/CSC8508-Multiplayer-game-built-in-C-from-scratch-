@@ -2,7 +2,7 @@
 #include "Components/ButtonComponent.h"
 #include "Window.h"
 #include "Vector.h"
-#include "../ecs/include/ecs/ecs-logger.hpp"
+#include "ecs/ecs-logger.hpp"
 #include "../CSC8503CoreClasses/components/player.hpp"
 #include "../CSC8503CoreClasses/components/transform.hpp"
 using namespace components;

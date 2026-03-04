@@ -6,11 +6,14 @@ add_library(PuzzleElements STATIC ${SOURCE_FILES}  "Events/PressurePlateEvents.h
 target_include_directories(PuzzleElements PUBLIC 
     ${CMAKE_CURRENT_SOURCE_DIR} 
 )
-
+target_include_directories(PuzzleElements PRIVATE 
+    ${PROJECT_SOURCE_DIR}/loggers
+)
 target_link_libraries(PuzzleElements PUBLIC
     CSC8503::Core
     NCLCoreClasses   
     NCL::ecs             
     EnTT::EnTT
     Jolt::Jolt
+    loggers
 )

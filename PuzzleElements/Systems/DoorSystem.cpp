@@ -1,6 +1,6 @@
 #include "DoorSystem.h"
 #include "Components/DoorComponent.h"
-#include "../ecs/include/ecs/ecs-logger.hpp"
+#include "ecs/ecs-logger.hpp"
 #include "../CSC8503CoreClasses/components/player.hpp"
 #include "../CSC8503CoreClasses/components/transform.hpp"
 #include "../CSC8503CoreClasses/components/color.hpp"
