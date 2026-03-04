@@ -264,6 +264,106 @@ Renderer::WrittenData Renderer::writeFrameData() {
 
       instanceData.push_back(iData);
     }
+
+    data.instances = instanceData.size();
+    data.instanceDataSize = instanceData.size() * sizeof(InstanceData);
+    data.pointLightDataOffset = gl::Buffer::roundToAlignment(
+        data.instanceDataOffset + data.instanceDataSize,
+        gl::UNIFORM_BUFFER_OFFSET_ALIGNMENT);
+
+    data.shadowMatrices = shadowMatrices.size();
+    data.shadowMatrixDataSize = shadowMatrices.size() * sizeof(Matrix4);
+    data.shadowMatrixDataOffset = gl::Buffer::roundToAlignment(
+        data.pointLightDataOffset + data.pointLightDataSize,
+        gl::UNIFORM_BUFFER_OFFSET_ALIGNMENT);
+
+    uint32_t totalDataSize =
+        data.shadowMatrixDataSize + data.shadowMatrixDataOffset;
+
+    if (buffers.frameData.size() < totalDataSize) {
+      buffers.frameData.reallocate(totalDataSize);
+    }
+
+    const gl::Mapping& frameDataPtr = buffers.frameData.getMapping().value();
+    components::Camera::Uniforms* cameraMapping =
+        frameDataPtr.as<components::Camera::Uniforms>();
+    InstanceData* instanceMapping =
+        frameDataPtr.as<InstanceData>(data.instanceDataOffset);
+    PointLightData* pointLightMapping =
+        frameDataPtr.as<PointLightData>(data.pointLightDataOffset);
+    Matrix4* shadowMatrixMapping =
+        frameDataPtr.as<Matrix4>(data.shadowMatrixDataOffset);
+
+    memcpy(cameraMapping, cameraUniforms.data(), data.cameraDataSize);
+    memcpy(instanceMapping, instanceData.data(), data.instanceDataSize);
+    memcpy(pointLightMapping, pointLights.data(), data.pointLightDataSize);
+    memcpy(shadowMatrixMapping, shadowMatrices.data(),
+           data.shadowMatrixDataSize);
+
+    buffers.frameData.flush(buffers.frameData.size());
+
+    glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
+
+    if (!cameraUniforms.empty()) {
+      buffers.frameData.bindRange(gl::Buffer::StorageTarget::STORAGE,
+                                  CAMERA_BIND_POINT, 0, data.cameraDataSize);
+    }
+    if (data.instances > 0) {
+      buffers.frameData.bindRange(gl::Buffer::StorageTarget::STORAGE,
+                                  INSTANCE_BIND_POINT, data.instanceDataOffset,
+                                  data.instanceDataOffset);
+    }
+    if (!data.pointLights.empty()) {
+      buffers.frameData.bindRange(
+          gl::Buffer::StorageTarget::STORAGE, POINT_LIGHT_BIND_POINT,
+          data.pointLightDataOffset, data.pointLightDataSize);
+    }
+    if (!shadowMatrices.empty()) {
+      buffers.frameData.bindRange(
+          gl::Buffer::StorageTarget::STORAGE, SHADOW_MATRIX_BIND_POINT,
+          data.shadowMatrixDataOffset, data.shadowMatrixDataSize);
+    }
+
+    meshVao.bindVertexBuffer(1, buffers.frameData.id(), data.instanceDataOffset,
+                             sizeof(InstanceData));
+
+    uint32_t drawCommandCount = cameraUniforms.size() * data.instances;
+    drawCommandCount += data.pointLights.size() * data.instances;
+    uint32_t drawCommandBufferSize =
+        drawCommandCount * sizeof(gl::DrawElementsIndirectCommand);
+
+    if (buffers.indirectDraw.size() < drawCommandBufferSize) {
+      buffers.indirectDraw.reallocate(drawCommandBufferSize);
+    }
+
+    buffers.indirectDraw.bindBase(gl::Buffer::StorageTarget::STORAGE,
+                                  INDIRECT_DRAW_BIND_POINT);
+
+    cullComputeShader.bind();
+    OGLShader::setActiveProgram(cullComputeShader.id());
+
+    glUniform1ui(0, cameraUniforms.size());
+    glUniform1ui(1, data.instances);
+
+    cullComputeShader.dispatchCompute(cameraUniforms.size() / 10 + 1,
+                                      data.instances / 64 + 1, 1);
+
+    pointLightCullShader.bind();
+    OGLShader::setActiveProgram(pointLightCullShader.id());
+
+    glUniform1ui(0, data.pointLights.size());
+    glUniform1ui(1, data.instances);
+    glUniform1ui(2, cameraUniforms.size() * data.instances);
+
+    pointLightCullShader.dispatchCompute(data.pointLights.size() / 10 + 1,
+                                         data.instances / 64 + 1, 1);
+
+    cullComputeShader.dispatchCompute(cameraUniforms.size() / 10 + 1,
+                                      data.instances / 64 + 1, 1);
+    glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+    buffers.indirectDraw.bind(gl::Buffer::BasicTarget::DRAW_INDIRECT);
+
+    return data;
   }
 
   data.instances = instanceData.size();
