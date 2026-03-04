@@ -62,7 +62,14 @@ namespace {
 void ZetaGame::SyncPhysicsToTransforms() {
   ecs::Ecs& registry = scene.getEcs();
   auto view = registry.view<JPH::BodyID, components::Transform>();
-  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
+  view.each([&](entt::entity e, JPH::BodyID& bodyId, components::Transform& compTransform) {
+    if (mode == HostingMode::Join && registry.all_of<components::NetworkObj>(e)) {
+      auto& netObj = registry.get<components::NetworkObj>(e);
+      if (netObj.networkID != -1) {
+        return; 
+      }
+    }
+
     JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
     if (!lock.Succeeded()) return;
     const JPH::Body& body = lock.GetBody();
@@ -92,6 +99,8 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
     else if (mode == HostingMode::Join) {
         netcode = new NetCodeSession(scene, false, inPhysics);
         netcode->SetEntityCreatedCallback([this](ecs::Entity& entity, const EntityData& data) {
+            std::string entityName(data.entityName, data.nameLength);
+
             switch (data.meshType) {
                 case NetMeshType::Sphere:
                     entity.addComponent<Rendering::Mesh>(sphereMesh);
@@ -134,6 +143,22 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                 JPH::EActivation activation = data.isStatic ? JPH::EActivation::DontActivate : JPH::EActivation::Activate;
                 bodyInterface->AddBody(body->GetID(), activation);
                 entity.addComponent<JPH::BodyID>(body->GetID());
+            }
+
+            if (entityName.find("PressurePlate") != std::string::npos) {
+                entity.addComponent<PressurePlate>(PressurePlate{ .requiredMass = settings::Theta::PressurePlateRequiredMass, .isActivated = false });
+            }
+            else if (entityName.find("Generator") != std::string::npos) {
+                entity.addComponent<Generator>(Generator{ .isOn = false });
+            }
+            else if (entityName.find("WaterEnemy") != std::string::npos) {
+                entity.addComponent<EnemyTag>(EnemyTag{ .element = ElementType::Water, .health = 50.0f, .alive = true });
+            }
+            else if (entityName.find("RockEnemy") != std::string::npos) {
+                entity.addComponent<EnemyTag>(EnemyTag{ .element = ElementType::Rock, .health = 80.0f, .alive = true });
+            }
+            else if (entityName == "Zeta") {
+                entity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f, 10.0f);
             }
         });
 
@@ -187,6 +212,8 @@ void ZetaGame::InitWorld() {
   physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
   bodyInterface = &physics.GetBodyInterface();
 
+  int nextNetworkID = 0; // <-- network ID counter
+
   // Camera
   cameraEntity = scene.createEntity("Camera");
   auto& camTransform = cameraEntity.addComponent<components::Transform>();
@@ -235,8 +262,13 @@ void ZetaGame::InitWorld() {
 
   if (mode != HostingMode::Join) {
       zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, sphereMesh, Vector2{-12.5f, -10.0f});
+      zeta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
       theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
+      theta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
       activeCharacter = zeta.get();
+      if (mode == HostingMode::Host && netcode) {
+          netcode->SetPlayerCharacters(zeta.get(), theta.get());
+      }
   }
   else {
       theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
@@ -250,6 +282,16 @@ void ZetaGame::InitWorld() {
       SpawnWaterEnemies();
       SpawnRockEnemies();
       SpawnPressurePlates({ {12.5f, -15.0f} });
+
+      // Assign network IDs to all remaining networked entities that don't have one
+      auto& ecs = scene.getEcs();
+      auto netView = ecs.view<components::NetworkObj>();
+      for (auto enttEntity : netView) {
+          auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
+          if (netObj.networkID == -1) {
+              netObj.networkID = nextNetworkID++;
+          }
+      }
   }
   SpawnCableNodes();
 
@@ -675,18 +717,19 @@ void ZetaGame::UpdateGame(float dt) {
       netcode->Update(dt, currentInputs);
   }
 
-  // Only the active character receives input; both get Update
-  if (activeCharacter) activeCharacter->HandleInput(dt);
-  if (zeta)  zeta->Update(dt);
-  if (theta) {
-    theta->Update(dt);
-    theta->CheckPressurePlates();
+  if (mode != HostingMode::Join) {
+      // Server/singleplayer: run physics and input locally
+      if (activeCharacter) activeCharacter->HandleInput(dt);
+      if (zeta)  zeta->Update(dt);
+      if (theta) {
+          theta->Update(dt);
+          theta->CheckPressurePlates();
+      }
   }
 
   CheckEnemyCollisions();
   UpdateCamera(dt);
   DrawHUD();
-
   const int cCollisionSteps = 1;
   physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
   SyncPhysicsToTransforms();
