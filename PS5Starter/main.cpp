@@ -136,8 +136,17 @@ int main() {
         menu.TogglePause(GameState::Paused);
       } else if (state == GameState::TestLevelSelect) {
         menu.ReturnToMainMenu();
+      } else if (state == GameState::ModeSelect) {
+        menu.ReturnToMainMenu();
+      } else if (state == GameState::TypeName) {
+        menu.ReturnToMainMenu();
+      } else if (state == GameState::SelectCharacter) {
+        menu.ReturnToMainMenu();
       }
     }
+
+    // Background input device detection (hot-switching)
+    menu.DetectInputDevice();
 
     // Re-read state after potential toggle
     state = menu.GetState();
@@ -154,6 +163,15 @@ int main() {
       testGame.reset();
       zetaGame.reset();
       menu.UpdateLevelSelect(dt);
+    } else if (state == GameState::ModeSelect) {
+      game.reset();
+      testGame.reset();
+      zetaGame.reset();
+      menu.UpdateModeSelect(dt);
+    } else if (state == GameState::TypeName) {
+      menu.UpdateTypeName(dt);
+    } else if (state == GameState::SelectCharacter) {
+      menu.UpdateSelectCharacter(dt);
     } else if (state == GameState::Paused) {
       // Game is paused: render the scene but don't update game logic
       menu.UpdatePauseMenu(dt);
