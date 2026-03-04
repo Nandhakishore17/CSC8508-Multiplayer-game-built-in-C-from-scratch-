@@ -57,9 +57,22 @@ namespace NCL::CSC8503 {
     void SpawnRandomObjects();
     void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
     void SpawnEnemies();
-    void SpawnDoors(const std::string& doorName, const Vector3& position, const Vector3& scale,
-                    const Vector3& rotation, bool isExit, bool isRepeatable,
+    void SpawnDoors(const std::string& doorName,
+                    const Vector3& position, const Vector3& scale,const Vector3& rotation, 
+                    bool isExit, bool isRepeatable,
                     int playerID, int powerID, int signalNums, Vector4 color);
+    void SpawnGenerators(const std::string& generatorName,
+                         const Vector3& position, const Vector3& scale,const Vector3& rotation,
+                         int outputID,Vector4 color);
+    void SpawnPressurePlates(const std::string pressurePlateName,
+                             const Vector3& position, const Vector3& scale,const Vector3& rotation,
+                             float weightThreshold, bool isRepeatable,
+                             int outputSignalID,Vector4 color);
+    void SpawnCableNodes();
+    void SpawnPools(const std::vector<Vector3>& positions);
+    void SpawnPlatforms(const std::vector<Vector3>& positions);
+    void SpawnKeys(const std::vector<Vector3>& positions);
+    void SpawnButtons(const std::vector<Vector3>& positions);
     // Levels initialisation
     void InitLevel_1();
     void InitLevel_2();

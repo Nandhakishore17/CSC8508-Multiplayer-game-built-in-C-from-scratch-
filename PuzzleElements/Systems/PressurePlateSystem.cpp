@@ -61,7 +61,7 @@ void PressurePlateSystem::Update(float dt) {
           if (plate.signalID != -1) {
             dispatcher.trigger<PuzzleSignalEvent>({plate.signalID, true});
           }
-        } else if (!thresholdMet && plate.state == PressurePlateState::Active) {
+        } else if (!thresholdMet && plate.state == PressurePlateState::Active && plate.isRepeatable) {
           plate.state = PressurePlateState::Inactive;
           plate.isPressed = false;
           ECS_INFO("Pressure Plate released with weight {}",totalWeightOnPlate);
