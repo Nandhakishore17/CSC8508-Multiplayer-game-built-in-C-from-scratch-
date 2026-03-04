@@ -1,7 +1,7 @@
 #include "CableSystem.h"
-#include "ecs/ecs-logger.hpp"
-#include "../CSC8503CoreClasses/components/player.hpp"
-#include "../CSC8503CoreClasses/components/transform.hpp"
+#include "ecs-logger.hpp"
+#include "components/player.hpp"
+#include "components/transform.hpp"
 #include "Components/CableComponent.h"
 #include "Window.h"
 #include <math.h>

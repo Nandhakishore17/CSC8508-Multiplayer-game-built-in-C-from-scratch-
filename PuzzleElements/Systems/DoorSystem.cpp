@@ -1,9 +1,9 @@
 #include "DoorSystem.h"
 #include "Components/DoorComponent.h"
-#include "ecs/ecs-logger.hpp"
-#include "../CSC8503CoreClasses/components/player.hpp"
-#include "../CSC8503CoreClasses/components/transform.hpp"
-#include "../CSC8503CoreClasses/components/color.hpp"
+#include "ecs-logger.hpp"
+#include "components/player.hpp"
+#include "components/transform.hpp"
+#include "components/color.hpp"
 using namespace components;
 using namespace systems;
 using namespace Events;

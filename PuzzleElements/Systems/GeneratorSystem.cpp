@@ -2,9 +2,9 @@
 #include "Components/GeneratorComponent.h"
 #include "Window.h"
 #include "Vector.h"
-#include "ecs/ecs-logger.hpp"
-#include "../CSC8503CoreClasses/components/player.hpp"
-#include "../CSC8503CoreClasses/components/transform.hpp"
+#include "ecs-logger.hpp"
+#include "components/transform.hpp"
+#include "components/player.hpp"
 
 using namespace components;
 using namespace Events;

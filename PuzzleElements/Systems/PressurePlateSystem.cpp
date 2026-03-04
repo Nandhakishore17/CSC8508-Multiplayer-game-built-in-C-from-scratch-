@@ -1,7 +1,7 @@
 #include "PressurePlateSystem.h"
-#include "ecs/ecs-logger.hpp"
-#include "../CSC8503CoreClasses/components/transform.hpp"
-#include "../PuzzleElements/Components/PressureplateComponent.h"
+#include "ecs-logger.hpp"
+#include "components/transform.hpp"
+#include "Components/PressureplateComponent.h"
 #include <vector>
 
 using namespace components;
