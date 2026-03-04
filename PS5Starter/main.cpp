@@ -17,6 +17,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 
 #ifndef _PS5
 #include <Win32Window.h>
+#include "../OpenGLRendering/OGLRenderer.h"
 #endif
 
 #include "GameTechRendererInterface.h"
