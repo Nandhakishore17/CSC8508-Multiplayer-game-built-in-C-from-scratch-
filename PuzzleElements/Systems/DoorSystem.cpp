@@ -35,11 +35,18 @@ void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
       }
       auto& door = registry.get<DoorComponent>(entity);
 
-      if (door.powerSignalID == e.signalID) {
-        door.hasPower = e.active;
+      if (door.powerSignalID == e.signalID && !door.isrepeatable) {
+        door.linkedSignalIDs.insert(e.signalID);
+      } else {
+        door.linkedSignalIDs.erase(e.signalID);
       }
-      if (door.solveSignalID == e.signalID && e.active) {
-        door.puzzleSolved = true;
+      bool shouldOpen = (door.linkedSignalIDs.size() >= door.requiredSignals);
+
+      if (shouldOpen != door.hasPower) {
+        door.hasPower = shouldOpen;
+        if (!registry.all_of<NeedsUpdateTag>(entity)) {
+          registry.emplace<NeedsUpdateTag>(entity);
+        }
       }
     }
   }
@@ -61,6 +68,7 @@ void DoorSystem::Update(float dt) {
       if (door.hasPower) {
         door.state = DoorState::Active;
         BI.SetIsSensor(bodyID, true);
+        ECS_INFO("door {} Active", (int)entity);
       }
         
       break;
@@ -68,12 +76,9 @@ void DoorSystem::Update(float dt) {
     case DoorState::Active:
       BI.SetIsSensor(bodyID, true);
       doorColor.color = NCL::Maths::Vector4(0.2f, 0.6f, 1.0f, 1.0f); // same as player when active
-      if (door.isExitDoor) {
         if (door.isExitDoor) {
-
           // Door position
           Vector3 doorPos = Doortransform.getGlobal().GetColumn(3);
-
           auto playerView = registry.view<PlayerTag, Transform>();
 
           for (auto playerEntity : playerView) {
@@ -95,7 +100,6 @@ void DoorSystem::Update(float dt) {
             }
           }
         }
-      }
 
       if (door.puzzleSolved) {
         door.state = DoorState::Completed;
@@ -104,6 +108,8 @@ void DoorSystem::Update(float dt) {
       if (!door.hasPower) {
         door.state = DoorState::Inactive;
         BI.SetIsSensor(bodyID, false);
+        doorColor.color = NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f);
+        ECS_INFO("door {} Closed", (int)entity);
       }
       
       break;

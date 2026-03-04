@@ -52,6 +52,7 @@ namespace NCL::CSC8503 {
     void InitialiseAssets();
     void InitWorld();
     void SpawnRandomObjects();
+    void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
 
     void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
