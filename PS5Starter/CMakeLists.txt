@@ -137,6 +137,16 @@ if(PS5)
         PS5::Core
         Shaders
   )
+
+  set(SCE_MODULE_DIR "$<TARGET_FILE_DIR:${PROJECT_NAME}>/sce_module")
+  set(SDK_PRX_PATH "$ENV{SCE_PROSPERO_SDK_DIR}/target/sce_module")
+
+  add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${SCE_MODULE_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${SDK_PRX_PATH}/libc.prx"
+      "${SCE_MODULE_DIR}/"
+  )
 else()
   target_link_libraries(${PROJECT_NAME}
     PRIVATE
