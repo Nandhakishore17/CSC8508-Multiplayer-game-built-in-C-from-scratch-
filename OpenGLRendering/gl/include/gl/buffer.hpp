@@ -179,6 +179,7 @@ namespace gl {
             "Recreating persistent mapping for buffer with new size {} bytes",
             newsize);
         persistentMapping->release();
+        persistentMapping = std::nullopt;
         persistentMapping = map(m_mappingFlags, 0, newsize);
       }
 
