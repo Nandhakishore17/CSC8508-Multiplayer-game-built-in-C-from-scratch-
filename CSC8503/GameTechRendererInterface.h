@@ -12,7 +12,7 @@ namespace NCL {
     public:
       virtual ~GameTechRendererInterface() = default;
 
-      Rendering::Mesh LoadMesh(const std::string& name) {
+      ::NCL::Rendering::Mesh LoadMesh(const std::string& name) {
         return LoadMeshes({name})[0];
       }
 
@@ -20,7 +20,7 @@ namespace NCL {
       LoadMeshes(const std::vector<std::string>& names) = 0;
       virtual Rendering::LoadedGLTFScene LoadGltf(const std::string& name) = 0;
       virtual Rendering::SharedTexture LoadTexture(const std::string& name) = 0;
-      virtual Rendering::SharedShader
+      virtual ::NCL::Rendering::SharedShader
       LoadShader(const std::string& vertex, const std::string& fragment) = 0;
 
       virtual Rendering::SharedTexture

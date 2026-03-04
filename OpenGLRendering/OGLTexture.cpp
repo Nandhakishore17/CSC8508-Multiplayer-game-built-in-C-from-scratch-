@@ -19,7 +19,10 @@ OGLTexture::OGLTexture(GLenum target) : handle(0) {
 
 OGLTexture::OGLTexture(GLenum, GLuint texToOwn) : texID(texToOwn), handle(0) {}
 
-OGLTexture::~OGLTexture() { glDeleteTextures(1, &texID); }
+OGLTexture::~OGLTexture() {
+  OGL_DEBUG("Deleting texture {}", texID);
+  glDeleteTextures(1, &texID);
+}
 
 UniqueOGLTexture OGLTexture::TextureFromData(char* data, uint32_t width,
                                              uint32_t height,
@@ -62,6 +65,10 @@ UniqueOGLTexture OGLTexture::TextureFromData(char* data, uint32_t width,
   glTextureParameteri(tex->GetObjectID(), GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
   glGenerateTextureMipmap(tex->GetObjectID());
+
+  tex->loadHandle();
+  OGL_ASSERT(tex->getHandle().isValid(), "Failed to get texture handle");
+  tex->getHandle().use();
 
   return tex;
 }
@@ -137,6 +144,10 @@ UniqueOGLTexture OGLTexture::LoadCubemap(const std::string& xPosFile,
                       GL_LINEAR_MIPMAP_LINEAR);
   glTextureParameteri(tex->GetObjectID(), GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   glGenerateTextureMipmap(tex->GetObjectID());
+
+  tex->loadHandle();
+  OGL_ASSERT(tex->getHandle().isValid(), "Failed to get texture handle");
+  tex->getHandle().use();
 
   return tex;
 }

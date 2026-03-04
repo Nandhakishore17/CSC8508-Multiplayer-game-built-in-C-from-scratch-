@@ -84,7 +84,8 @@ namespace NCL::Rendering {
     struct GBuffer {
       gl::Texture albedo = gl::Texture::uninitialized();
       gl::Texture normal = gl::Texture::uninitialized();
-      gl::Texture material = gl::Texture::uninitialized();
+      gl::Texture emissionAo = gl::Texture::uninitialized();
+      gl::Texture metallicRoughness = gl::Texture::uninitialized();
       gl::Texture depth = gl::Texture::uninitialized();
       gl::Framebuffer fbo = gl::Framebuffer::uninitialized();
     };
@@ -137,6 +138,12 @@ namespace NCL::Rendering {
 
     void drawSkybox(const std::vector<CameraData>& cameraViewports);
 
+    void postProcess();
+
+#ifndef NDEBUG
+    void drawDebug();
+#endif
+
     inline void recreateFrameBuffers() {
       recreateGBuffer();
       recreateLightBuffer();
@@ -147,17 +154,18 @@ namespace NCL::Rendering {
     void recreateLightCombineBuffer();
 
     struct MaterialData {
-      uint32_t albedo;
-      uint32_t bump;
-      uint32_t occlusion;
-      uint32_t emission;
-      uint32_t metallic;
-
       Vector4 albedoColour = Vector4(1, 1, 1, 1);
       Vector3 emissionColour = Vector3(0, 0, 0);
+      uint32_t albedo = ~0u;
+      uint32_t bump = ~0u;
+      uint32_t occlusion = ~0u;
+      uint32_t emission = ~0u;
+      uint32_t metallic = ~0u;
+
       float metallicFactor = 0.0f;
       float roughnessFactor = 1.0f;
       float alphaCutoff = 0.5f;
+      float padding = 0.f;
     };
 
     struct InstanceData {
@@ -205,6 +213,8 @@ namespace NCL::Rendering {
 
     Buffers buffers{};
 
+    std::vector<std::shared_ptr<OGLTexture>> loadedTextures{};
+
     GBuffer gBuffer{};
     LightBuffer lightBuffer{};
 
@@ -222,6 +232,17 @@ namespace NCL::Rendering {
     gl::Program cullComputeShader{};
 
     size_t sizePerCamera;
+
+#ifndef NDEBUG
+    struct DebugLine {
+      Vector4 color;
+      Vector3 position;
+    };
+    gl::Buffer debugLines = gl::Buffer::uninitialized();
+    gl::Mapping debugLineMapping;
+    gl::Vao debugLineVao = gl::Vao::uninitialized();
+    SharedOGLShader debugLineShader;
+#endif
 
   private:
     bool initState;

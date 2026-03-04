@@ -163,9 +163,9 @@ void ZetaGame::InitWorld() {
 
   // Spawn characters via OOP classes
   zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-                                          capsuleMesh, sphereMesh);
+                                         capsuleMesh, sphereMesh, Vector2{-12.5f, -10.0f});
   theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface,
-                                            capsuleMesh);
+                                           capsuleMesh, Vector2{12.5f, -5.0f});
   activeCharacter = zeta.get();
 
   // World objects
@@ -174,7 +174,89 @@ void ZetaGame::InitWorld() {
   SpawnWaterEnemies();
   SpawnRockEnemies();
   SpawnCableNodes();
-  SpawnPressurePlates();
+  SpawnPressurePlates({{12.5f, -15.0f}});
+
+  InitWalls();
+}
+
+// == Wall Init ================================================================
+
+void ZetaGame::InitWalls() {
+    // West
+    SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+              {-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            10.0f, 1.0f);
+    // East
+    SpawnWall({settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+              {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+              10.0f, 1.0f);
+    // South
+    SpawnWall({-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+        {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+              10.0f, 1.0f);
+    // North
+    SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+        {settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+              10.0f, 1.0f);
+    // Dividing wall
+    SpawnWall({0, 0, settings::World::FloorHalfZ},
+        {0, 0, -settings::World::FloorHalfZ}, 10.0f, 1.0f);
+}
+
+
+// == Spawn Wall ===============================================================
+
+void ZetaGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
+    float height, float thickness)
+{
+  Vector3 wallDir = endPos - startPos;
+  float wallLength = Maths::Vector::Length(wallDir);
+  wallDir /= wallLength; 
+
+  Vector3 wallCenter = startPos + wallDir * (wallLength * 0.5f);
+
+  Vector3 defaultAxis = {1, 0, 0};
+  float dot = Maths::Vector::Dot(defaultAxis, wallDir);
+  dot = std::clamp(dot, -1.0f, 1.0f);
+
+  Vector3 axis = Maths::Vector::Cross(defaultAxis, wallDir);
+
+  Quaternion orientation;
+
+  if (Maths::Vector::Length(axis) < 0.001f) {
+    orientation = (dot > 0.0f) ? Quaternion() : Quaternion::AxisAngleToQuaterion({0, 1, 0}, 180.0f);
+  } else {
+    axis = Maths::Vector::Normalise(axis);
+    float angleRad = std::acos(dot);
+    float angleDeg = angleRad * (180.0f / PI);
+    orientation = Quaternion::AxisAngleToQuaterion(axis, angleDeg);
+  }
+
+  auto e = scene.createEntity("Wall");
+  auto& t = e.addComponent<components::Transform>();
+  t.getLocalMut()
+      .SetPosition(wallCenter)
+      .SetOrientation(orientation)
+      .SetScale({wallLength, height, thickness});
+  e.addComponent<Rendering::Mesh>(cubeMesh);
+  e.addComponent<components::Color>(Vector4(0.75f, 0.55f, 0.55f, 1.0f));
+
+  BoxShapeSettings wallShapeSettings(Vec3(wallLength * 0.5f, height * 0.5f,
+                                         thickness * 0.5f));
+  wallShapeSettings.SetEmbedded();
+  ShapeSettings::ShapeResult wallShapeResult = wallShapeSettings.Create();
+
+  JPH::Quat jphRot(orientation.x, orientation.y, orientation.z, orientation.w);
+
+  BodyCreationSettings wallSettings(
+      wallShapeResult.Get(), RVec3(wallCenter.x, wallCenter.y, wallCenter.z),
+      jphRot, EMotionType::Static, Layers::NON_MOVING);
+
+  Body* wall = bodyInterface->CreateBody(wallSettings);
+
+  bodyInterface->AddBody(wall->GetID(), EActivation::DontActivate);
+
+  e.addComponent<JPH::BodyID>(wall->GetID());
 }
 
 // == Random cubes & spheres ===================================================
@@ -361,15 +443,13 @@ void ZetaGame::SpawnCableNodes() {
 
 // == Spawn pressure plates ====================================================
 
-void ZetaGame::SpawnPressurePlates() {
-  struct PS { float x; float z; };
-  PS spawns[] = {{12.0f, -12.0f}, {-12.0f, 12.0f}};
-  for (int i = 0; i < 2; ++i) {
+void ZetaGame::SpawnPressurePlates(vector<Vector2> spawns) {
+  for (int i = 0; i < spawns.size(); ++i) {
     auto e = scene.createEntity("PressurePlate_" + std::to_string(i));
     auto& t = e.addComponent<components::Transform>();
     float s = settings::Theta::PlateSize;
     float h = settings::Theta::PlateHeight;
-    t.getLocalMut().SetPosition({spawns[i].x, h*0.5f, spawns[i].z}).SetScale({s, h, s});
+    t.getLocalMut().SetPosition({spawns[i].x, h*0.5f, spawns[i].y}).SetScale({s, h, s});
     e.addComponent<Rendering::Mesh>(cubeMesh);
     e.addComponent<components::Color>(settings::Theta::PlateOffColor);
     e.addComponent<PressurePlate>(PressurePlate{
@@ -377,7 +457,7 @@ void ZetaGame::SpawnPressurePlates() {
     BoxShapeSettings ss(Vec3(s*0.5f, h*0.5f, s*0.5f));
     ss.SetEmbedded();
     auto sr = ss.Create();
-    BodyCreationSettings bs(sr.Get(), RVec3(spawns[i].x, h*0.5f, spawns[i].z),
+    BodyCreationSettings bs(sr.Get(), RVec3(spawns[i].x, h*0.5f, spawns[i].y),
                             Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
@@ -515,8 +595,17 @@ void ZetaGame::UpdateGame(float dt) {
   UpdateCamera(dt);
   DrawHUD();
 
+  constexpr float fixedTimestep = 1.0f / 60.0f;
+
   const int cCollisionSteps = 1;
-  physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+  static float accumulator = 0.0f;
+  accumulator += dt;
+
+  while (accumulator >= fixedTimestep) {
+    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    accumulator -= fixedTimestep;
+  }
+
   SyncPhysicsToTransforms();
 }
 

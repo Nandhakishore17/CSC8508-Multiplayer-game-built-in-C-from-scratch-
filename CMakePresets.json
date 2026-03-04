@@ -42,8 +42,7 @@
       "hidden": true,
       "generator": "Ninja Multi-Config",
       "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "cmake/toolchain/clang.toolchain.cmake",
-        "CLANG_TIDY_CHECKS": "clang-analyzer-*,cppcoreguidelines-*,bugprone-*,-bugprone-easily-swappable-parameters,-cppcoreguidelines-pro-type-union-access,-cppcoreguidelines-avoid-magic-numbers,-cppcoreguidelines-pro-bounds-constant-array-index,-cppcoreguidelines-pro-bounds-pointer-arithmetic,-cppcoreguidelines-pro-type-reinterpret-cast,-cppcoreguidelines-pro-bounds-array-to-pointer-decay"
+        "CMAKE_TOOLCHAIN_FILE": "cmake/toolchain/clang.toolchain.cmake"
       }
     },
     {
@@ -57,9 +56,10 @@
     {
       "name": "ps5",
       "displayName": "PS5",
-      "generator" :  "Visual Studio 17 2022",
+      "generator": "Visual Studio 17 2022",
       "binaryDir": "${sourceDir}/__output/${presetName}",
       "cacheVariables": {
+        "CMAKE_GENERATOR_PLATFORM" : "Prospero",
         "CMAKE_TOOLCHAIN_FILE": "$env{SCE_ROOT_DIR}/Prospero/Tools/CMake/PS5.cmake",
         "DEBUG_ASSET_ROOT": {
           "type": "STRING",

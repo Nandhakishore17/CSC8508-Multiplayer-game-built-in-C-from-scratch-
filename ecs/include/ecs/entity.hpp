@@ -53,6 +53,10 @@ namespace ecs {
       return ecs->get<C...>(handle);
     }
 
+    template <typename... C> [[nodiscard]] decltype(auto) tryGetComponents() {
+      return ecs->try_get<C...>(handle);
+    }
+
     void destroy() {
       ECS_ASSERT(isValid(), "Cannot destroy an invalid entity");
       ecs->destroy(handle);

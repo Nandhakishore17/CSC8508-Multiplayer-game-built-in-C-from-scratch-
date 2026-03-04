@@ -8,35 +8,48 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include "AGCShader.h"
 #include "Assets.h"
 #include "PS5MemoryAllocator.h"
-#include <fstream>
-#include <shader/shader_reflection.h>
 #include "agc/error.h"
+#include <filesystem>
+#include <fstream>
+#include <ps5-logger.hpp>
+#include <shader/shader_reflection.h>
 
 using namespace NCL;
 using namespace PS5;
 
-AGCShader::AGCShader(const std::string& filename, MemoryAllocator& allocator) {
+AGCShader::AGCShader(const std::string& filename) {
 
-	char* fileData = nullptr;
-	size_t readSize = 0;
+  char* fileData = nullptr;
+  size_t readSize = 0;
 
-	if (Assets::ReadBinaryFile(Assets::SHADERDIR + "PSSL/" + filename, &fileData, readSize)) {
-		//Now to allocate some GPU-visible memory for the file data to sit in...
+  std::filesystem::path path(Assets::SHADERDIR + "PSSL/" + filename);
 
-		allocation = (uint8_t*)allocator.Allocate(readSize, sizeof(uint64_t) );
-		memcpy(allocation, fileData, readSize);
+  if (std::filesystem::exists(path)) {
+    PS5_DEBUG("Loading shader file: ", path.string().c_str());
+  } else {
+    PS5_ERROR("Shader file does not exist: ", path.string().c_str());
+    return;
+  }
 
-		SceShaderBinaryHandle binaryHandle = sceShaderGetBinaryHandle(allocation);
-		const void* header = sceShaderGetProgramHeader(binaryHandle);
-		const void* program = sceShaderGetProgram(binaryHandle);
+  if (Assets::ReadBinaryFile(path, &fileData, readSize)) {
+    // Now to allocate some GPU-visible memory for the file data to sit in...
 
-		SceError error = sce::Agc::createShader(&binary, const_cast<void*>(header), program);
-	}
-	delete fileData;
-//	return shader;
+    allocation =
+        (uint8_t*)MemoryAllocator::Allocate(readSize, sizeof(uint64_t));
+    memcpy(allocation, fileData, readSize);
+
+    SceShaderBinaryHandle binaryHandle = sceShaderGetBinaryHandle(allocation);
+    const void* header = sceShaderGetProgramHeader(binaryHandle);
+    const void* program = sceShaderGetProgram(binaryHandle);
+
+    SceError error =
+        sce::Agc::createShader(&binary, const_cast<void*>(header), program);
+    PS5_ASSERT(error == SCE_OK, "Failed to create AGC shader from file: %s",
+               filename.c_str());
+  } else {
+    PS5_ERROR("Failed to read shader file: %s", filename.c_str());
+  }
+  delete fileData;
 }
 
-void AGCShader::ReloadShader() {
-
-
-}
+void AGCShader::ReloadShader() {}

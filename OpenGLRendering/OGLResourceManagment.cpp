@@ -211,16 +211,19 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData>& meshData) {
 namespace {
   void processNode(const std::shared_ptr<GLTFNode>& node,
                    const std::vector<Mesh>& meshes,
+                   const std::vector<Material>& materials,
                    LoadedGLTFNode& loadedNode) {
-    loadedNode.mesh = node->mesh != ~0u ? std::make_optional(meshes[node->mesh])
-                                        : std::nullopt;
-    loadedNode.material =
-        node->material != ~0u ? std::make_optional(Material{}) : std::nullopt;
+    if (node->mesh != ~0u) {
+      loadedNode.mesh = meshes[node->mesh];
+
+      loadedNode.material = materials[node->mesh];
+    }
+
     loadedNode.localMatrix = node->localMatrix;
 
     for (const auto& child : node->children) {
       loadedNode.children.emplace_back();
-      processNode(child, meshes, loadedNode.children.back());
+      processNode(child, meshes, materials, loadedNode.children.back());
     }
   }
 } // namespace
@@ -233,13 +236,24 @@ LoadedGLTFScene Renderer::LoadGltf(const std::string& filename) {
              "Failed to load GLTF scene {}", filename);
 
   auto meshes = LoadMeshes(rawScene.meshes);
+  auto materialLayers = LoadMaterialLayers(rawScene.materialLayers);
+
+  std::vector<Material> materials;
+  materials.reserve(rawScene.materials.size());
+  for (const Material& material : rawScene.materials) {
+    Material mat = material;
+    for (uint32_t& index : mat.indices) {
+      index = materialLayers[index];
+    }
+    materials.emplace_back(std::move(mat));
+  }
 
   OGL_ASSERT(meshes.size() == rawScene.meshes.size(),
              "Mesh count mismatch when loading GLTF scene {}", filename);
 
   for (const auto& rootNode : rawScene.rootNodes) {
     scene.nodes.emplace_back();
-    processNode(rootNode, meshes, scene.nodes.back());
+    processNode(rootNode, meshes, materials, scene.nodes.back());
   }
 
   return scene;
@@ -250,11 +264,10 @@ SharedTexture Renderer::LoadTexture(const std::string& name) {
 
   OGL_ASSERT(t, "Failed to load texture {}", name);
 
-  t->loadHandle();
-  auto handle = t->getHandle();
-  handle.use();
+  const auto& handle = t->getHandle();
+  auto rawHandle = handle.handle();
 
-  gl::Buffer staging{sizeof(gl::RawTextureHandle), &handle.handle()};
+  gl::Buffer staging{sizeof(gl::RawTextureHandle), &rawHandle};
 
   if (buffers.textures.size() <
       buffers.textureEnd + sizeof(gl::RawTextureHandle)) {
@@ -266,11 +279,14 @@ SharedTexture Renderer::LoadTexture(const std::string& name) {
                  sizeof(gl::RawTextureHandle));
 
   t->SetIndex(nextTextureIndex++);
+  OGL_DEBUG("Loaded texture {}, with index {}, handle{}", name, t->GetIndex(),
+            rawHandle);
 
   buffers.textureEnd += sizeof(gl::RawTextureHandle);
 
   auto rawPtr = t.release();
   std::shared_ptr tex = std::shared_ptr<OGLTexture>(rawPtr);
+  loadedTextures.push_back(tex);
   return tex;
 }
 
@@ -283,11 +299,10 @@ Renderer::LoadCubemap(const std::string& right, const std::string& left,
   OGL_ASSERT(t, "Failed to load cubemap with files {}, {}, {}, {}, {}, {}",
              right, left, up, down, front, back);
 
-  t->loadHandle();
-  auto handle = t->getHandle();
-  handle.use();
+  const auto& handle = t->getHandle();
+  auto rawHandle = handle.handle();
 
-  gl::Buffer staging{sizeof(gl::RawTextureHandle), &handle.handle()};
+  gl::Buffer staging{sizeof(gl::RawTextureHandle), &rawHandle};
 
   if (buffers.textures.size() <
       buffers.textureEnd + sizeof(gl::RawTextureHandle)) {
@@ -299,11 +314,15 @@ Renderer::LoadCubemap(const std::string& right, const std::string& left,
                  sizeof(gl::RawTextureHandle));
 
   t->SetIndex(nextTextureIndex++);
+  OGL_DEBUG("Loaded cubemap with index {}, handle {}, from files\n{}, {}, {}, "
+            "{}, {}, {}",
+            t->GetIndex(), rawHandle, right, left, up, down, front, back);
 
   buffers.textureEnd += sizeof(gl::RawTextureHandle);
 
   auto rawPtr = t.release();
   std::shared_ptr tex = std::shared_ptr<OGLTexture>(rawPtr);
+  loadedTextures.push_back(tex);
   return tex;
 }
 
@@ -329,22 +348,35 @@ std::vector<uint32_t> Renderer::LoadMaterialLayers(
     uint32_t index = buffers.materialEnd / sizeof(MaterialData);
 
     for (const auto& layer : materialLayers) {
-      m->albedo = layer.albedo ? layer.albedo->GetIndex() : ~0u;
-      m->bump = layer.bump ? layer.bump->GetIndex() : ~0u;
-      m->emission = layer.emission ? layer.emission->GetIndex() : ~0u;
-      m->metallic = layer.metallic ? layer.metallic->GetIndex() : ~0u;
+      MaterialData data{};
+      data.albedo = layer.albedo ? layer.albedo->GetIndex() : ~0u;
+      data.bump = layer.bump ? layer.bump->GetIndex() : ~0u;
+      data.emission = layer.emission ? layer.emission->GetIndex() : ~0u;
+      data.metallic = layer.metallic ? layer.metallic->GetIndex() : ~0u;
 
-      m->albedoColour = layer.albedoColour;
-      m->emissionColour = layer.emissionColour;
-      m->metallicFactor = layer.metallicFactor;
-      m->roughnessFactor = layer.roughnessFactor;
-      m->alphaCutoff = layer.alphaCutoff;
+      data.albedoColour = layer.albedoColour;
+      data.emissionColour = layer.emissionColour;
+      data.metallicFactor = layer.metallicFactor;
+      data.roughnessFactor = layer.roughnessFactor;
+      data.alphaCutoff = layer.alphaCutoff;
+
+      *m = data;
+
+      OGL_DEBUG("Loaded material layer (albedo={}, bump={}, emission={}, "
+                "metallic={}, "
+                "albedoColour={}, emissionColour={}, metallicFactor={}, "
+                "roughnessFactor={}, alphaCutoff={}) with index {}",
+                data.albedo, data.bump, data.emission, data.metallic,
+                data.albedoColour, data.emissionColour, data.metallicFactor,
+                data.roughnessFactor, data.alphaCutoff, index);
 
       ++m;
 
       indices.emplace_back(index++);
     }
   }
+
+  glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
 
   stagingBuffer.copyTo(buffers.materials, 0, buffers.materialEnd, materialSize);
 
@@ -364,28 +396,32 @@ void Renderer::recreateGBuffer() {
   GBuffer gBuf{};
   gBuf.albedo.init();
   gBuf.normal.init();
-  gBuf.material.init();
+  gBuf.emissionAo.init();
+  gBuf.metallicRoughness.init();
   gBuf.depth.init();
 
   gBuf.albedo.label("GBuffer Albedo");
   gBuf.normal.label("GBuffer Normal");
-  gBuf.material.label("GBuffer Material");
+  gBuf.emissionAo.label("GBuffer EmissionAo");
+  gBuf.metallicRoughness.label("GBuffer MetallicRoughness");
   gBuf.depth.label("GBuffer Depth");
 
   gBuf.albedo.storage(1, GL_RGBA8, {windowSize.x, windowSize.y});
   gBuf.normal.storage(1, GL_RGB16F, {windowSize.x, windowSize.y});
-  gBuf.material.storage(1, GL_RGBA8, {windowSize.x, windowSize.y});
+  gBuf.emissionAo.storage(1, GL_RGBA8, {windowSize.x, windowSize.y});
+  gBuf.metallicRoughness.storage(1, GL_RG8, {windowSize.x, windowSize.y});
   gBuf.depth.storage(1, GL_DEPTH_COMPONENT24, {windowSize.x, windowSize.y});
 
   gBuf.fbo.init();
   gBuf.fbo.label("GBuffer FBO");
   gBuf.fbo.attachTexture(GL_COLOR_ATTACHMENT0, gBuf.albedo);
   gBuf.fbo.attachTexture(GL_COLOR_ATTACHMENT1, gBuf.normal);
-  gBuf.fbo.attachTexture(GL_COLOR_ATTACHMENT2, gBuf.material);
+  gBuf.fbo.attachTexture(GL_COLOR_ATTACHMENT2, gBuf.emissionAo);
+  gBuf.fbo.attachTexture(GL_COLOR_ATTACHMENT3, gBuf.metallicRoughness);
   gBuf.fbo.attachTexture(GL_DEPTH_ATTACHMENT, gBuf.depth);
 
   gBuf.fbo.drawBuffers(GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1,
-                       GL_COLOR_ATTACHMENT2);
+                       GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3);
 
   gBuffer = std::move(gBuf);
 }
@@ -537,6 +573,9 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   meshVao.bindIndexBuffer(buffers.indices.id());
   meshVao.bindVertexBuffer(0, buffers.vertices.id(), 0,
                            sizeof(::NCL::Rendering::MeshData::SkinnedVertex));
+  meshVao.bindVertexBuffer(1, buffers.instanceData.id(), 0,
+                           sizeof(InstanceData));
+  meshVao.bufferDivisor(1, 1);
   meshVao.attribFormat(
       0, 3, GL_FLOAT, GL_FALSE,
       offsetof(::NCL::Rendering::MeshData::SkinnedVertex, position), 0);
@@ -561,8 +600,25 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   meshVao.attribFormat(
       7, 4, GL_INT, GL_FALSE,
       offsetof(::NCL::Rendering::MeshData::SkinnedVertex, skinIndex), 0);
+  meshVao.attribFormat(8, 4, GL_FLOAT, GL_FALSE, offsetof(InstanceData, color),
+                       1);
+  meshVao.attribFormat(9, 4, GL_UNSIGNED_INT, GL_FALSE,
+                       offsetof(InstanceData, materialIndex), 1);
+  meshVao.attribFormat(10, 4, GL_FLOAT, GL_FALSE,
+                       offsetof(InstanceData, modelMatrix), 1);
+  meshVao.attribFormat(11, 4, GL_FLOAT, GL_FALSE,
+                       offsetof(InstanceData, modelMatrix) + sizeof(Vector4),
+                       1);
+  meshVao.attribFormat(
+      12, 4, GL_FLOAT, GL_FALSE,
+      offsetof(InstanceData, modelMatrix) + sizeof(Vector4) * 2, 1);
+  meshVao.attribFormat(
+      13, 4, GL_FLOAT, GL_FALSE,
+      offsetof(InstanceData, modelMatrix) + sizeof(Vector4) * 3, 1);
 
   recreateFrameBuffers();
+
+  LoadMaterialLayers({GLTFMaterialLayer{}});
 
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
@@ -576,6 +632,27 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   ImGui_ImplWin32_Init(win32Window->GetHandle());
 #endif
   ImGui_ImplOpenGL3_Init("#version 460");
+
+#ifndef NDEBUG
+  debugLines.init();
+  debugLines.storage(sizeof(DebugLine) * 1000, nullptr,
+                     gl::Buffer::Usage::WRITE | gl::Buffer::Usage::PERSISTENT |
+                         gl::Buffer::Usage::COHERENT);
+  debugLines.label("Debug Lines Buffer");
+  debugLineMapping = debugLines.map(gl::Buffer::Mapping::WRITE |
+                                    gl::Buffer::Mapping::PERSISTENT |
+                                    gl::Buffer::Mapping::COHERENT);
+  debugLineVao.init();
+  debugLineVao.bindVertexBuffer(0, debugLines.id(), 0, sizeof(DebugLine));
+  debugLineVao.attribFormat(0, 4, GL_FLOAT, GL_FALSE,
+                            offsetof(DebugLine, color), 0);
+  debugLineVao.attribFormat(1, 3, GL_FLOAT, GL_FALSE,
+                            offsetof(DebugLine, position), 0);
+
+  debugLineShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("debug/line.vert.glsl", "debug/line.frag.glsl"));
+  OGL_ASSERT(debugLineShader->isValid(), "Failed to load debug line shader!");
+#endif
 }
 
 Renderer::~Renderer() {

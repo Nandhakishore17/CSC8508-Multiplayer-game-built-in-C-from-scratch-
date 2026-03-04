@@ -13,7 +13,7 @@ namespace NCL::CSC8503 {
     ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                   JPH::BodyInterface& bodyInterface,
                   const NCL::Rendering::Mesh& capsuleMesh,
-                  const NCL::Rendering::Mesh& sphereMesh);
+                  const NCL::Rendering::Mesh& sphereMesh, const Vector2& position);
 
     // ── PlayerCharacter interface ──────────────────────────────────
     void HandleInput(float dt) override;

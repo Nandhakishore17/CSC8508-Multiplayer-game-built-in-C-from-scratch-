@@ -51,9 +51,9 @@ namespace NCL {
     }; // namespace VertexAttribute
 
     struct SubMesh {
-      int start = 0;
-      int count = 0;
-      uint32_t index = ~0u;
+      int start;
+      int count;
+      int index = ~0;
     };
 
     class MeshData {
@@ -61,8 +61,8 @@ namespace NCL {
       struct SkinnedVertex {
         Vector3 position;
         float u;
-        Vector4 colour;
-        Vector3 normal;
+        Vector4 colour = {1.f, 1.f, 1.f, 1.f};
+        Vector3 normal = {0.f, 0.f, 1.f};
         float v;
         Vector4 tangent;
         Vector4 skinWeight;

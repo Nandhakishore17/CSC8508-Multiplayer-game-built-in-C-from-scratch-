@@ -11,33 +11,34 @@ License: MIT (see LICENSE file at the top of the source tree)
 
 #include <agc.h>
 
-namespace NCL::PS5 {
-	class MemoryAllocator;
+namespace NCL {
+  namespace PS5 {
+    class AGCBuffer {
+    public:
+      AGCBuffer() : gpuAllocation(nullptr) {}
+      AGCBuffer(const sce::Agc::Core::Buffer& buffer, void* mem, size_t size)
+          : agcBuffer(buffer), gpuAllocation(mem), _size(size) {}
+      ~AGCBuffer() {}
 
-	class AGCBuffer : public NCL::Rendering::Buffer {
-	public:
-		AGCBuffer(const sce::Agc::Core::Buffer& buffer, void* mem) : agcBuffer(buffer), gpuAllocation(mem) {
-		}
-		~AGCBuffer() {
+      const sce::Agc::Core::Buffer* GetAGCPointer() const { return &agcBuffer; }
+      sce::Agc::Core::Buffer* GetAGCPointer() { return &agcBuffer; }
 
-		}
+      void* GetAllocatedMemory() { return gpuAllocation; }
 
-		const sce::Agc::Core::Buffer* GetAGCPointer() const {
-			return &agcBuffer;
-		}
-		sce::Agc::Core::Buffer* GetAGCPointer() {
-			return &agcBuffer;
-		}
+      void SetAGCBuffer(const sce::Agc::Core::Buffer& buffer, void* mem) {
+        agcBuffer = buffer;
+        gpuAllocation = mem;
+      }
 
-		void* GetAllocatedMemory() {
-			return gpuAllocation;
-		}
+      size_t size() const { return _size; }
 
-	protected:
+      void SetPointer(void* p) { gpuAllocation = p; }
 
-
-	private:		
-		sce::Agc::Core::Buffer agcBuffer;
-		void* gpuAllocation;
-	};
-}
+    protected:
+    private:
+      sce::Agc::Core::Buffer agcBuffer;
+      void* gpuAllocation;
+      size_t _size = 0;
+    };
+  } // namespace PS5
+} // namespace NCL

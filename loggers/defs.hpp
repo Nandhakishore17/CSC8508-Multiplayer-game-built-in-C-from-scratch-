@@ -1,0 +1,12 @@
+#pragma once
+
+#define LOG_LEVEL_TRACE 0
+#define LOG_LEVEL_DEBUG 1
+#define LOG_LEVEL_INFO 2
+#define LOG_LEVEL_WARN 3
+#define LOG_LEVEL_ERROR 4
+#define LOG_LEVEL_CRITICAL 5
+
+#ifndef ACTIVE_LOG_LEVEL
+#define ACTIVE_LOG_LEVEL LOG_LEVEL_INFO
+#endif

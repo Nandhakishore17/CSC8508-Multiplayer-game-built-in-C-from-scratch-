@@ -15,6 +15,7 @@ namespace components {
     }
 
     if (dirty) {
+      local.UpdateMatrix();
       global = local.GetMatrix();
 
       if (hasParent)

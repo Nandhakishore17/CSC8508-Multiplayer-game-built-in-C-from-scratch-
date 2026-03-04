@@ -9,6 +9,10 @@ layout(location = 5) in vec4 tangent;
 layout(location = 6) in vec4 skinWeight;
 layout(location = 7) in ivec4 skinIndex;
 
+layout(location = 8) in vec4 icolor;
+layout(location = 9) in uint materialIndex;
+layout(location = 10) in mat4 modelMatrix;
+
 layout(std140, binding = 0) uniform CameraUniforms {
   mat4 projectionMatrix;
   mat4 viewMatrix;
@@ -20,17 +24,6 @@ layout(std140, binding = 0) uniform CameraUniforms {
   vec2 resolution;
 } cam;
 
-struct InstanceData {
-  mat4 modelMatrix;
-  vec4 color;
-  uint materialIndex;
-  uint meshIndex;
-};
-
-layout(std430, binding = 0) readonly buffer IData {
-  InstanceData instances[];
-} idata;
-
 layout(location = 0) out V2F {
   vec4 color;
   vec2 uv;
@@ -41,18 +34,16 @@ layout(location = 0) out V2F {
 } v2f;
 
 void main() {
-  InstanceData instance = idata.instances[gl_DrawID];
-
-  vec4 worldPosition = instance.modelMatrix * vec4(position, 1.0);
+  vec4 worldPosition = modelMatrix * vec4(position, 1.0);
 
   gl_Position = cam.viewProjectionMatrix * worldPosition;
 
-  mat3 nMat = mat3(instance.modelMatrix);
+  mat3 nMat = mat3(modelMatrix);
 
-  v2f.color = instance.color * color;
+  v2f.color = icolor * color;
   v2f.uv = vec2(u, v);
   v2f.normal = normalize(nMat * normal);
   v2f.tangent = normalize(nMat * tangent.xyz);
   v2f.bitangent = normalize(cross(v2f.tangent, v2f.normal) * tangent.w);
-  v2f.materialIndex = instance.materialIndex;
+  v2f.materialIndex = materialIndex;
 }

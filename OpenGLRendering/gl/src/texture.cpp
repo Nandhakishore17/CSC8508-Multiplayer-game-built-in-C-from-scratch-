@@ -12,8 +12,8 @@ namespace {
 } // namespace
 
 namespace gl {
-  void TextureHandle::use() { makeHandleResident(_handle); }
-  void TextureHandle::unuse() { makeHandleNonResident(_handle); }
+  void TextureHandle::use() const { makeHandleResident(_handle); }
+  void TextureHandle::unuse() const { makeHandleNonResident(_handle); }
 
   GLenum Texture::formatFromChannels(int channels) {
     switch (channels) {

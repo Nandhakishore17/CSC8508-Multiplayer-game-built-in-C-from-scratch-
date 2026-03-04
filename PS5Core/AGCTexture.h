@@ -12,25 +12,20 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include <agc.h>
 
 namespace NCL::PS5 {
-	class MemoryAllocator;
+  class MemoryAllocator;
 
-	class AGCTexture : public NCL::Rendering::Texture {
-	public:
-		AGCTexture(const std::string& filename, const MemoryAllocator& a);
-		AGCTexture(const MemoryAllocator& a);
-		~AGCTexture();
+  class AGCTexture : public NCL::Rendering::Texture {
+  public:
+    AGCTexture(const std::string& filename);
+    AGCTexture();
+    ~AGCTexture();
 
-		const sce::Agc::Core::Texture* GetAGCPointer() const {
-			return &agcTex;
-		}
-		sce::Agc::Core::Texture* GetAGCPointer() {
-			return &agcTex;
-		}
-	protected:
+    const sce::Agc::Core::Texture* GetAGCPointer() const { return &agcTex; }
+    sce::Agc::Core::Texture* GetAGCPointer() { return &agcTex; }
 
-
-	private:
-		void* gpuAllocation;
-		sce::Agc::Core::Texture agcTex;
-	};
-}
+  protected:
+  private:
+    void* gpuAllocation;
+    sce::Agc::Core::Texture agcTex;
+  };
+} // namespace NCL::PS5

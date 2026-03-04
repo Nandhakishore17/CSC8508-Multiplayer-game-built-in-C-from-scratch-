@@ -61,8 +61,9 @@ namespace NCL::CSC8503 {
 
     void InitSphereGridWorld(int numRows, int numCols, float rowSpacing,
                              float colSpacing, float radius);
-    void InitMixedGridWorld(int numRows, int numCols, float rowSpacing,
-                            float colSpacing);
+    void InitMixedGridWorld(int numRows, int numCols, int numLayers,
+                            float rowSpacing, float colSpacing,
+                            float layerSpacing);
 
     void InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
                            float colSpacing, const Maths::Vector3& cubeDims);
@@ -72,6 +73,14 @@ namespace NCL::CSC8503 {
     void InitFixedConstraint(int numBodies,
                              const Maths::Vector3& startPosition);
 
+    void InitHingeConstraint(int numBodies,
+                             const Maths::Vector3& startPosition, float MinAngle, float MaxAngle);
+
+    NCL::Maths::Vector3 Unproject(const NCL::Maths::Vector3& screenPos, ecs::Entity& camEntity);
+
+    ecs::Entity RaycastFind(const Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
+                     const float rayLength = 1000.0f);
+
     ecs::Entity AddFloorToWorld(std::string name,
                                 const NCL::Maths::Vector3& position);
     ecs::Entity AddSphereToWorld(std::string name,
@@ -80,7 +89,7 @@ namespace NCL::CSC8503 {
                                  bool isStatic = false);
     ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
                                Maths::Vector3 dimensions,
-                               float inverseMass = 10.0f);
+                               float inverseMass = 10.0f, bool isStatic = false);
 
     ecs::Entity AddPlayerToWorld(std::string name,
                                  const Maths::Vector3& position);

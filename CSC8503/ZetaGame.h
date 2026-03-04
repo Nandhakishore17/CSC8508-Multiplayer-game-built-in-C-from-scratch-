@@ -39,13 +39,15 @@ namespace NCL::CSC8503 {
   private:
     void InitialiseAssets();
     void InitWorld();
+    void InitWalls();
 
     void SpawnRandomObjects();
     void SpawnGenerators();
     void SpawnWaterEnemies();
     void SpawnRockEnemies();
     void SpawnCableNodes();
-    void SpawnPressurePlates();
+    void SpawnPressurePlates(std::vector<Vector2> spawns);
+    void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height, float thickness);
 
     void HandleCharacterSwitch();
     void CheckEnemyCollisions();

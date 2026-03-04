@@ -39,8 +39,7 @@ void PlatformSystem::OnSignal(const PuzzleSignalEvent& e) {
 
 void PlatformSystem::Update(float dt) {
   auto view = registry.view<PlatformComponent, NeedsUpdateTag>();
-    view.each([&](auto entity, PlatformComponent& p) {
-
+  view.each([&](auto entity, PlatformComponent& p) {
     // FSM
     switch (p.state) {
     case PlatformState::Inactive:
