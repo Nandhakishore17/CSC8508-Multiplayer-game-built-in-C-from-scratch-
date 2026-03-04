@@ -294,7 +294,7 @@ void TestGame::InitWorld() {
   SpawnDoors("MIDDoor", {0, 0, 0}, {1, 2, 0.1f},
              {0, 0, 0}, // position, scale, rotation
              false, false, // isExit, isRepeatable
-             1, 0, -1,     // playerID, powerID, signalNums
+             1, 0, 2,     // playerID, powerID, signalNums
              NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
   // Test Pressure Plate
   SpawnPressurePlates("TestPressurePlate", {5, 0.1f, -10}, {3, 0.2f, 3}, {0, 0, 0}, // position, scale, rotation
@@ -332,7 +332,7 @@ void TestGame::SpawnDoors(const std::string& doorName,const Vector3& position,
       .isrepeatable = isRepeatable,
       .PlayerIndex = playerID,
       .powerSignalID = powerID,
-      .solveSignalID = signalNums,
+      .requiredSignals = signalNums,
   });
   doorEntity.addComponent<Rendering::Mesh>(cubeMesh);
   doorEntity.addComponent<components::Color>(color);

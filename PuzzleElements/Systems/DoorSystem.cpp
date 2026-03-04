@@ -41,7 +41,9 @@ void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
         door.linkedSignalIDs.erase(e.signalID);
       }
       bool shouldOpen = (door.linkedSignalIDs.size() >= door.requiredSignals);
-
+      ECS_INFO("Door {} required signal {}, linked signals: {}, shouldOpen: {}",
+               (int)entity, door.requiredSignals, door.linkedSignalIDs.size(),
+               shouldOpen);
       if (shouldOpen != door.hasPower) {
         door.hasPower = shouldOpen;
         if (!registry.all_of<NeedsUpdateTag>(entity)) {
@@ -53,7 +55,7 @@ void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
 }
 
 void DoorSystem::Update(float dt) {
-
+  ECS_INFO("dt:{}",dt);
   auto view = registry.view<DoorComponent,NeedsUpdateTag,Transform,JPH::BodyID,Color>();
   view.each([this](auto entity, DoorComponent& door,NeedsUpdateTag& need , Transform& Doortransform, JPH::BodyID& bodyID, Color& doorColor) {
 
