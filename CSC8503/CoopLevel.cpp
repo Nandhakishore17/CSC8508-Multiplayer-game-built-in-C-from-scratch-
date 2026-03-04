@@ -11,12 +11,8 @@
 #include "settings/WorldSettings.hpp"
 
 #include "Debug.h"
+#include "InputActions.h"
 #include "Window.h"
-
-#ifdef _WIN32
-#include <Xinput.h>
-#include <windows.h>
-#endif
 
 #include <cmath>
 #include <cstdlib>
@@ -28,14 +24,16 @@ using namespace JPH::literals;
 using namespace NCL;
 using namespace CSC8503;
 
-// ©¤©¤ Physics layers (same convention as TestGame) ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+// ©¤©¤ Physics layers (same convention as TestGame)
+// ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
 namespace Layers {
   static constexpr ObjectLayer NON_MOVING = 0;
   static constexpr ObjectLayer MOVING = 1;
   static constexpr ObjectLayer NUM_LAYERS = 2;
 } // namespace Layers
 
-// ©¤©¤ Character tuning ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+// ©¤©¤ Character tuning
+// ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
 namespace Zeta {
   constexpr float MoveSpeed = 20.0f;
   constexpr float JumpForce = 12.0f;
@@ -56,7 +54,8 @@ namespace Theta {
   inline const Maths::Vector4 Color{0.9f, 0.5f, 0.1f, 1.0f}; // orange
 } // namespace Theta
 
-// ©¤©¤ Camera ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+// ©¤©¤ Camera
+// ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
 namespace Cam {
   constexpr float OffsetX = 0.0f;
   constexpr float OffsetY = 18.0f;
@@ -99,8 +98,7 @@ void CoopLevel::InitialiseAssets() {
   cubeMesh = renderer.LoadMesh("cube.msh");
   capsuleMesh = renderer.LoadMesh("capsule.msh");
   sphereMesh = renderer.LoadMesh("sphere.msh");
-  basicShader =
-      renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
+  basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
   auto skyboxCubemap = renderer.LoadCubemap(
       "Cubemap/skyrender0004.png", "Cubemap/skyrender0001.png",
       "Cubemap/skyrender0003.png", "Cubemap/skyrender0006.png",
@@ -127,8 +125,7 @@ ecs::Entity CoopLevel::CreateBox(const char* name, float x, float y, float z,
   auto result = ss.Create();
   ShapeRefC shape = result.Get();
 
-  EMotionType motion =
-      isStatic ? EMotionType::Static : EMotionType::Dynamic;
+  EMotionType motion = isStatic ? EMotionType::Static : EMotionType::Dynamic;
   ObjectLayer layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
 
   BodyCreationSettings bcs(shape, RVec3(x, y, z), Quat::sIdentity(), motion,
@@ -142,24 +139,22 @@ ecs::Entity CoopLevel::CreateBox(const char* name, float x, float y, float z,
   }
 
   Body* body = bodyInterface->CreateBody(bcs);
-  bodyInterface->AddBody(body->GetID(),
-                         isStatic ? EActivation::DontActivate
-                                  : EActivation::Activate);
+  bodyInterface->AddBody(body->GetID(), isStatic ? EActivation::DontActivate
+                                                 : EActivation::Activate);
   e.addComponent<JPH::BodyID>(body->GetID());
   return e;
 }
 
-ecs::Entity CoopLevel::CreateSphere(const char* name, float x, float y,
-                                    float z, float radius,
-                                    Maths::Vector4 color, bool isStatic) {
+ecs::Entity CoopLevel::CreateSphere(const char* name, float x, float y, float z,
+                                    float radius, Maths::Vector4 color,
+                                    bool isStatic) {
   auto e = scene.createEntity(name);
   auto& t = e.addComponent<components::Transform>();
   t.getLocalMut().SetPosition({x, y, z}).SetScale({radius, radius, radius});
   e.addComponent<Rendering::Mesh>(sphereMesh);
   e.addComponent<components::Color>(color);
 
-  EMotionType motion =
-      isStatic ? EMotionType::Static : EMotionType::Dynamic;
+  EMotionType motion = isStatic ? EMotionType::Static : EMotionType::Dynamic;
   ObjectLayer layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
 
   BodyCreationSettings bcs(new SphereShape(radius), RVec3(x, y, z),
@@ -172,9 +167,8 @@ ecs::Entity CoopLevel::CreateSphere(const char* name, float x, float y,
   }
 
   Body* body = bodyInterface->CreateBody(bcs);
-  bodyInterface->AddBody(body->GetID(),
-                         isStatic ? EActivation::DontActivate
-                                  : EActivation::Activate);
+  bodyInterface->AddBody(body->GetID(), isStatic ? EActivation::DontActivate
+                                                 : EActivation::Activate);
   e.addComponent<JPH::BodyID>(body->GetID());
   return e;
 }
@@ -205,8 +199,7 @@ void CoopLevel::SpawnAbilityParticle(Maths::Vector3 pos, Maths::Vector3 vel,
 
   Body* body = bodyInterface->CreateBody(bcs);
   bodyInterface->AddBody(body->GetID(), EActivation::Activate);
-  bodyInterface->SetLinearVelocity(body->GetID(),
-                                   Vec3(vel.x, vel.y, vel.z));
+  bodyInterface->SetLinearVelocity(body->GetID(), Vec3(vel.x, vel.y, vel.z));
   p.addComponent<JPH::BodyID>(body->GetID());
 
   abilityParticles.push_back(VfxParticle{
@@ -224,22 +217,23 @@ void CoopLevel::InitWorld() {
   physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
   bodyInterface = &physics.GetBodyInterface();
 
-  // ©¤©¤ Camera ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Camera
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   cameraEntity = scene.createEntity("Camera");
   auto& camT = cameraEntity.addComponent<components::Transform>();
   camT.getLocalMut()
       .SetPosition({Cam::OffsetX, Cam::OffsetY, Cam::OffsetZ})
       .SetOrientation(
           Quaternion::AxisAngleToQuaterion(Vector3(1, 0, 0), Cam::Pitch));
-  auto& camComp =
-      cameraEntity.addComponent<components::PerspectiveCameraZO>(
-          components::PerspectiveCamera::Params{
-              .fov = Cam::Fov,
-              .aspect = Window::GetWindow()->GetScreenAspect(),
-          });
+  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+      components::PerspectiveCamera::Params{
+          .fov = Cam::Fov,
+          .aspect = Window::GetWindow()->GetScreenAspect(),
+      });
   camComp.setSkybox(skybox);
 
-  // ©¤©¤ Directional light ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Directional light
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   auto lightEntity = scene.createEntity("Sun");
   lightEntity.addComponent<components::DirectionalLight>(
       components::DirectionalLight{
@@ -248,7 +242,8 @@ void CoopLevel::InitWorld() {
           .intensity = settings::World::LightIntensity,
       });
 
-  // ©¤©¤ Spawn characters ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Spawn characters
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   SpawnZeta(-3.0f, 2.0f, 0.0f);
   SpawnTheta(3.0f, 2.0f, 0.0f);
 
@@ -258,25 +253,23 @@ void CoopLevel::InitWorld() {
 void CoopLevel::SpawnZeta(float x, float y, float z) {
   zetaEntity = scene.createEntity("Zeta");
   auto& t = zetaEntity.addComponent<components::Transform>();
-  t.getLocalMut()
-      .SetPosition({x, y, z})
-      .SetScale({Zeta::ScaleX, Zeta::ScaleY, Zeta::ScaleZ});
+  t.getLocalMut().SetPosition({x, y, z}).SetScale(
+      {Zeta::ScaleX, Zeta::ScaleY, Zeta::ScaleZ});
   zetaEntity.addComponent<Rendering::Mesh>(capsuleMesh);
   zetaEntity.addComponent<components::Color>(Zeta::Color);
 
   // Character identity & abilities
-  zetaEntity.addComponent<components::CoopCharacter>(
-      components::CoopCharacter{.type = components::CharacterType::Zeta,
-                                .isActive = true});
+  zetaEntity.addComponent<components::CoopCharacter>(components::CoopCharacter{
+      .type = components::CharacterType::Zeta, .isActive = true});
   zetaEntity.addComponent<components::ZapAbility>();
   zetaEntity.addComponent<components::DoubleJump>();
   zetaEntity.addComponent<components::CableTeleporter>();
   zetaEntity.addComponent<components::RockVulnerability>();
 
   // Physics
-  BodyCreationSettings bcs(new CapsuleShape(0.4f, 0.8f),
-                           RVec3(x, y, z), Quat::sIdentity(),
-                           EMotionType::Dynamic, Layers::MOVING);
+  BodyCreationSettings bcs(new CapsuleShape(0.4f, 0.8f), RVec3(x, y, z),
+                           Quat::sIdentity(), EMotionType::Dynamic,
+                           Layers::MOVING);
   bcs.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
   bcs.mMassPropertiesOverride.mMass = Zeta::Mass;
   bcs.mLinearDamping = settings::Physics::LinearDamping;
@@ -292,25 +285,23 @@ void CoopLevel::SpawnZeta(float x, float y, float z) {
 void CoopLevel::SpawnTheta(float x, float y, float z) {
   thetaEntity = scene.createEntity("Theta");
   auto& t = thetaEntity.addComponent<components::Transform>();
-  t.getLocalMut()
-      .SetPosition({x, y, z})
-      .SetScale({Theta::ScaleX, Theta::ScaleY, Theta::ScaleZ});
+  t.getLocalMut().SetPosition({x, y, z}).SetScale(
+      {Theta::ScaleX, Theta::ScaleY, Theta::ScaleZ});
   thetaEntity.addComponent<Rendering::Mesh>(capsuleMesh);
   thetaEntity.addComponent<components::Color>(Theta::Color);
 
   // Character identity & abilities
-  thetaEntity.addComponent<components::CoopCharacter>(
-      components::CoopCharacter{.type = components::CharacterType::Theta,
-                                .isActive = false});
+  thetaEntity.addComponent<components::CoopCharacter>(components::CoopCharacter{
+      .type = components::CharacterType::Theta, .isActive = false});
   thetaEntity.addComponent<components::LockdownAbility>();
   thetaEntity.addComponent<components::GroundSlamAbility>();
   thetaEntity.addComponent<components::Chargeable>();
   thetaEntity.addComponent<components::WaterVulnerability>();
 
   // Physics ¡ª heavy, slow
-  BodyCreationSettings bcs(new CapsuleShape(0.6f, 1.2f),
-                           RVec3(x, y, z), Quat::sIdentity(),
-                           EMotionType::Dynamic, Layers::MOVING);
+  BodyCreationSettings bcs(new CapsuleShape(0.6f, 1.2f), RVec3(x, y, z),
+                           Quat::sIdentity(), EMotionType::Dynamic,
+                           Layers::MOVING);
   bcs.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
   bcs.mMassPropertiesOverride.mMass = Theta::Mass;
   bcs.mLinearDamping = settings::Physics::LinearDamping;
@@ -324,34 +315,34 @@ void CoopLevel::SpawnTheta(float x, float y, float z) {
 }
 
 void CoopLevel::BuildLevel() {
-  // ©¤©¤ Ground ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Ground
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   CreateBox("Floor", 0, -1, 0, 80, 2, 80, {0.35f, 0.35f, 0.35f, 1.0f}, true);
 
-  // ©¤©¤ Platform section ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
-  CreateBox("Platform_1", -15, 1, 10, 8, 2, 8, {0.4f, 0.5f, 0.4f, 1.0f},
-            true);
+  // ©¤©¤ Platform section
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  CreateBox("Platform_1", -15, 1, 10, 8, 2, 8, {0.4f, 0.5f, 0.4f, 1.0f}, true);
   CreateBox("Platform_2", 0, 3, 18, 6, 1, 6, {0.4f, 0.5f, 0.4f, 1.0f}, true);
-  CreateBox("Platform_3", 15, 5, 10, 8, 2, 8, {0.4f, 0.5f, 0.4f, 1.0f},
-            true);
+  CreateBox("Platform_3", 15, 5, 10, 8, 2, 8, {0.4f, 0.5f, 0.4f, 1.0f}, true);
 
-  // ©¤©¤ Walls / obstacles ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Walls / obstacles
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   CreateBox("Wall_1", 0, 3, 30, 40, 6, 1, {0.5f, 0.5f, 0.5f, 1.0f}, true);
   CreateBox("Wall_2", -20, 3, 0, 1, 6, 60, {0.5f, 0.5f, 0.5f, 1.0f}, true);
   CreateBox("Wall_3", 20, 3, 0, 1, 6, 60, {0.5f, 0.5f, 0.5f, 1.0f}, true);
   CreateBox("Wall_4", 0, 3, -30, 40, 6, 1, {0.5f, 0.5f, 0.5f, 1.0f}, true);
 
-  // ©¤©¤ Pressure plate (Theta only ¡ª requires high mass) ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Pressure plate (Theta only ¡ª requires high mass)
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   {
-    auto plate =
-        CreateBox("PressurePlate_1", 10, 0.15f, -10, 3, 0.3f, 3,
-                  {0.8f, 0.2f, 0.2f, 1.0f}, true);
-    plate.addComponent<components::PressurePlate>(
-        components::PressurePlate{.requiredMass = 50.0f,
-                                  .triggered = false,
-                                  .plateId = 1});
+    auto plate = CreateBox("PressurePlate_1", 10, 0.15f, -10, 3, 0.3f, 3,
+                           {0.8f, 0.2f, 0.2f, 1.0f}, true);
+    plate.addComponent<components::PressurePlate>(components::PressurePlate{
+        .requiredMass = 50.0f, .triggered = false, .plateId = 1});
   }
 
-  // ©¤©¤ Puzzle door (opened by pressure plate 1) ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Puzzle door (opened by pressure plate 1)
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   {
     auto door = CreateBox("PuzzleDoor_1", 10, 2.5f, -5, 5, 5, 1,
                           {0.6f, 0.1f, 0.1f, 1.0f}, true);
@@ -363,7 +354,8 @@ void CoopLevel::BuildLevel() {
                                .moveSpeed = 4.0f});
   }
 
-  // ©¤©¤ Power generator (activated by Zeta's zap) ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Power generator (activated by Zeta's zap)
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   {
     auto gen = CreateSphere("PowerGen_1", -10, 1.5f, -10, 1.0f,
                             {0.3f, 0.3f, 0.8f, 1.0f}, true);
@@ -371,7 +363,8 @@ void CoopLevel::BuildLevel() {
         components::PowerGenerator{.powered = false, .generatorId = 1});
   }
 
-  // ©¤©¤ Powered door (opened when generator 1 is powered) ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Powered door (opened when generator 1 is powered)
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   {
     auto door = CreateBox("PoweredDoor_1", -10, 2.5f, -5, 5, 5, 1,
                           {0.1f, 0.1f, 0.6f, 1.0f}, true);
@@ -383,7 +376,8 @@ void CoopLevel::BuildLevel() {
                                 .moveSpeed = 4.0f});
   }
 
-  // ©¤©¤ Cable endpoints (Zeta can teleport between them) ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Cable endpoints (Zeta can teleport between them)
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   {
     auto cableA = CreateSphere("Cable_A1", -15, 1.0f, 0, 0.5f,
                                {1.0f, 1.0f, 0.0f, 1.0f}, true);
@@ -396,14 +390,16 @@ void CoopLevel::BuildLevel() {
         components::CableEndpoint{.cableId = 1});
   }
 
-  // ©¤©¤ Water hazard (kills Theta, Zeta's zap can clear it) ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Water hazard (kills Theta, Zeta's zap can clear it)
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   {
     auto water = CreateBox("WaterHazard_1", 0, 0.1f, -20, 6, 0.2f, 6,
                            {0.1f, 0.3f, 0.9f, 0.7f}, true);
     water.addComponent<components::WaterHazard>();
   }
 
-  // ©¤©¤ Level goal ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
+  // ©¤©¤ Level goal
+  // ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤
   {
     auto goal = CreateSphere("Goal", 0, 2.0f, -25, 1.5f,
                              {0.0f, 1.0f, 0.0f, 1.0f}, true);
@@ -416,8 +412,9 @@ void CoopLevel::BuildLevel() {
 // ¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T
 
 void CoopLevel::HandleCharacterSwitch() {
-  const Keyboard* kb = Window::GetKeyboard();
-  if (!kb || !kb->KeyPressed(KeyCodes::TAB))
+
+  const auto& a = NCL::CSC8503::Input::GetActions();
+  if (!a.switchPressed)
     return;
   if (!zetaEntity.isValid() || !thetaEntity.isValid())
     return;
@@ -454,18 +451,10 @@ void CoopLevel::HandleActiveInput(float dt) {
 
   JPH::BodyID bodyID = active.getComponents<JPH::BodyID>();
 
-  float moveX = 0, moveZ = 0;
-  const Keyboard* kb = Window::GetKeyboard();
-  if (kb) {
-    if (kb->KeyDown(KeyCodes::W))
-      moveZ += 1.0f;
-    if (kb->KeyDown(KeyCodes::S))
-      moveZ -= 1.0f;
-    if (kb->KeyDown(KeyCodes::A))
-      moveX -= 1.0f;
-    if (kb->KeyDown(KeyCodes::D))
-      moveX += 1.0f;
-  }
+  const auto& a = NCL::CSC8503::Input::GetActions();
+
+  float moveX = a.moveX;
+  float moveZ = a.moveZ;
 
   float len = sqrtf(moveX * moveX + moveZ * moveZ);
   if (len > 1.0f) {
@@ -490,9 +479,9 @@ void CoopLevel::HandleZapAbility(float dt) {
   auto& zap = zetaEntity.getComponents<components::ZapAbility>();
   zap.timer -= dt;
 
-  const Keyboard* kb = Window::GetKeyboard();
+  const auto& a = NCL::CSC8503::Input::GetActions();
   auto& zetaChar = zetaEntity.getComponents<components::CoopCharacter>();
-  if (!zetaChar.isActive || !kb || !kb->KeyPressed(KeyCodes::F))
+  if (!zetaChar.isActive || !a.ability1Pressed)
     return;
   if (zap.timer > 0)
     return;
@@ -513,8 +502,8 @@ void CoopLevel::HandleZapAbility(float dt) {
   pt.getLocalMut().SetPosition({bx, by, bz}).SetScale({0.25f, 0.25f, 0.25f});
   proj.addComponent<Rendering::Mesh>(sphereMesh);
   proj.addComponent<components::Color>(Maths::Vector4{0.5f, 0.9f, 1.0f, 1.0f});
-  proj.addComponent<components::ZapProjectile>(
-      components::ZapProjectile{.lifetime = 0, .maxLifetime = zap.projectileLifetime});
+  proj.addComponent<components::ZapProjectile>(components::ZapProjectile{
+      .lifetime = 0, .maxLifetime = zap.projectileLifetime});
 
   BodyCreationSettings bcs(new SphereShape(0.25f), RVec3(bx, by, bz),
                            Quat::sIdentity(), EMotionType::Dynamic,
@@ -540,14 +529,13 @@ void CoopLevel::HandleZapAbility(float dt) {
 
   // ©¤©¤ Electric spark VFX at muzzle ©¤©¤
   for (int i = 0; i < 8; ++i) {
-    Maths::Vector3 sparkPos{bx + RandF(-0.3f, 0.3f),
-                            by + RandF(-0.3f, 0.3f),
+    Maths::Vector3 sparkPos{bx + RandF(-0.3f, 0.3f), by + RandF(-0.3f, 0.3f),
                             bz + RandF(-0.2f, 0.2f)};
     Maths::Vector3 sparkVel{RandF(-3.0f, 3.0f), RandF(1.0f, 4.0f),
                             RandF(2.0f, 6.0f)};
     Maths::Vector4 sparkColor{0.3f + RandF(0.0f, 0.2f),
-                               0.7f + RandF(0.0f, 0.3f),
-                               1.0f, RandF(0.7f, 1.0f)};
+                              0.7f + RandF(0.0f, 0.3f), 1.0f,
+                              RandF(0.7f, 1.0f)};
     SpawnAbilityParticle(sparkPos, sparkVel, sparkColor, 0.1f, 0.5f);
   }
 }
@@ -567,13 +555,11 @@ void CoopLevel::HandleDoubleJump(float dt) {
   if (grounded)
     dj.jumpsRemaining = dj.maxJumps;
 
-  const Keyboard* kb = Window::GetKeyboard();
-  if (kb && kb->KeyPressed(KeyCodes::SPACE) && dj.jumpsRemaining > 0) {
+  const auto& a = NCL::CSC8503::Input::GetActions();
+  if (a.jumpPressed && dj.jumpsRemaining > 0) {
     // Reset vertical velocity then apply jump impulse
-    bodyInterface->SetLinearVelocity(
-        bodyID, Vec3(vel.GetX(), 0, vel.GetZ()));
-    bodyInterface->AddImpulse(bodyID,
-                              Vec3::sAxisY() * Zeta::JumpForce);
+    bodyInterface->SetLinearVelocity(bodyID, Vec3(vel.GetX(), 0, vel.GetZ()));
+    bodyInterface->AddImpulse(bodyID, Vec3::sAxisY() * Zeta::JumpForce);
     dj.jumpsRemaining--;
 
     // ©¤©¤ Jump burst VFX (ring of electric particles at feet) ©¤©¤
@@ -599,8 +585,8 @@ void CoopLevel::HandleCableTeleport() {
   if (!zetaChar.isActive)
     return;
 
-  const Keyboard* kb = Window::GetKeyboard();
-  if (!kb || !kb->KeyPressed(KeyCodes::E))
+  const auto& a = NCL::CSC8503::Input::GetActions();
+  if (!a.ability2Pressed)
     return;
 
   auto& tp = zetaEntity.getComponents<components::CableTeleporter>();
@@ -639,8 +625,7 @@ void CoopLevel::HandleCableTeleport() {
     if (ce.cableId == nearCableId && h != nearHandle) {
       auto dest = ct.getLocal().GetPosition();
       JPH::BodyID bodyID = zetaEntity.getComponents<JPH::BodyID>();
-      bodyInterface->SetPosition(bodyID,
-                                 RVec3(dest.x, dest.y + 1.0f, dest.z),
+      bodyInterface->SetPosition(bodyID, RVec3(dest.x, dest.y + 1.0f, dest.z),
                                  EActivation::Activate);
     }
   });
@@ -657,8 +642,8 @@ void CoopLevel::HandleLockdown() {
   if (!thetaChar.isActive)
     return;
 
-  const Keyboard* kb = Window::GetKeyboard();
-  if (!kb || !kb->KeyPressed(KeyCodes::Q))
+  const auto& a = NCL::CSC8503::Input::GetActions();
+  if (!a.ability3Pressed)
     return;
 
   auto& lock = thetaEntity.getComponents<components::LockdownAbility>();
@@ -680,8 +665,8 @@ void CoopLevel::HandleGroundSlam(float dt) {
   auto& slam = thetaEntity.getComponents<components::GroundSlamAbility>();
   slam.timer -= dt;
 
-  const Keyboard* kb = Window::GetKeyboard();
-  if (!kb || !kb->KeyPressed(KeyCodes::F))
+  const auto& a = NCL::CSC8503::Input::GetActions();
+  if (!a.ability1Pressed)
     return;
   if (slam.timer > 0)
     return;
@@ -706,27 +691,27 @@ void CoopLevel::HandleGroundSlam(float dt) {
   // Push nearby dynamic bodies away
   ecs::Ecs& ecs = scene.getEcs();
   auto view = ecs.view<JPH::BodyID, components::Transform>();
-  view.each([&](ecs::EntityHandle h, JPH::BodyID& bid,
-               components::Transform& ct) {
-    if (h == static_cast<ecs::EntityHandle>(thetaEntity))
-      return;
+  view.each(
+      [&](ecs::EntityHandle h, JPH::BodyID& bid, components::Transform& ct) {
+        if (h == static_cast<ecs::EntityHandle>(thetaEntity))
+          return;
 
-    BodyLockRead lock(physics.GetBodyLockInterface(), bid);
-    if (!lock.Succeeded())
-      return;
-    const Body& b = lock.GetBody();
-    if (!b.IsDynamic())
-      return;
+        BodyLockRead lock(physics.GetBodyLockInterface(), bid);
+        if (!lock.Succeeded())
+          return;
+        const Body& b = lock.GetBody();
+        if (!b.IsDynamic())
+          return;
 
-    auto pos = ct.getLocal().GetPosition();
-    float dx = pos.x - thetaPos.x;
-    float dz = pos.z - thetaPos.z;
-    float dist = sqrtf(dx * dx + dz * dz);
-    if (dist < slam.radius && dist > 0.01f) {
-      Vec3 dir(dx / dist, 0.5f, dz / dist);
-      bodyInterface->AddImpulse(bid, dir * slam.force);
-    }
-  });
+        auto pos = ct.getLocal().GetPosition();
+        float dx = pos.x - thetaPos.x;
+        float dz = pos.z - thetaPos.z;
+        float dist = sqrtf(dx * dx + dz * dz);
+        if (dist < slam.radius && dist > 0.01f) {
+          Vec3 dir(dx / dist, 0.5f, dz / dist);
+          bodyInterface->AddImpulse(bid, dir * slam.force);
+        }
+      });
 }
 
 // ¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T
@@ -750,17 +735,17 @@ void CoopLevel::UpdateZapProjectiles(float dt) {
       // Power generators
       auto genView =
           ecs.view<components::PowerGenerator, components::Transform>();
-      genView.each([&](components::PowerGenerator& pg,
-                      components::Transform& gt) {
-        auto gPos = gt.getLocal().GetPosition();
-        float dx = projPos.x - gPos.x;
-        float dy = projPos.y - gPos.y;
-        float dz = projPos.z - gPos.z;
-        if (dx * dx + dy * dy + dz * dz < 4.0f) {
-          pg.powered = true;
-          expired = true;
-        }
-      });
+      genView.each(
+          [&](components::PowerGenerator& pg, components::Transform& gt) {
+            auto gPos = gt.getLocal().GetPosition();
+            float dx = projPos.x - gPos.x;
+            float dy = projPos.y - gPos.y;
+            float dz = projPos.z - gPos.z;
+            if (dx * dx + dy * dy + dz * dz < 4.0f) {
+              pg.powered = true;
+              expired = true;
+            }
+          });
 
       // Charge Theta if hit
       if (thetaEntity.isValid()) {
@@ -782,7 +767,7 @@ void CoopLevel::UpdateZapProjectiles(float dt) {
       auto waterView =
           ecs.view<components::WaterHazard, components::Transform>();
       waterView.each([&](ecs::EntityHandle wh, components::WaterHazard&,
-                        components::Transform& wt) {
+                         components::Transform& wt) {
         auto wPos = wt.getLocal().GetPosition();
         float dx = projPos.x - wPos.x;
         float dy = projPos.y - wPos.y;
@@ -845,7 +830,7 @@ void CoopLevel::UpdatePuzzleDoors(float dt) {
       ecs.view<components::PuzzleDoor, components::Transform, JPH::BodyID>();
 
   doorView.each([&](components::PuzzleDoor& door, components::Transform& dt_,
-                   JPH::BodyID& bid) {
+                    JPH::BodyID& bid) {
     bool shouldOpen = false;
     plateView.each([&](components::PressurePlate& pp) {
       if (pp.plateId == door.requiredPlateId && pp.triggered)
@@ -868,8 +853,7 @@ void CoopLevel::UpdatePuzzleDoors(float dt) {
       float nx = current.x + (dx / dist) * step;
       float ny = current.y + (dy / dist) * step;
       float nz = current.z + (dz / dist) * step;
-      bodyInterface->SetPosition(bid, RVec3(nx, ny, nz),
-                                 EActivation::Activate);
+      bodyInterface->SetPosition(bid, RVec3(nx, ny, nz), EActivation::Activate);
     }
   });
 }
@@ -894,7 +878,7 @@ void CoopLevel::UpdatePoweredDoors(float dt) {
       ecs.view<components::PoweredDoor, components::Transform, JPH::BodyID>();
 
   doorView.each([&](components::PoweredDoor& door, components::Transform& dt_,
-                   JPH::BodyID& bid) {
+                    JPH::BodyID& bid) {
     bool shouldOpen = false;
     genView.each([&](components::PowerGenerator& pg) {
       if (pg.generatorId == door.generatorId && pg.powered)
@@ -917,8 +901,7 @@ void CoopLevel::UpdatePoweredDoors(float dt) {
       float nx = current.x + (dx / dist) * step;
       float ny = current.y + (dy / dist) * step;
       float nz = current.z + (dz / dist) * step;
-      bodyInterface->SetPosition(bid, RVec3(nx, ny, nz),
-                                 EActivation::Activate);
+      bodyInterface->SetPosition(bid, RVec3(nx, ny, nz), EActivation::Activate);
     }
   });
 }
@@ -1070,7 +1053,7 @@ void CoopLevel::SyncPhysicsToTransforms() {
     compTransform.getLocalMut()
         .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
         .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
-                                                jRot.GetZ(), jRot.GetW()));
+                                               jRot.GetZ(), jRot.GetW()));
   });
 }
 
@@ -1079,8 +1062,9 @@ void CoopLevel::SyncPhysicsToTransforms() {
 // ¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T
 
 void CoopLevel::DrawHUD() {
-  bool zetaActive = zetaEntity.isValid() &&
-                    zetaEntity.getComponents<components::CoopCharacter>().isActive;
+  bool zetaActive =
+      zetaEntity.isValid() &&
+      zetaEntity.getComponents<components::CoopCharacter>().isActive;
 
   const char* activeLabel = zetaActive ? "Zeta" : "Theta";
   Debug::Print(std::string("Active: ") + activeLabel, Vector2(5, 5),
@@ -1089,8 +1073,8 @@ void CoopLevel::DrawHUD() {
                Debug::WHITE);
   Debug::Print("F: Zap (Zeta) / Ground Slam (Theta)", Vector2(5, 15),
                Debug::WHITE);
-  Debug::Print("E: Cable Teleport (Zeta) | Q: Lockdown (Theta)",
-               Vector2(5, 20), Debug::WHITE);
+  Debug::Print("E: Cable Teleport (Zeta) | Q: Lockdown (Theta)", Vector2(5, 20),
+               Debug::WHITE);
 
   if (thetaEntity.isValid()) {
     auto& ch = thetaEntity.getComponents<components::Chargeable>();
@@ -1121,6 +1105,9 @@ void CoopLevel::DrawHUD() {
 // ¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T¨T
 
 void CoopLevel::UpdateGame(float dt) {
+
+  NCL::CSC8503::Input::UpdateActions();
+
   // 1. Input
   HandleCharacterSwitch();
   HandleActiveInput(dt);

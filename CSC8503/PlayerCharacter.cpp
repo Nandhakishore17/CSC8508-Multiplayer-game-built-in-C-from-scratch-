@@ -1,7 +1,7 @@
 #include "PlayerCharacter.h"
 
-#include "components/transform.hpp"
 #include "Window.h"
+#include "components/transform.hpp"
 
 #include <cmath>
 
@@ -12,20 +12,19 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
+#include "InputActions.h"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
 
-PlayerCharacter::PlayerCharacter(NCL::Scene& scene,
-                                 JPH::PhysicsSystem& physics,
+PlayerCharacter::PlayerCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                                  JPH::BodyInterface& bodyInterface)
     : scene(scene), physics(physics), bodyInterface(bodyInterface) {}
 
-void PlayerCharacter::Update(float /*dt*/) {
-  UpdateGroundDetection();
-}
+void PlayerCharacter::Update(float /*dt*/) { UpdateGroundDetection(); }
 
 void PlayerCharacter::TakeDamage(float amount, ElementType /*type*/) {
   health -= amount;
@@ -35,28 +34,16 @@ void PlayerCharacter::TakeDamage(float amount, ElementType /*type*/) {
 }
 
 PlayerCharacter::MovementInput PlayerCharacter::ReadWASD() const {
-  MovementInput input;
-  const Keyboard* kb = Window::GetKeyboard();
-  if (!kb)
-    return input;
+  MovementInput out;
 
-  if (kb->KeyDown(KeyCodes::W)) input.moveZ += 1.0f;
-  if (kb->KeyDown(KeyCodes::S)) input.moveZ -= 1.0f;
-  if (kb->KeyDown(KeyCodes::A)) input.moveX -= 1.0f;
-  if (kb->KeyDown(KeyCodes::D)) input.moveX += 1.0f;
+  auto actions = NCL::CSC8503::Input::GetActions();
 
-  bool jumpKeyDown = kb->KeyDown(KeyCodes::SPACE);
-  // NOTE: jumpPressed is edge-detected by the caller using jumpKeyWasDown
-  input.jumpPressed = jumpKeyDown;
+  out.moveX = actions.moveX;
+  out.moveZ = actions.moveZ;
 
-  // Normalize diagonal
-  float len = sqrtf(input.moveX * input.moveX + input.moveZ * input.moveZ);
-  if (len > 1.0f) {
-    input.moveX /= len;
-    input.moveZ /= len;
-  }
+  out.jumpPressed = actions.jumpPressed;
 
-  return input;
+  return out;
 }
 
 void PlayerCharacter::ApplyMovement(float moveX, float moveZ, float speed) {
@@ -70,12 +57,11 @@ void PlayerCharacter::ApplyMovement(float moveX, float moveZ, float speed) {
 void PlayerCharacter::UpdateGroundDetection() {
   constexpr float kGroundProbe = 0.15f;
   RVec3 physPos = bodyInterface.GetCenterOfMassPosition(bodyID);
-  RRayCast groundRay(physPos,
-                     Vec3(0, -(capsuleHalfExtent + kGroundProbe), 0));
+  RRayCast groundRay(physPos, Vec3(0, -(capsuleHalfExtent + kGroundProbe), 0));
   RayCastResult groundHit;
   IgnoreSingleBodyFilter ignoreMe(bodyID);
   grounded = physics.GetNarrowPhaseQuery().CastRay(groundRay, groundHit, {}, {},
-                                                    ignoreMe);
+                                                   ignoreMe);
 }
 
 void PlayerCharacter::PerformJump(float impulse) {

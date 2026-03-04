@@ -18,10 +18,13 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <string>
 
 #include "StateMachine.h"
 #include "State.h"
 #include "StateTransition.h"
+
+#include "InputActions.h"
 
 #include <Jolt/Jolt.h>
 
@@ -625,6 +628,7 @@ void TestGame::UpdateCamera(float dt) {
 }
 
 void TestGame::UpdateGame(float dt) {
+  NCL::CSC8503::Input::UpdateActions(); 
   HandlePlayerInput(dt);
   UpdateParticles(dt);
   if (enemySystem) {
@@ -638,6 +642,9 @@ void TestGame::UpdateGame(float dt) {
   const char* inputStr =
       (activeInput == InputDevice::Gamepad) ? "Gamepad" : "Keyboard";
   Debug::Print(std::string("Input: ") + inputStr, Vector2(5, 5), Debug::WHITE);
+  Debug::Print(std::string("Last Used: ") +
+                   NCL::CSC8503::Input::GetActiveDeviceName(),
+               Vector2(5, 25), Debug::WHITE);
   auto gpHud = NCL::CSC8503::Input::PollGamepad(0);
   Debug::Print(gpHud.connected ? "Gamepad: Connected"
                                : "Gamepad: Not Connected",

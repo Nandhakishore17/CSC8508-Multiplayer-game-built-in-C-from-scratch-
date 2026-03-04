@@ -20,6 +20,7 @@ set(Header_Files
     "ZetaCharacter.h"
     "ThetaCharacter.h"
     "Gamepad.h"
+    "InputActions.h"
 )
 
 set(Source_Files
@@ -36,6 +37,7 @@ set(Source_Files
     "PlayerCharacter.cpp"
     "ZetaCharacter.cpp"
     "ThetaCharacter.cpp"
+    "InputActions.cpp"
 )
 
 source_group("Headers" FILES ${Header_Files})
