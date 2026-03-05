@@ -135,6 +135,7 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   poolsSystem = std::make_unique<systems::PoolsSystem>( scene.getEcs(), dispatcher, joltBodyInterface);
 
   InitialiseAssets();
+  renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 }
 
 TestGame::~TestGame() {
