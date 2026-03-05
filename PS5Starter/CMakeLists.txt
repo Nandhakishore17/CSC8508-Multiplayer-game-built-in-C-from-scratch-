@@ -53,7 +53,7 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
     INTERPROCEDURAL_OPTIMIZATION_RELEASE "TRUE"
- VS_DEBUGGER_WORKING_DIRECTORY "$(SolutionDir)"
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
 )
 ################################################################################
 # Compile and link options

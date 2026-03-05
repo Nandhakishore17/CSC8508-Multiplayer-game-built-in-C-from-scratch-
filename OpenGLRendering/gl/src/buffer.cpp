@@ -105,9 +105,6 @@ namespace gl {
   }
 
   Mapping gl::Buffer::map(MappingBitFlag flags, GLuint offset, GLuint length) {
-    if (persistentMapping.has_value()) {
-      return std::move(persistentMapping.value());
-    }
     OGL_ASSERT(m_id != 0, "Attempted to map an uncreated buffer.");
     OGL_ASSERT(!persistentMapping.has_value(),
                "Attempted to map an already mapped buffer.");
