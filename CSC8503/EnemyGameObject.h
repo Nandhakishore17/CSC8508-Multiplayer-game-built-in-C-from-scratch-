@@ -39,9 +39,10 @@ namespace NCL::CSC8503 {
                            const Vector3& patrolB,
                            ecs::EntityHandle playerHandle);
 
-    ecs::Entity RaycastFind(const JPH::Vec3 & rayOrigin,
-                            const NCL::Maths::Vector3& dir,
-                            const float rayLength = 1000.0f);
+    ecs::Entity
+        RaycastFind(const JPH::Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
+                const float rayLength = 1000.0f,
+                const ecs::EntityHandle& ignoreEntity = ecs::EntityHandle());
 
     // Update all enemies
     void UpdateEnemies(float dt);

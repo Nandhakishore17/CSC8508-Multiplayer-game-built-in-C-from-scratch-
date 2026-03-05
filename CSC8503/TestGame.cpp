@@ -164,8 +164,8 @@ void TestGame::InitialiseAssets() {
 }
 
 void TestGame::InitWorld() { 
-    //InitLevel_1(); 
-    InitLevel_2();
+    InitLevel_1(); 
+    //InitLevel_2();
     //InitLevel_3();
 }
 
@@ -1102,7 +1102,7 @@ void TestGame::InitLevel_1() {
     doorSystem->BuildSignalMap();
 
   //SpawnRandomObjects();
-  //SpawnEnemies();
+  SpawnEnemies();
 }
 
 void TestGame::InitLevel_2() {

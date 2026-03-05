@@ -309,32 +309,49 @@ bool EnemySystem::CanSeePlayer(const ecs::EntityHandle& enemyHandle,
   Vector3 directionToPlayer = playerPos - enemyPos;
   float distanceToPlayer = NCL::Maths::Vector::Length(directionToPlayer);
 
+  std::cout << "[Enemy AI] Distance to player: " << distanceToPlayer
+            << std::endl;
+
   if (distanceToPlayer < 0.1f) {
+    std::cout << "[Enemy AI] Player very close - Can see player: TRUE"
+              << std::endl;
     return true; // Player is practically at the same position
   }
 
   // Normalize direction
   Vector3 rayDirection = NCL::Maths::Vector::Normalise(directionToPlayer);
 
-  // Perform raycast
+  // Perform raycast (ignore the enemy's own collider)
   JPH::Vec3 rayOrigin(enemyPos.x, enemyPos.y, enemyPos.z);
   ecs::Entity hitEntity = const_cast<EnemySystem*>(this)->RaycastFind(
-      rayOrigin, rayDirection, distanceToPlayer);
+      rayOrigin, rayDirection, distanceToPlayer, enemyHandle);
 
-  // Check if we hit the player or nothing (clear line of sight)
-  if (hitEntity.isValid()) {
-    return true; // No obstacle between enemy and player
+  // If no hit, line of sight is clear
+  if (!hitEntity.isValid()) {
+    std::cout << "[Enemy AI] No obstacle detected - Can see player: TRUE"
+              << std::endl;
+    return true;
   }
 
-  // Check if the hit entity is the player
-  return hitEntity.getHandle() == ai.playerHandle;
+  // If we hit something, check if it's the player
+  bool canSee = hitEntity.getHandle() == ai.playerHandle;
+
+  if (canSee) {
+    std::cout << "[Enemy AI] Raycast hit player directly - Can see player: TRUE"
+              << std::endl;
+  } else {
+    std::cout << "[Enemy AI] Obstacle blocking view - Can see player: FALSE"
+              << std::endl;
+  }
+
+  return canSee;
 }
 
 ecs::Entity
-NCL::CSC8503::EnemySystem::RaycastFind(const Vec3& rayOrigin,
-                                       const NCL::Maths::Vector3& dir,
-                                       const float rayLength) {
-  
+NCL::CSC8503::EnemySystem::RaycastFind(
+    const Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
+    const float rayLength, const ecs::EntityHandle& ignoreEntity) {
+
   RayCast ray{rayOrigin, JPH::Vec3(dir.x * rayLength, dir.y * rayLength,
                                    dir.z * rayLength)};
   AllHitCollisionCollector<RayCastBodyCollector> collector;
@@ -347,18 +364,38 @@ NCL::CSC8503::EnemySystem::RaycastFind(const Vec3& rayOrigin,
     return ecs::Entity::null();
   }
 
-  const BroadPhaseCastResult* closestHit = &results[1];
+  ecs::Ecs& registry = scene.getEcs();
+
+  // Get the BodyID to ignore if valid
+  JPH::BodyID ignoreBodyID;
+  bool hasIgnoreBody = false;
+  if (registry.valid(ignoreEntity) &&
+      registry.all_of<JPH::BodyID>(ignoreEntity)) {
+    ignoreBodyID = registry.get<JPH::BodyID>(ignoreEntity);
+    hasIgnoreBody = true;
+  }
+
+  // Find the closest hit that isn't the ignored entity
+  const BroadPhaseCastResult* closestHit = nullptr;
 
   for (int i = 0; i < numHits; ++i) {
-    if (results[i].mFraction < closestHit->mFraction) {
+    // Skip if this is the entity we want to ignore
+    if (hasIgnoreBody && results[i].mBodyID == ignoreBodyID) {
+      continue;
+    }
+
+    // Update closest hit
+    if (closestHit == nullptr || results[i].mFraction < closestHit->mFraction) {
       closestHit = &results[i];
     }
   }
 
-  const auto& hit = closestHit;
+  // If no valid hit found (all hits were ignored entity)
+  if (closestHit == nullptr) {
+    return ecs::Entity::null();
+  }
 
-  ecs::Ecs& registry = scene.getEcs();
-  JPH::BodyID hitBodyId = hit->mBodyID;
+  JPH::BodyID hitBodyId = closestHit->mBodyID;
 
   ecs::Entity hitEntity;
   bool found = false;
