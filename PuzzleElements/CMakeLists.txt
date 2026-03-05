@@ -16,4 +16,5 @@ target_link_libraries(PuzzleElements PUBLIC
     EnTT::EnTT
     Jolt::Jolt
     loggers
+    CSC8503::CSC8503
 )

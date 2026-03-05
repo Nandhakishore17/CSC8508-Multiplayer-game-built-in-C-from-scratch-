@@ -10,8 +10,8 @@ using namespace components;
 using namespace Events;
 using namespace systems;
 
-CableSystem::CableSystem(entt::registry& r, entt::dispatcher& d)
-    : registry(r), dispatcher(d) {
+CableSystem::CableSystem(entt::registry& r, entt::dispatcher& d,JPH::BodyInterface& BI)
+    : registry(r), bodyInterface(BI),dispatcher(d) {
   dispatcher.sink<PuzzleSignalEvent>().connect<&CableSystem::OnSignal>(*this);
 }
 
@@ -38,18 +38,15 @@ void CableSystem::OnSignal(const PuzzleSignalEvent& e) {
     }
   }
 }
-
 void CableSystem::Update(float dt) {
   const NCL::Keyboard* kb = NCL::Window::GetKeyboard();
   if (!kb)
     return;
 
-  // ZETA = 0
   const int ZETA_INDEX = 0;
-
   entt::entity electricPlayer = entt::null;
-  NCL::Maths::Vector3 playerPos;
   components::Transform* playerTransform = nullptr;
+  NCL::Maths::Vector3 playerPos;
 
   auto playerView = registry.view<PlayerTag, Transform>();
   playerView.each([&](auto entity, PlayerTag& player, Transform& transform) {
@@ -58,44 +55,66 @@ void CableSystem::Update(float dt) {
       electricPlayer = entity;
       playerTransform = &playerView.get<Transform>(entity);
       playerPos = playerTransform->getGlobal().GetColumn(3);
+
     }
   });
 
-  if (electricPlayer == entt::null || !playerTransform)
+  if (electricPlayer == entt::null)
     return;
 
-  auto cableView = registry.view<CableComponent, Transform>();
+  auto cableView = registry.view<CableComponent>();
   bool hasTeleportedThisFrame = false;
 
-  cableView.each([&](auto entity, CableComponent& cable,
-                     Transform& cableTransform) {
+  for (auto entity : cableView) {
     if (hasTeleportedThisFrame)
-      return;
-    if (!cable.isActive || cable.connectedNode == entt::null)
-      return;
+      break;
 
-    NCL::Maths::Vector3 cablePos = cableTransform.getGlobal().GetColumn(3);
-    NCL::Maths::Vector3 diff = playerPos - cablePos;
-    float dist = Vector::Length(diff);
+    auto& cable = cableView.get<CableComponent>(entity);
+    if (!cable.isActive)
+      continue;
 
-    if (dist <= cable.interactRange && kb->KeyPressed(NCL::KeyCodes::E)) {
-      if (registry.valid(cable.connectedNode) &&
-          registry.all_of<Transform>(cable.connectedNode)) {
+    if (!registry.valid(cable.startNodeEntity) ||
+        !registry.valid(cable.endNodeEntity))
+      continue;
 
-        auto& targetTransform = registry.get<Transform>(cable.connectedNode);
-        NCL::Maths::Vector3 targetPos =
-            targetTransform.getGlobal().GetColumn(3);
+    auto* startTrans = registry.try_get<Transform>(cable.startNodeEntity);
+    auto* endTrans = registry.try_get<Transform>(cable.endNodeEntity);
+    if (!startTrans || !endTrans)
+      continue;
 
-        targetPos.y += 1.0f;
+    NCL::Maths::Vector3 startPos = startTrans->getGlobal().GetColumn(3);
+    NCL::Maths::Vector3 endPos = endTrans->getGlobal().GetColumn(3);
 
-        playerTransform->getLocalMut().SetPosition(targetPos);
+    float distToStart = Vector::Length(playerPos - startPos);
+    float distToEnd = Vector::Length(playerPos - endPos);
 
-        // TODO: reset physicobject position and velocity
+    entt::entity destinationNode = entt::null;
+    NCL::Maths::Vector3 destinationPos;
 
-        hasTeleportedThisFrame = true; 
-        ECS_INFO("Electric Player teleported from Cable {} to Cable {}",
-                 (int)entity, (int)cable.connectedNode);
-      }
+    if (distToStart <= cable.interactRange) {
+      destinationNode = cable.endNodeEntity;
+      destinationPos = endPos;
+    } else if (distToEnd <= cable.interactRange) {
+      destinationNode = cable.startNodeEntity;
+      destinationPos = startPos;
     }
-  });
+
+    if (destinationNode != entt::null && kb->KeyPressed(NCL::KeyCodes::E)) {
+
+      destinationPos.y += 1.0f;
+
+      playerTransform->getLocalMut().SetPosition(destinationPos);
+
+      if (registry.all_of<JPH::BodyID>(electricPlayer)) {
+        auto bodyID = registry.get<JPH::BodyID>(electricPlayer);
+        bodyInterface.SetPosition(bodyID, JPH::RVec3(destinationPos.x,
+        destinationPos.y, destinationPos.z), JPH::EActivation::Activate);
+        bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3::sZero());
+      }
+
+      hasTeleportedThisFrame = true;
+      ECS_INFO("Zeta teleported via Cable {}. Target Node: {}", (int)entity,
+               (int)destinationNode);
+    }
+  }
 }

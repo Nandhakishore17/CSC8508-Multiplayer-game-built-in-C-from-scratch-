@@ -6,7 +6,7 @@ namespace components {
     int outputSignalID = -1; // SignalID(it controls which elements)
     GeneratorState state = GeneratorState::Inactive;
 
-    float interactRange = 2.0f; 
+    float interactRange = 3.0f; 
     bool isPowered = false;    
   };
 } // namespace components
