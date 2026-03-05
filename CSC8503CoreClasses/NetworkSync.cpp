@@ -3,6 +3,7 @@
 #include "GameServer.h"
 #include "GameClient.h"
 #include <iostream>
+#include <string>
 
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
@@ -18,19 +19,36 @@ using namespace NCL;
 using namespace CSC8503;
 using namespace NCL::Maths;
 
+std::vector<int> IPTokenise(std::string& rawList, std::string delim) {
+	size_t pos = 0;
+	std::string token;
+	std::vector<int> tokens;
+
+	while ((pos = rawList.find(delim)) != std::string::npos) {
+		token = rawList.substr(0, pos);
+		try {
+			tokens.push_back(stoi(token));
+		}
+		catch (std::invalid_argument) {
+			std::cout << "TOKENISE FUNC: ERROR - INVALID IP\n";
+		}
+		rawList.erase(0, pos + delim.length());
+	}
+
+	return tokens;
+}
+
 // manage server and client here
 
 GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene& scene)
 	: port(NetworkBase::GetDefaultPort()),
 	client(),
 	clientID(clientID),
-	strPacketReceiver(new StringPacketReceiver(name)),
 	fullPcktReceiver(new FullPacketReceiver(name, scene)),
 	shutdownReceiver(new ShutdownPacketReceiver(name)),
 	scene(scene),
 	wrldReceiver(new WorldDataReceiver(scene))
 {
-	client.RegisterPacketHandler(String_Message, strPacketReceiver);
 	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
 	client.RegisterPacketHandler(Delta_State, fullPcktReceiver);
 	client.RegisterPacketHandler(Shutdown, shutdownReceiver);
@@ -38,8 +56,21 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 	latestPacketID = 0;
 }
 
-bool GameClientWrapper::AttemptConnection() {
-	bool success = client.Connect(127, 0, 0, 1, port, 5000);
+bool GameClientWrapper::AttemptConnection(std::string charIP) {
+	std::vector<int> ipSegments = IPTokenise(charIP,".");
+	if (ipSegments.size() != 4) {
+		std::cout << "CLIENT: IP segments were incorrect!";
+		return false;
+	}
+	else {
+		return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
+	}
+}
+
+bool GameClientWrapper::AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
+	//bool success = client.Connect(127, 0, 0, 1, port, 5000);
+	bool success = client.Connect(a, b, c, d, port, 5000);
+
 	if (!success) {
 		std::cout << "ClientWrapper: Failure to connect - either no server or connection timedout";
 	}
@@ -74,12 +105,10 @@ void GameClientWrapper::SendGamePacket(ClientPacket c) {
 GameServerWrapper::GameServerWrapper(std::string name)
 	: port(NetworkBase::GetDefaultPort()),
 	server(std::make_unique<NCL::CSC8503::GameServer>(port, 2)),
-	strPacketReceiver(new StringPacketReceiver(name)),
 	clientPacketReceiver(new ClientPacketReceiver(name)),
 	highestAck(2,0),
 	highestPacketID(0)
 {
-	server->RegisterPacketHandler(String_Message, strPacketReceiver.get());
 	server->RegisterPacketHandler(Client_State, clientPacketReceiver.get());
 }
 
@@ -106,34 +135,6 @@ void GameServerWrapper::ServerDisconnect() {
 
 void GameServerWrapper::Flush() {
 	server->Flush();
-}
-
-std::vector<std::string> StringPacketReceiver::tokenise(std::string& rawList, std::string delim) {
-	size_t pos = 0;
-	std::string token;
-	std::vector<std::string> tokens;
-
-	while ((pos = rawList.find(delim)) != std::string::npos) {
-		token = rawList.substr(0, pos);
-		tokens.push_back(token);
-		rawList.erase(0, pos + delim.length());
-	}
-
-	return tokens;
-}
-
-bool StringPacketReceiver::findToken(std::vector<std::string> tokens, const std::string& option) {
-	return std::find(tokens.begin(), tokens.end(), option) != tokens.end();
-}
-
-const std::string& StringPacketReceiver::returnToken(std::vector<std::string>& tokens, const std::string& option) {
-	std::vector<std::string>::const_iterator itr;
-	itr = std::find(tokens.begin(), tokens.end(), option);
-	if (itr != tokens.end() && ++itr != tokens.end()) {
-		return *itr;
-	}
-	static const std::string empty_string("");
-	return empty_string;
 }
 
 void FullPacketReceiver::ReceivePacket(int type, GamePacket* payload, int source) {
@@ -509,7 +510,7 @@ bool NetCodeSession::SetupNetworking() {
 			}
 		});
 
-		connected = Gclient.AttemptConnection();
+		connected = Gclient.AttemptConnection(connectIP);
 
 		keepRunning = false;
 		if (serverConnectionThread.joinable()) {
@@ -518,7 +519,7 @@ bool NetCodeSession::SetupNetworking() {
 
 		return connected;
 	}
-	return Gclient.AttemptConnection();
+	return Gclient.AttemptConnection(connectIP);
 }
 
 bool NetCodeSession::IsConnected() const {
@@ -533,6 +534,8 @@ void NetCodeSession::CloseNetworking() {
 
 	NetworkBase::Destroy();
 }
+
+	
 
 void NetCodeSession::Update(float dt, InputTracker inputList) {
 	if (runningServer) {

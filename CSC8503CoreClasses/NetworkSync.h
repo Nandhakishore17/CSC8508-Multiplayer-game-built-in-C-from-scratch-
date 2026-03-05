@@ -233,41 +233,6 @@ protected:
 	}
 };
 
-class StringPacketReceiver : public PacketReceiver {
-public:
-	StringPacketReceiver(std::string name) { this->name = name; }
-
-	void ReceivePacket(int type, GamePacket* payload, int source) {
-
-		if (type == String_Message) {
-			StringPacket* realPacket = (StringPacket*)payload;
-
-			std::string msg = realPacket->GetStringFromData();
-
-			std::vector<std::string> msgList = tokenise(msg, " ");
-			// if it contains SAVE, then store the next word of the line as a username within it
-
-			if (findToken(msgList, "--SAVE") && msgList.size() > 1) {
-				std::string token = returnToken(msgList, "--SAVE");
-				float time = 0.f;
-				std::ofstream scoreboard("scoreboard.txt", std::ios_base::app | std::ios_base::out);
-				scoreboard << token << "," << time;
-				scoreboard.close();
-			}
-
-			std::cout << name << " - received message: " << msg << std::endl;
-		}
-	}
-
-	std::vector<std::string> tokenise(std::string& rawList, std::string delim);
-	bool findToken(std::vector<std::string> tokens, const std::string& option);
-	const std::string& returnToken(std::vector<std::string>& tokens, const std::string& option);
-
-protected:
-	std::string name;
-};
-
-
 class FullPacketReceiver : public PacketReceiver {
 public:
 	FullPacketReceiver(std::string name, NCL::Scene& scene) : name(name), scene(scene) {}
@@ -307,7 +272,9 @@ protected:
 class GameClientWrapper {
 public:
 	GameClientWrapper(std::string name, int clientID, NCL::Scene& scene);
-	bool AttemptConnection();
+	bool AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8_t d);
+	bool AttemptConnection(std::string charIP);
+
 	void Update();
 	void ClientDisconnect();
 	void SendStringMessage(std::string msg);
@@ -332,7 +299,6 @@ protected:
 	NCL::CSC8503::GameClient client;
 	int clientID;
 
-	StringPacketReceiver* strPacketReceiver;
 	FullPacketReceiver* fullPcktReceiver;
 	ShutdownPacketReceiver* shutdownReceiver;
 	WorldDataReceiver* wrldReceiver;
@@ -365,7 +331,6 @@ protected:
 	int port;
 	std::unique_ptr<NCL::CSC8503::GameServer> server;
 	std::unique_ptr<ClientPacketReceiver> clientPacketReceiver;
-	std::unique_ptr<StringPacketReceiver> strPacketReceiver;
 	int highestPacketID;
 	vector<int> highestAck; // 0 - client 1, 1 - client 2
 };
@@ -404,6 +369,9 @@ public:
 	bool SetupNetworking();
 	void CloseNetworking();
 
+	void SetPort(int port) { connectPort = port; }
+	void SetHostIP(const std::string& ip) { connectIP = ip; }
+
 	void SetEntityCreatedCallback(WorldDataReceiver::EntityCreatedCallback cb) {
 		Gclient.SetEntityCreatedCallback(std::move(cb));
 	}
@@ -421,6 +389,9 @@ protected:
 	GameClientWrapper Gclient; //local client
 	bool runningServer;
 	bool singleplayer = false;
+
+	int connectPort = NetworkBase::GetDefaultPort();
+	std::string connectIP = "127.0.0.1";
 
 	NCL::Scene& scene;
 	JPH::PhysicsSystem& physics;
