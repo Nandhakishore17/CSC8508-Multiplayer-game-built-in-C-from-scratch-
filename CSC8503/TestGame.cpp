@@ -489,7 +489,8 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
 
   poolEntity.addComponent<JPH::BodyID>(poolBody->GetID());
 
-  ECS_INFO("Spawned Pool {} at position {},damage {}", poolName, position,damagePerSecond);
+  ECS_INFO("Spawned Pool ", poolName, " at position ", format_as(position),
+           ",damage ", damagePerSecond);
 }
 
 void TestGame::SpawnEnemies() {
