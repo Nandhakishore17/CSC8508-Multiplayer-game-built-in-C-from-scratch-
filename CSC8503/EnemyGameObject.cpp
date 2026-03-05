@@ -120,21 +120,42 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
         if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyAI>(enemyHandle))
           return false;
 
-        const auto& ai = ecs.get<EnemyAI>(enemyHandle);
+        auto& ai = ecs.get<EnemyAI>(enemyHandle);
         float dist = GetDistanceToPlayer(enemyHandle, ai);
-        return dist < ai.chaseRange && CanSeePlayer(enemyHandle, ai);
+        bool canSee = CanSeePlayer(enemyHandle, ai);
+        
+        if (canSee) {
+          ai.hasLineOfSight = true;
+          ai.lostSightTimer = 0.0f;
+        }
+        
+        return dist < ai.chaseRange && canSee;
       }));
 
-  // Chase -> Patrol: Player leaves chase range
+  // Chase -> Patrol: Player leaves chase range OR lost sight for too long
   ai.stateMachine->AddTransition(
       new StateTransition(chaseState, patrolState, [this, enemyHandle]() {
         auto& ecs = scene.getEcs();
         if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyAI>(enemyHandle))
           return false;
 
-        const auto& ai = ecs.get<EnemyAI>(enemyHandle);
+        auto& ai = ecs.get<EnemyAI>(enemyHandle);
         float dist = GetDistanceToPlayer(enemyHandle, ai);
-        return dist > ai.chaseRange * 1.5f;
+        
+        // Player escaped too far
+        if (dist > ai.chaseRange * 1.5f) {
+          ai.lostSightTimer = 0.0f;
+          ai.hasLineOfSight = false;
+          return true;
+        }
+        
+        // Lost sight for too long
+        if (!ai.hasLineOfSight && ai.lostSightTimer >= ai.lostSightDelay) {
+          ai.lostSightTimer = 0.0f;
+          return true;
+        }
+        
+        return false;
       }));
 
   // Chase -> Attack: Player enters attack range
@@ -168,9 +189,16 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
         if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyAI>(enemyHandle))
           return false;
 
-        const auto& ai = ecs.get<EnemyAI>(enemyHandle);
+        auto& ai = ecs.get<EnemyAI>(enemyHandle);
         float dist = GetDistanceToPlayer(enemyHandle, ai);
-        return dist > ai.chaseRange * 1.5f;
+        
+        if (dist > ai.chaseRange * 1.5f) {
+          ai.lostSightTimer = 0.0f;
+          ai.hasLineOfSight = false;
+          return true;
+        }
+        
+        return false;
       }));
 }
 
@@ -235,7 +263,23 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
   Vector3 playerPos = playerTransform.getLocal().GetPosition();
 
-  Vector3 direction = playerPos - enemyPos;
+  // Check line of sight
+  bool canSeeNow = CanSeePlayer(enemyHandle, ai);
+  
+  if (canSeeNow) {
+    // Can see player, reset timer and update last known position
+    ai.hasLineOfSight = true;
+    ai.lostSightTimer = 0.0f;
+    ai.lastKnownPlayerPosition = playerPos;
+  } else {
+    // Lost sight, start/increment timer
+    ai.hasLineOfSight = false;
+    ai.lostSightTimer += dt;
+  }
+
+  // Chase towards current or last known position
+  Vector3 targetPos = ai.hasLineOfSight ? playerPos : ai.lastKnownPlayerPosition;
+  Vector3 direction = targetPos - enemyPos;
   direction = NCL::Maths::Vector::Normalise(direction);
 
   auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
@@ -309,12 +353,7 @@ bool EnemySystem::CanSeePlayer(const ecs::EntityHandle& enemyHandle,
   Vector3 directionToPlayer = playerPos - enemyPos;
   float distanceToPlayer = NCL::Maths::Vector::Length(directionToPlayer);
 
-  std::cout << "[Enemy AI] Distance to player: " << distanceToPlayer
-            << std::endl;
-
   if (distanceToPlayer < 0.1f) {
-    std::cout << "[Enemy AI] Player very close - Can see player: TRUE"
-              << std::endl;
     return true; // Player is practically at the same position
   }
 
@@ -328,23 +367,11 @@ bool EnemySystem::CanSeePlayer(const ecs::EntityHandle& enemyHandle,
 
   // If no hit, line of sight is clear
   if (!hitEntity.isValid()) {
-    std::cout << "[Enemy AI] No obstacle detected - Can see player: TRUE"
-              << std::endl;
     return true;
   }
 
   // If we hit something, check if it's the player
-  bool canSee = hitEntity.getHandle() == ai.playerHandle;
-
-  if (canSee) {
-    std::cout << "[Enemy AI] Raycast hit player directly - Can see player: TRUE"
-              << std::endl;
-  } else {
-    std::cout << "[Enemy AI] Obstacle blocking view - Can see player: FALSE"
-              << std::endl;
-  }
-
-  return canSee;
+  return hitEntity.getHandle() == ai.playerHandle;
 }
 
 ecs::Entity

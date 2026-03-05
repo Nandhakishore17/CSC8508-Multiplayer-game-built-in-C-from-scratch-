@@ -19,11 +19,15 @@ namespace NCL::CSC8503 {
     Vector3 patrolPointA;
     Vector3 patrolPointB;
     Vector3 currentTarget;
+    Vector3 lastKnownPlayerPosition;
     float patrolSpeed = 5.0f;
     float chaseSpeed = 10.0f;
     float chaseRange = 15.0f;
     float attackRange = 3.0f;
+    float lostSightTimer = 0.0f;
+    float lostSightDelay = 2.0f;
     bool movingToA = true;
+    bool hasLineOfSight = false;
   };
 
   // Manager class for enemy AI system
