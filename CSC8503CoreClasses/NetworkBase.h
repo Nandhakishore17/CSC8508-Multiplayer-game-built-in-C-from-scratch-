@@ -16,6 +16,8 @@ enum BasicNetworkMessages {
 	Client_State,
 	Player_Connected,
 	Player_Disconnected,
+	Lobby_PlayerReady,
+	Lobby_StartGame,
 	Shutdown
 };
 
@@ -73,6 +75,23 @@ struct AckPacket : public GamePacket {
 
 	int GetAcknowledgementID() {
 		return ack;
+	}
+};
+
+struct LobbyReadyPacket : public GamePacket {
+	bool ready;
+
+	LobbyReadyPacket(bool isReady) {
+		type = BasicNetworkMessages::Lobby_PlayerReady;
+		size = sizeof(LobbyReadyPacket) - sizeof(GamePacket);
+		ready = isReady;
+	}
+};
+
+struct LobbyStartPacket : public GamePacket {
+	LobbyStartPacket() {
+		type = BasicNetworkMessages::Lobby_StartGame;
+		size = sizeof(LobbyStartPacket) - sizeof(GamePacket);
 	}
 };
 
