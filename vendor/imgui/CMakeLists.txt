@@ -22,15 +22,6 @@ target_sources(ktimgui PRIVATE
   imgui/imgui.h
 )
 
-if (ENABLE_VULKAN)
-  include(vulkan)
-  find_vulkan(23)
-  link_vulkan(ktimgui PUBLIC)
-  target_sources(ktimgui PRIVATE
-    imgui/backends/imgui_impl_vulkan.cpp
-  )
-endif()
-
 if (WIN32)
   target_sources(ktimgui PRIVATE
     imgui/backends/imgui_impl_opengl3.cpp

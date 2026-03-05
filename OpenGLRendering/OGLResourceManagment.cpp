@@ -513,13 +513,13 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
 
   buffers.pointLights.storage(sizeof(components::PointLight) * 100);
 
-  buffers.cameraUniformsMapping = buffers.cameraUniforms.map(
-      gl::Buffer::Mapping::WRITE | gl::Buffer::Mapping::PERSISTENT |
-      gl::Buffer::Mapping::FLUSH_EXPLICIT);
+  buffers.cameraUniforms.map(gl::Buffer::Mapping::WRITE |
+                             gl::Buffer::Mapping::PERSISTENT |
+                             gl::Buffer::Mapping::FLUSH_EXPLICIT);
 
-  buffers.instanceDataMapping = buffers.instanceData.map(
-      gl::Buffer::Mapping::WRITE | gl::Buffer::Mapping::PERSISTENT |
-      gl::Buffer::Mapping::FLUSH_EXPLICIT);
+  buffers.instanceData.map(gl::Buffer::Mapping::WRITE |
+                           gl::Buffer::Mapping::PERSISTENT |
+                           gl::Buffer::Mapping::FLUSH_EXPLICIT);
 
   buffers.vertices.label("Vertex Buffer");
   buffers.indices.label("Index Buffer");
@@ -639,9 +639,8 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
                      gl::Buffer::Usage::WRITE | gl::Buffer::Usage::PERSISTENT |
                          gl::Buffer::Usage::COHERENT);
   debugLines.label("Debug Lines Buffer");
-  debugLineMapping = debugLines.map(gl::Buffer::Mapping::WRITE |
-                                    gl::Buffer::Mapping::PERSISTENT |
-                                    gl::Buffer::Mapping::COHERENT);
+  debugLines.map(gl::Buffer::Mapping::WRITE | gl::Buffer::Mapping::PERSISTENT |
+                 gl::Buffer::Mapping::COHERENT);
   debugLineVao.init();
   debugLineVao.bindVertexBuffer(0, debugLines.id(), 0, sizeof(DebugLine));
   debugLineVao.attribFormat(0, 4, GL_FLOAT, GL_FALSE,

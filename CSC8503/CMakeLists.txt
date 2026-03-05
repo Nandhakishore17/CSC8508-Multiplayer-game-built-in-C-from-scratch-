@@ -9,6 +9,8 @@ set(Header_Files
     "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
+    "gui.hpp"
+    "EnemyGameObject.h"
     "ZetaComponents.h"
     "ZetaGame.h"
     "PlayerCharacter.h"
@@ -26,6 +28,8 @@ set(Source_Files
     "StateGameObject.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"
+    "gui.cpp"
+    "EnemyGameObject.cpp"
     "GameTechRendererInterface.cpp"
     "ZetaGame.cpp"
     "PlayerCharacter.cpp"
@@ -99,7 +103,14 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 # Dependencies
 ################################################################################
 
-target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core gltf::loader imgui::imgui NCL::Physics)
+
+target_link_libraries(${PROJECT_NAME} PUBLIC 
+    CSC8503::Core
+    gltf::loader
+    imgui::imgui
+    NCL::Physics
+    PuzzleElements
+)
 
 if(WIN32)
   target_link_libraries(${PROJECT_NAME} PUBLIC xinput.lib)

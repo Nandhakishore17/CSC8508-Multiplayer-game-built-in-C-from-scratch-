@@ -1,8 +1,13 @@
 #include "PlatformSystem.h"
 #include "Components/PlatformComponent.h"
+#include "ecs-logger.hpp"
+#include "components/transform.hpp"
 using namespace components;
-PlatformSystem::PlatformSystem(entt::registry& r, entt::dispatcher& d)
-    : registry(r), dispatcher(d) {
+using namespace Events;
+using namespace systems;
+
+PlatformSystem::PlatformSystem(entt::registry& r, entt::dispatcher& d,JPH::BodyInterface& bodyInterface)
+    : registry(r), dispatcher(d), bodyInterface(bodyInterface) {
 
   dispatcher.sink<PuzzleSignalEvent>().connect<&PlatformSystem::OnSignal>(
       *this);
@@ -13,10 +18,11 @@ void PlatformSystem::BuildSignalMap() {
   auto view = registry.view<PlatformComponent>();
   for (auto entity : view) {
     auto& p = view.get<PlatformComponent>(entity);
-    if (p.powerSignalID != -1)
-      signalToPlatforms[p.powerSignalID].push_back(entity);
-    if (p.solveSignalID != -1)
-      signalToPlatforms[p.solveSignalID].push_back(entity);
+    for (int id : p.powerSignalIDs) {
+      if (id != -1) {
+        signalToPlatforms[id].push_back(entity);
+      }
+    }
   }
 }
 
@@ -25,21 +31,32 @@ void PlatformSystem::OnSignal(const PuzzleSignalEvent& e) {
   if (it != signalToPlatforms.end()) {
     for (auto entity : it->second) {
       auto& p = registry.get<PlatformComponent>(entity);
-      if (p.powerSignalID == e.signalID)
-        p.hasPower = e.active;
-      if (p.solveSignalID == e.signalID && e.active)
-        p.puzzleSolved = true;
-
-      if (!registry.all_of<NeedsUpdateTag>(entity)) {
-        registry.emplace<NeedsUpdateTag>(entity);
+      if (e.active) {
+        p.linkedSignalIDs.insert(e.signalID);
+        ECS_INFO("Signal {} Added to Platform {}", e.signalID, (int)entity);
+      } else {
+        p.linkedSignalIDs.erase(e.signalID);
+        ECS_INFO("Signal {} Removed from Platform {}", e.signalID, (int)entity);
       }
+
+      bool shouldActivate = (p.linkedSignalIDs.size() >= p.requiredSignals);
+      if (shouldActivate != p.hasPower) {
+        p.hasPower = shouldActivate;
+        if (!registry.all_of<NeedsUpdateTag>(entity)) {
+          registry.emplace<NeedsUpdateTag>(entity);
+        }
+      }
+      ECS_INFO("Platform {} Status: {}/{} signals, Power: {}", (int)entity,
+               p.linkedSignalIDs.size(), p.requiredSignals, p.hasPower);
     }
   }
 }
 
 void PlatformSystem::Update(float dt) {
-  auto view = registry.view<PlatformComponent, NeedsUpdateTag>();
-  view.each([&](auto entity, PlatformComponent& p) {
+
+  auto view = registry.view<PlatformComponent, NeedsUpdateTag,Transform,JPH::BodyID>();
+    view.each([&](auto entity, PlatformComponent& p,NeedsUpdateTag& needs, Transform& transform,JPH::BodyID& bodyID) {
+
     // FSM
     switch (p.state) {
     case PlatformState::Inactive:
@@ -56,24 +73,69 @@ void PlatformSystem::Update(float dt) {
       break;
     case PlatformState::Completed:
       registry.remove<NeedsUpdateTag>(entity); 
-      return;
+      break;
     }
-
-    // 2. movement logic
+    // movement logic
     if (p.state == PlatformState::Active) {
+      Vector3 oldPos = p.currentPosition;
+
       if (p.mode == PlatformMovementMode::FixedTrack) {
-        // fixed track movement
-        p.progress += (p.movingToEnd ? 1.0f : -1.0f) * p.speed * dt;
-        if (p.progress >= 1.0f) {
-          p.progress = 1.0f;
-          p.movingToEnd = false;
-        }
-        if (p.progress <= 0.0f) {
-          p.progress = 0.0f;
-          p.movingToEnd = true;
+
+        if (p.waypoints.size() < 2)
+          return;
+
+        NCL::Maths::Vector3 target = p.waypoints[p.currentWaypointIndex];
+
+        NCL::Maths::Vector3 dir = target - p.currentPosition;
+
+        float distance = NCL::Maths::Vector::Length(dir);
+
+        if (distance > 0.0001f) {
+          dir = NCL::Maths::Vector::Normalise(dir);
+
+          float moveStep = p.speed * dt;
+
+          if (moveStep >= distance) {
+            p.currentPosition = target;
+          } else {
+            p.currentPosition += dir * moveStep;
+          }
         }
 
-        p.currentPosition = p.startPos + ((p.endPos - p.startPos) * p.progress);
+        if (distance < 0.05f) {
+
+          if (p.pingPong) {
+            // pingpong
+            ECS_INFO("Platform {} reached waypoint {}, moving to next", (int)entity, p.currentWaypointIndex);
+            if (p.forward)
+              p.currentWaypointIndex++;
+            else
+              p.currentWaypointIndex--;
+           
+            if (p.currentWaypointIndex >= p.waypoints.size()) {
+             p.forward = false;
+              p.currentWaypointIndex = p.waypoints.size() - 2;
+            }
+            if (p.currentWaypointIndex < 0) {
+              p.forward = true;
+              p.currentWaypointIndex = 1;
+            } else if (p.currentWaypointIndex == 0 && !p.forward) {
+              p.currentWaypointIndex = 0;
+              p.forward = true;
+            }
+            ECS_INFO("Platform {} next waypoint index {}, forward: {}", (int)entity, p.currentWaypointIndex, p.forward);
+          } else if (p.loop) {
+            // loop
+            ECS_INFO("Platform {} reached waypoint {}, looping to next",(int)entity, p.currentWaypointIndex);
+            p.currentWaypointIndex =
+                (p.currentWaypointIndex + 1) % p.waypoints.size();
+          } else {
+            // single
+            ECS_INFO("Platform {} reached final waypoint {}, stopping",(int)entity, p.currentWaypointIndex);
+            if (p.currentWaypointIndex < p.waypoints.size() - 1)
+              p.currentWaypointIndex++;
+          }
+        }
       } else if (p.mode == PlatformMovementMode::PlayerControlled) {
         // player controlled movement
         float len = NCL::Maths::Vector::Length(p.inputVelocity);
@@ -83,7 +145,20 @@ void PlatformSystem::Update(float dt) {
           p.currentPosition += dir * (p.speed * dt);
         }
       }
+      if (Vector::Length(p.currentPosition - oldPos) > 0.0001f) {
+        // update ECS Transform position
+        transform.getLocalMut().SetPosition(p.currentPosition);
+
+        // update Jolt Body position
+        bodyInterface.SetPositionAndRotation(
+            bodyID,
+            JPH::RVec3(p.currentPosition.x, p.currentPosition.y,p.currentPosition.z),
+            JPH::Quat::sIdentity(),
+            JPH::EActivation::Activate // activate the body to apply the new position
+        );
+      }
     }
     // If inactive, do not modify currentPosition, achieving "freeze in place"
+
   });
 }

@@ -1,6 +1,7 @@
 #include "ZetaCharacter.h"
 
 #include "components/color.hpp"
+#include "components/player.hpp"
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
 #include "components/lights.hpp"
@@ -54,6 +55,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                  settings::Zeta::ScaleZ});
   entity.addComponent<Rendering::Mesh>(capsuleMesh);
   entity.addComponent<components::Color>(settings::Zeta::Color);
+  entity.addComponent<components::PlayerTag>(components::PlayerTag{ .playerIndex = 0 });
   entity.addComponent<components::NetworkObj>();
 
   // Create physics body

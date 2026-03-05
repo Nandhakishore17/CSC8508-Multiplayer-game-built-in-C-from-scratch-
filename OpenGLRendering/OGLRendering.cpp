@@ -122,15 +122,12 @@ namespace NCL::Rendering {
     auto requiredCameraBufferSize = cameraUniforms.size() * sizePerCamera;
     if (buffers.cameraUniforms.size() < requiredCameraBufferSize) {
       buffers.cameraUniforms.reallocate(requiredCameraBufferSize);
-      buffers.cameraUniformsMapping = buffers.cameraUniforms.map(
-          gl::Buffer::Mapping::WRITE | gl::Buffer::Mapping::PERSISTENT |
-          gl::Buffer::Mapping::FLUSH_EXPLICIT);
     }
 
     for (size_t i = 0; i < cameraUniforms.size(); ++i) {
-      buffers.cameraUniformsMapping.write(&cameraUniforms[i],
-                                          sizeof(components::Camera::Uniforms),
-                                          i * sizePerCamera);
+      buffers.cameraUniforms.getMapping()->write(
+          &cameraUniforms[i], sizeof(components::Camera::Uniforms),
+          i * sizePerCamera);
     }
     buffers.cameraUniforms.flush(requiredCameraBufferSize);
 
@@ -190,14 +187,12 @@ namespace NCL::Rendering {
 
     if (buffers.instanceData.size() < instanceDataSize) {
       buffers.instanceData.reallocate(instanceDataSize);
-      buffers.instanceDataMapping = buffers.instanceData.map(
-          gl::Buffer::Mapping::WRITE | gl::Buffer::Mapping::PERSISTENT |
-          gl::Buffer::Mapping::FLUSH_EXPLICIT);
       meshVao.bindVertexBuffer(1, buffers.instanceData.id(), 0,
                                sizeof(InstanceData));
     }
 
-    buffers.instanceDataMapping.write(instanceData.data(), instanceDataSize);
+    buffers.instanceData.getMapping()->write(instanceData.data(),
+                                             instanceDataSize);
     buffers.instanceData.flush(instanceDataSize);
 
     glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
@@ -415,12 +410,9 @@ namespace NCL::Rendering {
 
     if (debugLines.size() < sizeof(DebugLine) * lines.size() * 2) {
       debugLines.reallocate(sizeof(DebugLine) * lines.size() * 2);
-      debugLineMapping = debugLines.map(gl::Buffer::Mapping::WRITE |
-                                        gl::Buffer::Mapping::PERSISTENT |
-                                        gl::Buffer::Mapping::COHERENT);
       debugLineVao.bindVertexBuffer(0, debugLines.id(), 0, sizeof(DebugLine));
     }
-    DebugLine* mapping = debugLineMapping.as<DebugLine>();
+    DebugLine* mapping = debugLines.getMapping()->as<DebugLine>();
     for (const auto& line : lines) {
       mapping->position = line.start;
       mapping->color = line.colourA;

@@ -15,7 +15,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 using namespace NCL;
 using namespace PS5;
 
-AGCTexture::AGCTexture(const std::string& filename, const MemoryAllocator& a) {
+AGCTexture::AGCTexture(const std::string& filename) {
   std::filesystem::path path(filename + ".gnf");
   // path.replace_extension(".gnf");
   std::string realFile = Assets::TEXTUREDIR + path.string();
@@ -31,19 +31,19 @@ AGCTexture::AGCTexture(const std::string& filename, const MemoryAllocator& a) {
   fseek(fp, 0, SEEK_END);
   long sz = ftell(fp);
   if (sz <= 0) {
-    SCE_AGC_ASSERT_MSG("Could not get the size of the file %s", filename);
+    SCE_AGC_ERROR("Could not get the size of the file %s", filename.c_str());
     fclose(fp);
     // return SCE_AGC_ERROR_FAILURE;
   }
   fseek(fp, 0, SEEK_SET);
 
-  gpuAllocation = a.Allocate(sz, 64 * 1024);
+  gpuAllocation = MemoryAllocator::Allocate(sz, 64 * 1024);
   printf("%s(%s): p=%p, sz=%lu\n", __func__, filename.c_str(), gpuAllocation,
          sz);
   size_t bytesRead = fread(gpuAllocation, 1, sz, fp);
   if (bytesRead != sz) {
-    SCE_AGC_ASSERT_MSG("Could not read the entire contents of the file %s",
-                       filename);
+    SCE_AGC_ERROR("Could not read the entire contents of the file %s",
+                  filename.c_str());
     fclose(fp);
     // return SCE_AGC_ERROR_FAILURE;
   }
@@ -57,6 +57,6 @@ AGCTexture::AGCTexture(const std::string& filename, const MemoryAllocator& a) {
   // }
 }
 
-AGCTexture::AGCTexture(const MemoryAllocator& a) { gpuAllocation = 0; }
+AGCTexture::AGCTexture() { gpuAllocation = 0; }
 
 AGCTexture::~AGCTexture() {}

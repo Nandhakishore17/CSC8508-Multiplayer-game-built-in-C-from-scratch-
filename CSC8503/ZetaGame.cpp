@@ -766,6 +766,19 @@ InputTracker ZetaGame::GatherInputs() {
         inputs.moveX /= len;
         inputs.moveZ /= len;
     }
+  /*constexpr float fixedTimestep = 1.0f / 60.0f;
+
+  const int cCollisionSteps = 1;
+  static float accumulator = 0.0f;
+  accumulator += dt;
+
+  while (accumulator >= fixedTimestep) {
+    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    accumulator -= fixedTimestep;
+  }
+
+  SyncPhysicsToTransforms();
+}*/
 
     // Action inputs
     inputs.jump = kb->KeyDown(KeyCodes::SPACE);

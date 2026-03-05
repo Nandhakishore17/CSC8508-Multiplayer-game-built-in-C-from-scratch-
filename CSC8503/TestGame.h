@@ -3,9 +3,31 @@
 #include "GameTechRendererInterface.h"
 #include "Shader.h"
 #include "scene.hpp"
+#include "EnemyGameObject.h"
+#include "ZetaComponents.h"
 
 #include <ecs/entity.hpp>
 #include <vector>
+#include <memory>
+
+//puzzleelements
+#include "Components/DoorComponent.h"
+#include "Events/PuzzleEvents.h"
+#include "Systems/DoorSystem.h"
+#include "Components/ButtonComponent.h"
+#include "Systems/ButtonSystem.h"
+#include "Components/PlatformComponent.h"
+#include "Systems/PlatformSystem.h"
+#include "Components/PressurePlateComponent.h"
+#include "Systems/PressurePlateSystem.h"
+#include "Components/KeyComponent.h"
+#include "Systems/KeySystem.h"
+#include "Components/PoolsComponent.h"
+#include "Systems/PoolsSystem.h"
+#include "Components/GeneratorComponent.h"
+#include "Systems/GeneratorSystem.h"
+#include "Components/CableComponent.h"
+#include "Systems/CableSystem.h"
 
 #include <Jolt/Jolt.h>
 
@@ -25,6 +47,11 @@
 #include "GameClient.h"
 
 namespace NCL::CSC8503 {
+
+  class PlayerCharacter;
+  class ZetaCharacter;
+  class ThetaCharacter;
+
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
@@ -36,9 +63,49 @@ namespace NCL::CSC8503 {
   private:
     void InitialiseAssets();
     void InitWorld();
+    // Object spawning
     void SpawnRandomObjects();
+    void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
+    void SpawnEnemies();
+    void SpawnDoors(const std::string& doorName,
+                    const Vector3& position, const Vector3& scale,const Vector3& rotation, 
+                    bool isExit, bool isRepeatable,
+                    int playerID, const std::vector<int>& powerIDs, int signalNums, Vector4 color);
+    void SpawnGenerators(const std::string& generatorName,
+                         const Vector3& position, const Vector3& scale,const Vector3& rotation,
+                         int outputID,Vector4 color);
+    void SpawnPressurePlates(const std::string pressurePlateName,
+                             const Vector3& position, const Vector3& scale,const Vector3& rotation,
+                             float weightThreshold, bool isRepeatable,
+                             int outputSignalID,Vector4 color);
+    void SpawnCables(const std::string& cableName, const Vector3& startPos,
+                     const Vector3& endPos, int cableID, int powerSignalID,
+                     float interactRange,bool isActive, Vector4 color);
+    void SpawnPools(const std::string& poolName, const Vector3& position,
+                    const Vector3& scale, float damagePerSecond,
+                    std::vector<int> powerIDs, int requiredSignals,
+                    bool isActive,
+                    Vector4 color);
+    void SpawnPlatforms(const std::string& platformName,
+                        const Vector3& position,const Vector3& scale,const Vector3& rotation,
+                        bool isFixedTrack, float speed,std::vector<Vector3> waypoints,
+                        bool loop,bool pingpong,bool forward,
+                        bool hasPower,
+                        std::vector<int> powerIDs,int signalNums, Vector4 color);
+    void SpawnKeys(const std::vector<Vector3>& positions);
+    void SpawnButtons(const std::string& buttonName,
+                      const Vector3& position, const Vector3& scale, const Vector3& rotation,
+                      bool isRepeatable, int outputSignalID, Vector4 color);
+    void SpawnCube(const std::string& name,
+                   const Vector3& position,const Vector3& scale, const Vector3& rotation,
+                   const Vector4& color,bool isStatic);
+    // Levels initialisation
+    void InitLevel_1();
+    void InitLevel_2();
+    void InitLevel_3();
 
-    void HandlePlayerInput(float dt);
+    void HandleCharacterSwitch();
+    //void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
 
@@ -61,8 +128,27 @@ namespace NCL::CSC8503 {
     NCL::Rendering::SharedShader basicShader = nullptr;
     NCL::Rendering::SharedTexture skybox = nullptr;
 
-    ecs::Entity playerEntity{};
     ecs::Entity cameraEntity{};
+
+    std::unique_ptr<ZetaCharacter> zeta;
+    std::unique_ptr<ThetaCharacter> theta;
+    PlayerCharacter* activeCharacter = nullptr;
+
+    bool tabKeyWasDown = false;
+    float damageCooldown = 0.0f;
+
+    //puzzleElements System
+    entt::dispatcher dispatcher;
+    std::unique_ptr<systems::DoorSystem> doorSystem;
+    std::unique_ptr<systems::ButtonSystem> buttonSystem;
+    std::unique_ptr<systems::PlatformSystem> platformSystem;
+    std::unique_ptr<systems::PressurePlateSystem> pressurePlateSystem;
+    std::unique_ptr<systems::KeySystem> keySystem;
+    std::unique_ptr<systems::PoolsSystem> poolsSystem;
+    std::unique_ptr<systems::GeneratorSystem> generatorSystem;
+    std::unique_ptr<systems::CableSystem> cableSystem;
+    // Enemy system
+    std::unique_ptr<EnemySystem> enemySystem;
 
     // Input state
     enum class InputDevice { Keyboard, Gamepad };
