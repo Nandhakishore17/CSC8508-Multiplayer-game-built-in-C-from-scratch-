@@ -1,4 +1,4 @@
-#include "NetworkSync.h"
+﻿#include "NetworkSync.h"
 #include "NetworkBase.h"
 #include "GameServer.h"
 #include "GameClient.h"
@@ -19,23 +19,11 @@ using namespace NCL;
 using namespace CSC8503;
 using namespace NCL::Maths;
 
-std::vector<int> IPTokenise(std::string& rawList, std::string delim) {
-	size_t pos = 0;
-	std::string token;
-	std::vector<int> tokens;
-
-	while ((pos = rawList.find(delim)) != std::string::npos) {
-		token = rawList.substr(0, pos);
-		try {
-			tokens.push_back(stoi(token));
-		}
-		catch (std::invalid_argument) {
-			std::cout << "TOKENISE FUNC: ERROR - INVALID IP\n";
-		}
-		rawList.erase(0, pos + delim.length());
-	}
-
-	return tokens;
+std::vector<unsigned int> IPTokenise(std::string& rawList, std::string delim) {
+    std::vector<unsigned int> tokens(4, 0);
+    sscanf_s(rawList.c_str(), "%u.%u.%u.%u",
+             &tokens[0], &tokens[1], &tokens[2], &tokens[3]);
+    return tokens;
 }
 
 // manage server and client here
@@ -57,7 +45,7 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 }
 
 bool GameClientWrapper::AttemptConnection(std::string charIP) {
-	std::vector<int> ipSegments = IPTokenise(charIP,".");
+	std::vector<unsigned int> ipSegments = IPTokenise(charIP,".");
 	if (ipSegments.size() != 4) {
 		std::cout << "CLIENT: IP segments were incorrect!";
 		return false;
@@ -102,14 +90,18 @@ void GameClientWrapper::SendGamePacket(ClientPacket c) {
 	client.SendPacket(c);
 }
 
-GameServerWrapper::GameServerWrapper(std::string name)
-	: port(NetworkBase::GetDefaultPort()),
-	server(std::make_unique<NCL::CSC8503::GameServer>(port, 2)),
-	clientPacketReceiver(new ClientPacketReceiver(name)),
-	highestAck(2,0),
-	highestPacketID(0)
-{
-	server->RegisterPacketHandler(Client_State, clientPacketReceiver.get());
+GameServerWrapper::GameServerWrapper(std::string name) {
+	port = NetworkBase::GetDefaultPort();
+	server = std::make_unique<NCL::CSC8503::GameServer>(port, 2);
+	clientPacketReceiver = std::make_unique<ClientPacketReceiver>(name);
+	server->RegisterPacketHandler(BasicNetworkMessages::Client_State, clientPacketReceiver.get());
+	highestPacketID = 0;
+	highestAck.assign(2, 0);
+}
+
+int GameServerWrapper::ReturnAck(int player) {
+	if (player < 0 || player >= static_cast<int>(highestAck.size())) return 0;
+	return highestAck[player];
 }
 
 void GameServerWrapper::Update() { server->UpdateServer(); }
@@ -496,30 +488,30 @@ void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
 }
 
 bool NetCodeSession::SetupNetworking() {
-	if (runningServer && Gserver != nullptr) {
-		bool success = false;
-		const int maxAttempts = 500;
+    if (runningServer && Gserver != nullptr) {
+        std::atomic<bool> connected{ false };
+        std::atomic<bool> keepRunning{ true };
 
-		std::atomic<bool> connected{ false };
-		std::atomic<bool> keepRunning{true};
+        std::thread serverConnectionThread([this, &keepRunning]() {
+            while (keepRunning) {
+                Gserver->Update();
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+        });
 
-		std::thread serverConnectionThread([this, &keepRunning]() {
-			while (keepRunning) {
-				Gserver->Update();
-				std::this_thread::sleep_for(std::chrono::milliseconds(10));
-			}
-		});
+        Gclient.SetPort(connectPort);
+        connected = Gclient.AttemptConnection(connectIP);
 
-		connected = Gclient.AttemptConnection(connectIP);
+        keepRunning = false;
+        if (serverConnectionThread.joinable()) {
+            serverConnectionThread.join();
+        }
 
-		keepRunning = false;
-		if (serverConnectionThread.joinable()) {
-			serverConnectionThread.join();
-		}
+        return connected;
+    }
 
-		return connected;
-	}
-	return Gclient.AttemptConnection(connectIP);
+    Gclient.SetPort(connectPort); 
+    return Gclient.AttemptConnection(connectIP);
 }
 
 bool NetCodeSession::IsConnected() const {

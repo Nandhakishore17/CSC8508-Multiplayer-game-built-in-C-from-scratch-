@@ -282,6 +282,7 @@ public:
 	void SetPacketID(int id) { latestPacketID = id; };
 	bool GetPacketID() { return latestPacketID; };
 	void ChangeClientID(int newID) { clientID = newID; };
+	void SetPort(int p) { port = p; }
 
 	bool HasServerShutdown() const { return shutdownReceiver->HasReceivedShutdown(); };
 
@@ -320,7 +321,8 @@ public:
 	int GetCount() { return server->GetClientCount(); }
 	void ServerDisconnect();
 
-	int ReturnAck(int player) { return highestAck[player]; };
+	int ReturnAck(int player);
+
 	int GetPacketID() { return highestPacketID; };
 	void IteratePacketID() { highestPacketID++; };
 	void SetCallback(ClientPacketReceiver::InputApplyCallback input) { clientPacketReceiver->SetInputCallback(input); }
