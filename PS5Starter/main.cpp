@@ -30,6 +30,7 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "ZetaGame.h"
 #include "scene.hpp"
 #include "NetworkSync.h"
+#include "LobbySession.h"
 
 #include "components/camera.hpp"
 #include <memory>
@@ -43,7 +44,6 @@ using namespace PS5;
 
 
 int main() {
-
 
   // TODO: Remove "FLOAT" in release, it only makes it play nice with my window
   // manager
@@ -134,7 +134,7 @@ int main() {
     }
 
     // ESC toggles pause when in gameplay
-    if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
+    /*if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
       if (state == GameState::TestMode || state == GameState::GraphicDesign ||
           state == GameState::CharacterDesign ||
           state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
@@ -188,7 +188,7 @@ int main() {
         default:// TestMode, GraphicsDesign, CharacterDesign, TestLevel1, TestLevel2, testLevel3
             menu.TogglePause(state);
             break;
-    }
+        }
     }
 
     // Background input device detection (hot-switching)
@@ -224,9 +224,46 @@ int main() {
     } else if (state == GameState::SelectCharacter) {
       menu.UpdateSelectCharacter(dt);
     } else if (state == GameState::WaitingRoom) {
-      menu.UpdateWaitingRoom(dt);
+        if (!lobbySession) {
+            NetworkBase::Initialise();
+            bool isHost = (menu.GetNetworkRole() == NetworkRole::Host);
+            lastLocalReady = false;
+            const int lobbyPort = menu.GetHostPort() + 1;
+            lobbySession = std::make_unique<LobbySession>(isHost, lobbyPort, "127.0.0.1");
+        }
+
+        if (lobbySession) {
+            lobbySession->Update();
+
+            menu.SetRemoteReady(lobbySession->RemoteIsReady());
+
+            if (menu.IsLocalReady() != lastLocalReady) {
+                lastLocalReady = menu.IsLocalReady();
+                lobbySession->SendReady(lastLocalReady);
+            }
+
+            menu.UpdateWaitingRoom(dt);
+
+            if (menu.GetNetworkRole() == NetworkRole::Host
+                && menu.IsLocalReady()
+                && lobbySession->RemoteIsReady()) {
+                lobbySession->SendStart();
+                lobbySession->Update();
+            }
+
+            if (lobbySession->WantsToStart()
+                || (menu.GetNetworkRole() == NetworkRole::Host
+                    && menu.IsLocalReady()
+                    && lobbySession->RemoteIsReady())) {
+                lobbySession.reset();
+                NetworkBase::Destroy();
+                NetworkBase::Initialise();
+                menu.SetToPlay();
+            }
+        } else {
+            menu.UpdateWaitingRoom(dt);
+        }
     } else if (state == GameState::Paused) {
-      // Game is paused: render the scene but don't update game logic
       menu.UpdatePauseMenu(dt);
     } else if (state == GameState::TestMode || state == GameState::GraphicDesign) {
       if (!testGame) {
@@ -236,15 +273,17 @@ int main() {
             std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
       }
       testGame->UpdateGame(dt);
-    } else if (state == GameState::CharacterDesign) {
+
+    } else if (state == GameState::Playing) {
           if (!zetaGame) {
+              lobbySession.reset();
                 game.reset();
                 testGame.reset();
                 zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu);
 
                 if (!zetaGame->IsNetworkValid()) {
-                      zetaGame.reset(); 
-                      menu.ReturnToMainMenu(); 
+                        zetaGame.reset(); 
+                        menu.ReturnToMainMenu(); 
                 }
           }
           if (zetaGame) { 
