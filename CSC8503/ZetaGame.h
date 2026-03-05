@@ -34,7 +34,7 @@ namespace NCL::CSC8503 {
   class ZetaGame {
   public:
     ZetaGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics, HostingMode mode);
+             JPH::PhysicsSystem& physics, MainMenu& menuRef);
     ~ZetaGame();
 
     void UpdateGame(float dt);
@@ -69,6 +69,8 @@ namespace NCL::CSC8503 {
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
+    MainMenu& menu;
+
     JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
     JPH::JobSystemThreadPool jobSystem{
@@ -92,7 +94,9 @@ namespace NCL::CSC8503 {
     float damageCooldown = 0.0f;
 
     NetCodeSession* netcode = nullptr;
-    HostingMode mode;
+    NetworkRole mode;
+    CharacterChoice characterChoice = CharacterChoice::None;
+    std::string playerName;
     bool networkValid = true;
   };
 

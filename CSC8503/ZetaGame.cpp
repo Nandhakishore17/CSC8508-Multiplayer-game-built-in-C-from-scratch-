@@ -63,7 +63,7 @@ void ZetaGame::SyncPhysicsToTransforms() {
   ecs::Ecs& registry = scene.getEcs();
   auto view = registry.view<JPH::BodyID, components::Transform>();
   view.each([&](entt::entity e, JPH::BodyID& bodyId, components::Transform& compTransform) {
-    if (mode == HostingMode::Join && registry.all_of<components::NetworkObj>(e)) {
+    if (mode == NetworkRole::Client && registry.all_of<components::NetworkObj>(e)) {
       auto& netObj = registry.get<components::NetworkObj>(e);
       if (netObj.networkID != -1) {
         return; 
@@ -85,19 +85,25 @@ void ZetaGame::SyncPhysicsToTransforms() {
 // == Construction / Destruction ===============================================
 
 ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics, HostingMode mode)
-    : scene(scene), renderer(inRenderer), physics(inPhysics) {
+                   PhysicsSystem& inPhysics, MainMenu& menuRef)
+    : scene(scene), renderer(inRenderer), physics(inPhysics), menu(menuRef) {
 
     NetworkBase::Initialise();
 
-      srand(static_cast<unsigned>(time(nullptr)));
-      this->mode = mode;
-    if (mode == HostingMode::Host) {
+    srand(static_cast<unsigned>(time(nullptr)));
+    this->mode = menuRef.GetNetworkRole(); // Initialize mode from menu
+
+    if (mode == NetworkRole::Host) {
         netcode = new NetCodeSession(scene,true,inPhysics);
+        netcode->SetPort(menu.GetHostPort());
         netcode->SetupNetworking();
     }
-    else if (mode == HostingMode::Join) {
+    else if (mode == NetworkRole::Client) {
         netcode = new NetCodeSession(scene, false, inPhysics);
+
+        netcode->SetPort(menu.GetHostPort());
+        netcode->SetHostIP(menu.GetHostIP());
+
         netcode->SetEntityCreatedCallback([this](ecs::Entity& entity, const EntityData& data) {
             std::string entityName(data.entityName, data.nameLength);
 
@@ -260,13 +266,19 @@ void ZetaGame::InitWorld() {
   bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
   floorEntity.addComponent<JPH::BodyID>(floor->GetID());
 
-  if (mode != HostingMode::Join) {
+  if (mode != NetworkRole::Client) {
       zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, sphereMesh, Vector2{-12.5f, -10.0f});
       zeta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
       theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
       theta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
-      activeCharacter = zeta.get();
-      if (mode == HostingMode::Host && netcode) {
+      
+      if (characterChoice == CharacterChoice::Theta) {
+          activeCharacter = theta.get();
+      }
+      else {
+          activeCharacter = zeta.get();
+      }
+      if (mode == NetworkRole::Client && netcode) {
           netcode->SetPlayerCharacters(zeta.get(), theta.get());
       }
   }
@@ -276,7 +288,7 @@ void ZetaGame::InitWorld() {
   }
 
   // World objects
-  if (mode != HostingMode::Join) {
+  if (mode != NetworkRole::Client) {
       SpawnRandomObjects();
       SpawnGenerators();
       SpawnWaterEnemies();
@@ -595,7 +607,7 @@ void ZetaGame::SpawnPressurePlates(vector<Vector2> spawns) {
 // == Character switching (Tab) ================================================
 
 void ZetaGame::HandleCharacterSwitch() {
-    if (mode == HostingMode::Singleplayer) {
+    if (mode == NetworkRole::None) {
         const Keyboard* kb = Window::GetKeyboard();
         if (!kb) return;
         bool tabDown = kb->KeyDown(KeyCodes::TAB);
@@ -669,7 +681,8 @@ void ZetaGame::UpdateCamera(float dt) {
 void ZetaGame::DrawHUD() {
   bool isZeta = (activeCharacter == zeta.get());
   const char* activeStr = isZeta ? ">> ZETA <<" : ">> THETA <<";
-  Debug::Print(std::string("Active: ") + activeStr, Vector2(5, 5),
+  std::string nameDisplay = playerName.empty() ? "" : (" [" + playerName + "] ");
+  Debug::Print(std::string("Active: ") + activeStr + nameDisplay, Vector2(5, 5),
                isZeta ? Debug::CYAN : Debug::YELLOW);
   Debug::Print("Tab: Switch | WASD: Move | Space: Jump", Vector2(5, 10), Debug::WHITE);
   if (isZeta)
@@ -717,7 +730,7 @@ void ZetaGame::UpdateGame(float dt) {
       netcode->Update(dt, currentInputs);
   }
 
-  if (mode != HostingMode::Join) {
+  if (mode != NetworkRole::Client) {
       if (activeCharacter) activeCharacter->HandleInput(dt);
       if (zeta)  zeta->Update(dt);
       if (theta) {
