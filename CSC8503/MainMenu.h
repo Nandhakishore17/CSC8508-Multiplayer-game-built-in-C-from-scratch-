@@ -45,7 +45,6 @@ namespace NCL::CSC8503 {
     void UpdatePauseMenu(float dt);
 
     GameState GetState() const { return currentState; }
-    NetworkRole GetRole() const { return networkRole; }
     void SetRole(NetworkRole setSP) { networkRole = setSP; }
 
     bool ShouldExit() const { return currentState == GameState::ExitGame; }
@@ -72,6 +71,8 @@ namespace NCL::CSC8503 {
     /// Reset to main menu (e.g. when "Back" is pressed)
     void ReturnToMainMenu();
 
+    void SetToPlay() { currentState = GameState::Playing; } //TODO replace with being able to click the button
+
   private:
     /// Detect local IP addresses (cached after first call)
     void RefreshLocalIPs();
@@ -93,9 +94,9 @@ namespace NCL::CSC8503 {
 
     // Network multiplayer data
     NetworkRole networkRole = NetworkRole::None;
-    char portBuffer[8] = "12345";
+    char portBuffer[8] = "1234";
     char ipBuffer[64] = {};
-    int hostPort = 12345;
+    int hostPort = 1234;
     std::string hostIP;
 
     // Local IP detection (cached)
