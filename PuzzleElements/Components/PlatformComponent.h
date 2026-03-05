@@ -1,6 +1,7 @@
 #pragma once
 #include "../NCLCoreClasses/Vector.h"
-
+#include <vector>
+#include <set>
 namespace components {
   enum class PlatformState { Inactive, Active, Completed };
   enum class PlatformMovementMode { FixedTrack, PlayerControlled };
@@ -13,17 +14,22 @@ namespace components {
     float speed;
 
     // For FixedTrack mode
-    NCL::Maths::Vector3 startPos;
-    NCL::Maths::Vector3 endPos;
-    float progress = 0.0f;
-    bool movingToEnd = true;
+    std::vector<NCL::Maths::Vector3> waypoints;
+    int currentWaypointIndex = 0;
+    bool loop = false;      
+    bool pingPong = true; 
+    bool forward = true;   
 
     // For PlayerControlled mode
     NCL::Maths::Vector3 inputVelocity;
 
     bool hasPower = false;
     bool puzzleSolved = false;
-    int powerSignalID = -1;
+
+    // signal listeners
+    std::vector<int> powerSignalIDs;
     int solveSignalID = -1;
+    std::set<int> linkedSignalIDs;
+    int requiredSignals = 0; // number of signals required
   };
 } // namespace components

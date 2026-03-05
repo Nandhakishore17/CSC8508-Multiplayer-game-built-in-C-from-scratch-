@@ -167,7 +167,6 @@ void ZetaGame::InitWorld() {
   theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface,
                                            capsuleMesh, Vector2{12.5f, -5.0f});
   activeCharacter = zeta.get();
-
   // World objects
   SpawnRandomObjects();
   SpawnGenerators();
@@ -595,8 +594,17 @@ void ZetaGame::UpdateGame(float dt) {
   UpdateCamera(dt);
   DrawHUD();
 
+  constexpr float fixedTimestep = 1.0f / 60.0f;
+
   const int cCollisionSteps = 1;
-  physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+  static float accumulator = 0.0f;
+  accumulator += dt;
+
+  while (accumulator >= fixedTimestep) {
+    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    accumulator -= fixedTimestep;
+  }
+
   SyncPhysicsToTransforms();
 }
 

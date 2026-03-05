@@ -107,7 +107,14 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 # Dependencies
 ################################################################################
 
-target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core gltf::loader imgui::imgui NCL::Physics)
+
+target_link_libraries(${PROJECT_NAME} PUBLIC 
+    CSC8503::Core
+    gltf::loader
+    imgui::imgui
+    NCL::Physics
+    PuzzleElements
+)
 
 if(WIN32)
   target_link_libraries(${PROJECT_NAME} PUBLIC xinput.lib)
