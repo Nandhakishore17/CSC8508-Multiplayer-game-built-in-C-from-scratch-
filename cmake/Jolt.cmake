@@ -99,6 +99,8 @@ set_target_properties(Jolt PROPERTIES
 )
 
 if (PS5)
+  target_compile_definitions(Jolt PUBLIC JPH_PLATFORM_BLUE)
+
   target_link_libraries(Jolt PUBLIC
     ScePosix_stub_weak
   )
