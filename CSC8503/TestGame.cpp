@@ -534,6 +534,49 @@ void TestGame::SpawnEnemies() {
 
 }
 
+void TestGame::SpawnCube(const std::string& name, const Vector3& position,
+                         const Vector3& scale, const Vector3& rotation,
+                         const Vector4& color, bool isStatic) {
+  auto e = scene.createEntity(name);
+
+  Quaternion nclQuat =
+      Quaternion::EulerAnglesToQuaternion(rotation.x, rotation.y, rotation.z);
+
+  auto& t = e.addComponent<components::Transform>();
+  t.getLocalMut().SetPosition(position).SetScale(scale).SetOrientation(nclQuat);
+
+  e.addComponent<Rendering::Mesh>(cubeMesh);
+  e.addComponent<components::Color>(color);
+  BoxShapeSettings cubeShapeSettings(
+      Vec3(scale.x * 0.5f, scale.y * 0.5f, scale.z * 0.5f));
+  ShapeSettings::ShapeResult cubeShapeResult = cubeShapeSettings.Create();
+  ShapeRefC cubeShape = cubeShapeResult.Get();
+
+  Quat joltQuat(nclQuat.x, nclQuat.y, nclQuat.z, nclQuat.w);
+  RVec3 joltPos(position.x, position.y, position.z);
+
+  EMotionType motionType =
+      isStatic ? EMotionType::Static : EMotionType::Dynamic;
+  ObjectLayer layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+
+  BodyCreationSettings cubeSettings(cubeShape, joltPos, joltQuat, motionType,
+                                    layer);
+
+  if (!isStatic) {
+    cubeSettings.mOverrideMassProperties =
+        EOverrideMassProperties::CalculateInertia;
+    cubeSettings.mMassPropertiesOverride.mMass =
+        scale.x * scale.y * scale.z;
+    cubeSettings.mGravityFactor = settings::World::ObjectGravityScale;
+  }
+
+  Body* body = bodyInterface->CreateBody(cubeSettings);
+  bodyInterface->AddBody(body->GetID(), isStatic ? EActivation::DontActivate
+                                                 : EActivation::Activate);
+
+  e.addComponent<JPH::BodyID>(body->GetID());
+}
+
 void TestGame::SpawnRandomObjects() {
   constexpr float FLOOR_HALF = settings::World::FloorHalfX;
   constexpr int MAX_PLACE_ATTEMPTS = settings::World::MaxPlaceAttempts;
@@ -1039,7 +1082,7 @@ void TestGame::InitLevel_1() {
              NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
   // Mid Door
   SpawnDoors("MIDDoor", {0, 0, 0}, {1, 2, 0.1f},
-             {0, 0, 0},        // position, scale, rotation
+             {0, 90, 0},        // position, scale, rotation
              false, false,     // isExit, isRepeatable
              1, {101, 102}, 2, // playerID, powerID, signalNums
              NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
@@ -1204,4 +1247,136 @@ void TestGame::InitLevel_2() {
   //SpawnEnemies();
 }
 
-void TestGame::InitLevel_3() {}
+void TestGame::InitLevel_3() {
+  scene.clear();
+  particles.clear();
+  physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
+
+  bodyInterface = &physics.GetBodyInterface();
+
+  // Camera
+  cameraEntity = scene.createEntity("Camera");
+  auto& camTransform = cameraEntity.addComponent<components::Transform>();
+  camTransform.getLocalMut()
+      .SetPosition({settings::World::CameraStartX,
+                    settings::World::CameraStartY,
+                    settings::World::CameraStartZ})
+      .SetOrientation(Quaternion::AxisAngleToQuaterion(
+          Vector3(1, 0, 0), settings::World::CameraStartPitch));
+  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+      components::PerspectiveCamera::Params{
+          .fov = settings::World::CameraFov,
+          .aspect = Window::GetWindow()->GetScreenAspect(),
+      });
+  camComp.setSkybox(skybox);
+
+  // Directional light (sun)
+  auto lightEntity = scene.createEntity("DirectionalLight");
+  lightEntity.addComponent<components::DirectionalLight>(
+      components::DirectionalLight{
+          .direction = settings::World::LightDirection,
+          .color = settings::World::LightColor,
+          .intensity = settings::World::LightIntensity,
+      });
+
+  // White ground plane
+  auto floorEntity = scene.createEntity("Floor");
+  auto& floorTransform = floorEntity.addComponent<components::Transform>();
+  floorTransform.getLocalMut()
+      .SetPosition({0, settings::World::FloorPosY, 0})
+      .SetScale({settings::World::FloorScaleX, settings::World::FloorScaleY,
+                 settings::World::FloorScaleZ});
+  floorEntity.addComponent<Rendering::Mesh>(cubeMesh);
+  floorEntity.addComponent<components::Color>(settings::World::FloorColor);
+
+  BoxShapeSettings floorShapeSettings(Vec3(
+      settings::World::FloorScaleX * 0.5f, settings::World::FloorScaleY * 0.5f,
+      settings::World::FloorScaleZ * 0.5f));
+  floorShapeSettings.SetEmbedded();
+
+  ShapeSettings::ShapeResult floorShapeResult = floorShapeSettings.Create();
+  ShapeRefC floorShape = floorShapeResult.Get();
+
+  BodyCreationSettings floorSettings(
+      floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
+      EMotionType::Static, Layers::NON_MOVING);
+
+  Body* floor = bodyInterface->CreateBody(floorSettings);
+
+  bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
+
+  floorEntity.addComponent<JPH::BodyID>(floor->GetID());
+
+  // West Walls
+  SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+            {-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            10.0f, 0.5f);
+  // East Walls
+  SpawnWall({settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+            {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            10.0f, 0.5f);
+  // South Walls
+  SpawnWall({-settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            {settings::World::FloorHalfX, 0, -settings::World::FloorHalfZ},
+            10.0f, 0.5f);
+  // North Walls
+  SpawnWall({-settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+            {settings::World::FloorHalfX, 0, settings::World::FloorHalfZ},
+            10.0f, 0.5f);
+  // West Middle Walls
+  SpawnWall({-settings::World::FloorHalfX, 0, 0}, {0, 0, 0}, 10.0f, 0.5f);
+  // Player capsule
+  // Spawn characters via OOP classes
+  zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
+                                         capsuleMesh, sphereMesh,
+                                         Vector2{-20.0f, 12.5f});
+  auto& zetaEntity = zeta->GetEntity();
+  scene.getEcs().emplace<PlayerCharacter*>(zetaEntity.getHandle(), zeta.get());
+  theta = std::make_unique<ThetaCharacter>(
+      scene, physics, *bodyInterface, capsuleMesh, Vector2{-20.0f, -12.5f});
+  auto& thetaEntity = theta->GetEntity();
+  scene.getEcs().emplace<PlayerCharacter*>(thetaEntity.getHandle(),
+                                           theta.get());
+  activeCharacter = zeta.get();
+  // ZETA Exit Door
+  SpawnDoors("ZETADoor", {-15, 0, -20}, {1, 2, 0.1f},
+             {0, 0, 0},   // position, scale, rotation
+             true, true,  // isExit, isRepeatable
+             0, {101}, 1, // playerID, powerIDs, signalNums
+             NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
+  // THETA Exit Door
+  SpawnDoors("THETADoor", {-15, 0, 6}, {2, 4, 0.1f},
+             {0, 0, 0},   // position, scale, rotation
+             true, true,  // isExit, isRepeatable
+             1, {102}, 1, // playerID, powerIDs, signalNums
+             NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
+  // Locked Door
+  SpawnDoors("Locked_Door", {0, 0, 12.5f}, {20, 5, 0.1f},{0, 90, 0},   // position, scale, rotation
+             true, true,  // isExit, isRepeatable
+             2, {102}, 1, // playerID, powerIDs, signalNums
+             NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
+  //Generator
+  SpawnGenerators("Generator", {-12.5f, 0.5f, 20}, {2.0f, 2.0f, 2.0f},
+                  {0, 0, 0}, // position, scale, rotation
+                  101,       // outputID
+                  NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f)); // color
+  //Pressure Plate
+  SpawnPressurePlates("Level_3_PressurePlate", {12.5f, 0.1f, -5}, {5, 0.2f, 5},
+                      {0, 0, 0}, // position, scale, rotation
+                      8.0f, false,
+                      102, // weightThreshold, isRepeatable, outputSignalID
+                      NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f)); // color
+  //Rising platform
+  SpawnPlatforms("Rising_Platform", {12.5, 0.5f, 0}, {3, 0.5f, 3}, {0, 0, 0},
+          true, // isFixedTrack
+          3.0f,
+          {{12.5f, 0.5f, 0}, {12.5, 10, 0}}, // trackPoints
+          false, true, true, // loop,pingpong,forward
+          false, {101}, 1,   // haspower, powerIDs, signalNums
+          NCL::Maths::Vector4(0.8f, 0.1f, 0.1f, 1.0f)); // color
+  //systems signal map
+  if (doorSystem)
+    doorSystem->BuildSignalMap();
+  if (platformSystem)
+    platformSystem->BuildSignalMap();
+}
