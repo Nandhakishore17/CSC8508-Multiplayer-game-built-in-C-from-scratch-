@@ -71,6 +71,8 @@ struct ClientPacket : public GamePacket {
 	ClientPacket() {
 		type = Client_State;
 		size = sizeof(ClientPacket) - sizeof(GamePacket);
+		lastID = 0;
+		memset(buttonstates, 0, sizeof(buttonstates));
 	}
 };
 
@@ -115,10 +117,18 @@ struct WorldDataPacket : public GamePacket {
 struct InputTracker {
 	bool player1 = false;
 	float moveX = 0;
-	float moveY = 0;
+	float moveZ = 0;
 	bool jump = false;
 	bool f = false;
 	bool q = false;
+
+	void Normalise() {
+		float len = sqrtf(moveX * moveX + moveZ * moveZ);
+		if (len > 1.0f) {
+			moveX /= len;
+			moveZ /= len;
+		}
+	}
 };
 
 class ShutdownPacketReceiver : public PacketReceiver {
@@ -417,4 +427,6 @@ protected:
 	NCL::CSC8503::PlayerCharacter* clientCharacter = nullptr;
 
 	int lastClientCount = 0;
+	ClientPacket lastClientInput{};
+	bool hasClientInput = false;
 };

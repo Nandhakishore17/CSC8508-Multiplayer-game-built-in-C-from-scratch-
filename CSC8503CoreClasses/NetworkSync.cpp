@@ -346,26 +346,17 @@ NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::Physi
 		Gserver->SetCallback([this](int peerID, const ClientPacket& packet) {
 
 			if (peerID == 0) {
+				std::cout << "SERVER: Ignoring packet from host's own client (peerID=0)\n";
 				return;
 			}
 
 			if (clientCharacter == nullptr) {
+				std::cout << "SERVER: clientCharacter is null - was SetPlayerCharacters called?\n";
 				return;
 			}
-
-			InputTracker input;
-			input.player1 = packet.buttonstates[0];
-			input.moveX = 0;
-			input.moveY = 0;
-			if (packet.buttonstates[1]) input.moveX += 1.f;
-			if (packet.buttonstates[2]) input.moveX -= 1.f;
-			if (packet.buttonstates[3]) input.moveY += 1.f;
-			if (packet.buttonstates[4]) input.moveY -= 1.f;
-			input.jump = packet.buttonstates[5];
-			input.f = packet.buttonstates[6];
-			input.q = packet.buttonstates[7];
-
-			clientCharacter->ApplyNetworkInput(input.moveX, input.moveY, input.jump, input.f, input.q);
+			
+			lastClientInput = packet;
+			hasClientInput = true;
 		});
 	}
 }
@@ -468,45 +459,31 @@ void NetCodeSession::SendPeerPacket(GamePacket& packet, int peerID) {
 
 void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
 	ClientPacket newPacket;
-	bool checkChange = false;
 
 	if (inputList.player1) {
 		newPacket.buttonstates[0] = 1;
 	}
 
-	if (inputList.moveX > 0.f) { //W - Forwards
-		newPacket.buttonstates[1] = 1; 
-		checkChange = true;
-	}
-	if (inputList.moveX < 0.f) { //S - Backward
-		newPacket.buttonstates[2] = 1;
-		checkChange = true;
-	}
-	if (inputList.moveY > 0.f) { // A - Left
-		newPacket.buttonstates[3] = 1;
-		checkChange = true;
-	}
-	if (inputList.moveY < 0.f) { // D - Right
-		newPacket.buttonstates[4] = 1;
-		checkChange = true;
-	}
-	if (inputList.jump) { // Jump - Jump
-		newPacket.buttonstates[5] = 1;
-		checkChange = true;
-	}
-	if (inputList.f) {
-		newPacket.buttonstates[6] = 1;
-		checkChange = true;
-	}
-	if (inputList.q) {
-		newPacket.buttonstates[7] = 1;
-		checkChange = true;
+	float len = sqrtf(inputList.moveX * inputList.moveX + inputList.moveZ * inputList.moveZ);
+	if (len > 1.0f) {
+		inputList.moveX /= len;
+		inputList.moveZ /= len;
 	}
 
-	if (checkChange) {
-		newPacket.lastID = Gclient.GetPacketID();
-		Gclient.SendGamePacket(newPacket);
-	}
+	if (inputList.moveZ > 0.f) { newPacket.buttonstates[1] = 1; }
+	if (inputList.moveZ < 0.f) { newPacket.buttonstates[2] = 1; }
+	if (inputList.moveX < 0.f) { newPacket.buttonstates[3] = 1; }
+	if (inputList.moveX > 0.f) { newPacket.buttonstates[4] = 1; }
+
+	newPacket.buttonstates[8] = static_cast<char>(inputList.moveX * 127.0f);
+	newPacket.buttonstates[9] = static_cast<char>(inputList.moveZ * 127.0f);
+
+	if (inputList.jump) { newPacket.buttonstates[5] = 1; }
+	if (inputList.f)    { newPacket.buttonstates[6] = 1; }
+	if (inputList.q)    { newPacket.buttonstates[7] = 1; }
+
+	newPacket.lastID = Gclient.GetPacketID();
+	Gclient.SendGamePacket(newPacket);
 }
 
 bool NetCodeSession::SetupNetworking() {
@@ -549,9 +526,19 @@ void NetCodeSession::CloseNetworking() {
 	NetworkBase::Destroy();
 }
 
-void NetCodeSession::Update(float dt,InputTracker inputList) {
+void NetCodeSession::Update(float dt, InputTracker inputList) {
 	if (runningServer) {
 		Gserver->Update();
+
+		if (clientCharacter != nullptr && hasClientInput) {
+			float moveX = static_cast<float>(static_cast<signed char>(lastClientInput.buttonstates[8])) / 127.0f;
+			float moveZ = static_cast<float>(static_cast<signed char>(lastClientInput.buttonstates[9])) / 127.0f;
+			bool jump    = lastClientInput.buttonstates[5] != 0;
+			bool actionF = lastClientInput.buttonstates[6] != 0;
+			bool actionQ = lastClientInput.buttonstates[7] != 0;
+			clientCharacter->ApplyNetworkInput(moveX, moveZ, jump, actionF, actionQ);
+		}
+
 		BroadcastSnapshot();
 	}
 	Gclient.Update();
