@@ -104,6 +104,9 @@ void GameServerWrapper::ServerDisconnect() {
 	server->Shutdown();
 }
 
+void GameServerWrapper::Flush() {
+	server->Flush();
+}
 
 std::vector<std::string> StringPacketReceiver::tokenise(std::string& rawList, std::string delim) {
 	size_t pos = 0;
@@ -188,9 +191,10 @@ bool NetworkSync::WritePacket(ecs::Entity entity, GamePacket** p, bool deltaFram
 	}
 
 	if (deltaFrame) {
-		if (!WriteDeltaPacket(entity, p, stateID)) { // if we fail...
-			return WriteFullPacket(entity, p);
+		if (WriteDeltaPacket(entity, p, stateID)) { 
+			return true;
 		}
+		return WriteFullPacket(entity, p);
 	}
 	return WriteFullPacket(entity, p);
 }
@@ -391,6 +395,10 @@ void NetCodeSession::BroadcastSnapshot() {
 		}
 		Gserver->IteratePacketID();
 	}
+
+    if (Gserver && Gserver->GetCount() > 0) {
+        Gserver->Flush();
+    }
 }
 
 void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
@@ -538,8 +546,11 @@ void NetCodeSession::Update(float dt, InputTracker inputList) {
 			bool actionQ = lastClientInput.buttonstates[7] != 0;
 			clientCharacter->ApplyNetworkInput(moveX, moveZ, jump, actionF, actionQ);
 		}
-
-		BroadcastSnapshot();
+		/*snapshotTimer += dt;
+		if (snapshotTimer >= snapshotInterval) {
+			snapshotTimer -= snapshotInterval;*/
+			BroadcastSnapshot();
+		//}
 	}
 	Gclient.Update();
 	if (!runningServer) {

@@ -359,6 +359,8 @@ public:
 	void IteratePacketID() { highestPacketID++; };
 	void SetCallback(ClientPacketReceiver::InputApplyCallback input) { clientPacketReceiver->SetInputCallback(input); }
 
+	void Flush();
+
 protected:
 	int port;
 	std::unique_ptr<NCL::CSC8503::GameServer> server;
@@ -429,4 +431,7 @@ protected:
 	int lastClientCount = 0;
 	ClientPacket lastClientInput{};
 	bool hasClientInput = false;
+
+	float snapshotTimer = 0.0f;
+	float snapshotInterval = 0.05f;
 };
