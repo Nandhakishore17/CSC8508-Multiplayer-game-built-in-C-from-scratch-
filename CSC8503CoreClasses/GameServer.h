@@ -25,6 +25,8 @@ namespace NCL {
 			virtual void UpdateServer();
             int GetClientCount() { return clientCount; };
 
+			void Flush();
+
 		protected:
 			int			port;
 			int			clientMax;

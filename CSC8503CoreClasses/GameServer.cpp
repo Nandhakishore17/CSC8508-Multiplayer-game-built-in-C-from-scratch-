@@ -99,4 +99,8 @@ void GameServer::UpdateServer() {
 	}
 }
 
+void GameServer::Flush() {
+    enet_host_flush(netHandle);
+}
+
 void GameServer::SetGameWorld(GameWorld& g) { gameWorld = &g; }
