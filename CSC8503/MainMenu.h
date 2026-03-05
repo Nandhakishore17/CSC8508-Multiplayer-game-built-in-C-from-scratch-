@@ -45,8 +45,8 @@ namespace NCL::CSC8503 {
     void UpdatePauseMenu(float dt);
 
     GameState GetState() const { return currentState; }
-    HostingMode GetMode() const { return mode; }
-    void SetMode(HostingMode setSP) { mode = setSP; }
+    NetworkRole GetRole() const { return networkRole; }
+    void SetRole(NetworkRole setSP) { networkRole = setSP; }
 
     bool ShouldExit() const { return currentState == GameState::ExitGame; }
     bool IsPaused() const { return currentState == GameState::Paused; }
@@ -78,7 +78,6 @@ namespace NCL::CSC8503 {
 
     GameState currentState = GameState::MainMenu;
 
-    HostingMode mode = HostingMode::Singleplayer;
     /// The gameplay state to resume when un-pausing
     GameState stateBeforePause = GameState::TestMode;
 
