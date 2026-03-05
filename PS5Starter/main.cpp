@@ -153,6 +153,38 @@ int main() {
       } else if (state == GameState::WaitingRoom) {
         menu.ReturnToMainMenu();
       }
+    }*/
+
+    if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
+        switch (state) {
+        case GameState::Playing:
+            menu.TogglePause(GameState::Playing);
+            break;
+        case GameState::Paused:
+            menu.TogglePause(GameState::Paused);
+            break;
+        case GameState::TestLevelSelect:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::ModeSelect:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::MultiplayerLobby:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::TypeName:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::SelectCharacter:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::WaitingRoom:
+            menu.ReturnToMainMenu();
+            break;
+        default:// TestMode, GraphicsDesign, CharacterDesign, TestLevel1, TestLevel2, testLevel3
+            menu.TogglePause(state);
+            break;
+    }
     }
 
     // Background input device detection (hot-switching)
