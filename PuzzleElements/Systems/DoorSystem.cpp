@@ -15,45 +15,47 @@ DoorSystem::DoorSystem(entt::registry& r, entt::dispatcher& d, JPH::BodyInterfac
 void DoorSystem::BuildSignalMap() {
   signalToDoors.clear();
   auto view = registry.view<DoorComponent>();
+
   for (auto entity : view) {
     auto& door = view.get<DoorComponent>(entity);
-    if (door.powerSignalID != -1) {
-      signalToDoors[door.powerSignalID].push_back(entity);
-    }
-    if (door.solveSignalID != -1) {
-      signalToDoors[door.solveSignalID].push_back(entity);
+    for (int id : door.powerSignalIDs) {
+      if (id != -1) {
+        signalToDoors[id].push_back(entity);
+      }
     }
   }
 }
-
 void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
   auto it = signalToDoors.find(e.signalID);
-  if (it != signalToDoors.end()) {
-    for (auto entity : it->second) {
+  if (it == signalToDoors.end())
+    return;
+
+  for (auto entity : it->second) {
+    auto& door = registry.get<DoorComponent>(entity);
+
+    // 根据事件传来的“激活”或“断开”状态来处理
+    // 假设 e.active 表示信号是开启还是关闭
+    if (e.active) {
+      door.linkedSignalIDs.insert(e.signalID);
+      ECS_INFO("Signal {} Added to Door {}", e.signalID, (int)entity);
+    } else {
+      door.linkedSignalIDs.erase(e.signalID);
+      ECS_INFO("Signal {} Removed from Door {}", e.signalID, (int)entity);
+    }
+
+    bool shouldOpen = (door.linkedSignalIDs.size() >= door.requiredSignals);
+    if (shouldOpen != door.hasPower) {
+      door.hasPower = shouldOpen;
       if (!registry.all_of<NeedsUpdateTag>(entity)) {
         registry.emplace<NeedsUpdateTag>(entity);
       }
-      auto& door = registry.get<DoorComponent>(entity);
-
-      if (door.powerSignalID == e.signalID && !door.isrepeatable) {
-        door.linkedSignalIDs.insert(e.signalID);
-      } else {
-        door.linkedSignalIDs.erase(e.signalID);
-      }
-      bool shouldOpen = (door.linkedSignalIDs.size() >= door.requiredSignals);
-
-      if (shouldOpen != door.hasPower) {
-        door.hasPower = shouldOpen;
-        if (!registry.all_of<NeedsUpdateTag>(entity)) {
-          registry.emplace<NeedsUpdateTag>(entity);
-        }
-      }
     }
+    ECS_INFO("Door {} Status: {}/{} signals, Power: {}", (int)entity,
+             door.linkedSignalIDs.size(), door.requiredSignals, door.hasPower);
   }
 }
 
 void DoorSystem::Update(float dt) {
-
   auto view = registry.view<DoorComponent,NeedsUpdateTag,Transform,JPH::BodyID,Color>();
   view.each([this](auto entity, DoorComponent& door,NeedsUpdateTag& need , Transform& Doortransform, JPH::BodyID& bodyID, Color& doorColor) {
 

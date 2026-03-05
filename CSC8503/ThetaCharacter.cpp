@@ -52,7 +52,7 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                  settings::Theta::ScaleZ});
   entity.addComponent<Rendering::Mesh>(capsuleMesh);
   entity.addComponent<components::Color>(settings::Theta::Color);
-  entity.addComponent<components::PlayerTag>();
+  entity.addComponent<components::PlayerTag>(components::PlayerTag{.playerIndex = 1});
   entity.addComponent<ChargeableTag>(ChargeableTag{.isCharged = false});
 
   // Create physics body — bigger, heavier capsule

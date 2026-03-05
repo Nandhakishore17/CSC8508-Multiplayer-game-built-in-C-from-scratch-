@@ -31,7 +31,7 @@ void PressurePlateSystem::Update(float dt) {
           float horizontalDist = Vector::Length(Vector3(diff.x, 0, diff.z));
 
           if (horizontalDist <= plate.activationRadius && verticalDiff > 0 &&
-              verticalDiff < 1.5f) {
+              verticalDiff < 2.5f) {
             float mass = 0.0f;
 
             JPH::BodyLockRead lock(physicsSystem.GetBodyLockInterface(),
@@ -53,7 +53,7 @@ void PressurePlateSystem::Update(float dt) {
 
         plate.currentWeight = totalWeightOnPlate;
         bool thresholdMet = (totalWeightOnPlate >= plate.weightThreshold);
-
+        //ECS_INFO("Pressure Plate current weight: {}", totalWeightOnPlate);
         if (thresholdMet && plate.state == PressurePlateState::Inactive) {
           ECS_INFO("Pressure Plate activated with weight {}",totalWeightOnPlate);
           plate.state = PressurePlateState::Active;
@@ -61,7 +61,7 @@ void PressurePlateSystem::Update(float dt) {
           if (plate.signalID != -1) {
             dispatcher.trigger<PuzzleSignalEvent>({plate.signalID, true});
           }
-        } else if (!thresholdMet && plate.state == PressurePlateState::Active) {
+        } else if (!thresholdMet && plate.state == PressurePlateState::Active && plate.isRepeatable) {
           plate.state = PressurePlateState::Inactive;
           plate.isPressed = false;
           ECS_INFO("Pressure Plate released with weight {}",totalWeightOnPlate);

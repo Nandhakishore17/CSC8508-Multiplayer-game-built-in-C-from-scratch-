@@ -171,7 +171,6 @@ void ZetaGame::InitWorld() {
   theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface,
                                            capsuleMesh, Vector2{12.5f, -5.0f});
   activeCharacter = zeta.get();
-
   // World objects
   SpawnRandomObjects();
   SpawnGenerators();

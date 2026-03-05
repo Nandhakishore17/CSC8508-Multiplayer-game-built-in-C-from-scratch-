@@ -14,6 +14,6 @@ namespace components {
     float currentWeight = 0.0f;
 	bool isRepeatable = false; // repeatable/once-only plate
 	bool isPressed = false;    // is pressed this frame
-    float activationRadius = 1.5f;
+    float activationRadius = 2.0f;
   };
 } // namespace components

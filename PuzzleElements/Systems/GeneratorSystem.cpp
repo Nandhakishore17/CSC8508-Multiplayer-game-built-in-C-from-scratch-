@@ -36,12 +36,11 @@ void GeneratorSystem::Update(float dt) {
 
     Vector3 diff = playerPos - genPos;
     float distance = Vector::Length(diff);
-
     if (gen.state == GeneratorState::Inactive &&
         distance <= gen.interactRange) {
       if (kb->KeyPressed(KeyCodes::E)) {
         gen.state = GeneratorState::Active;
-
+        ECS_INFO("Generator Entity {}: Activated by player! Distance: {}",(int)entity, distance);
         if (gen.outputSignalID != -1) {
           dispatcher.trigger<PuzzleSignalEvent>({gen.outputSignalID, true});
           ECS_INFO(

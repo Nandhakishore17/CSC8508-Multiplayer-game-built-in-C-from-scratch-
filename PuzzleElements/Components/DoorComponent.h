@@ -16,7 +16,7 @@ namespace components {
 
 
     // signal listeners
-    int powerSignalID = -1;
+    std::vector<int> powerSignalIDs;
     int solveSignalID = -1;
     std::set<int> linkedSignalIDs;
     int requiredSignals = 0; // number of signals required
