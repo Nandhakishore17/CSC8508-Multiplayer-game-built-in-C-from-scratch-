@@ -718,21 +718,28 @@ void ZetaGame::UpdateGame(float dt) {
   }
 
   if (mode != HostingMode::Join) {
-      // Server/singleplayer: run physics and input locally
       if (activeCharacter) activeCharacter->HandleInput(dt);
       if (zeta)  zeta->Update(dt);
       if (theta) {
           theta->Update(dt);
           theta->CheckPressurePlates();
       }
+
+      const int cCollisionSteps = 1;
+      physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+      SyncPhysicsToTransforms();
+  }
+  else {
+      if (theta) { theta->Update(dt); theta->CheckPressurePlates(); };
+      const int cCollisionSteps = 1;
+      physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+      SyncPhysicsToTransforms();
   }
 
   CheckEnemyCollisions();
   UpdateCamera(dt);
   DrawHUD();
-  const int cCollisionSteps = 1;
-  physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
-  SyncPhysicsToTransforms();
+
 }
 
 // Input Tracker
@@ -749,10 +756,16 @@ InputTracker ZetaGame::GatherInputs() {
     if (!kb) return inputs;
 
     // Movement input
-    if (kb->KeyDown(KeyCodes::W)) inputs.moveY += 1.0f;
-    if (kb->KeyDown(KeyCodes::S)) inputs.moveY -= 1.0f;
+    if (kb->KeyDown(KeyCodes::W)) inputs.moveZ += 1.0f;
+    if (kb->KeyDown(KeyCodes::S)) inputs.moveZ -= 1.0f;
     if (kb->KeyDown(KeyCodes::A)) inputs.moveX -= 1.0f;
     if (kb->KeyDown(KeyCodes::D)) inputs.moveX += 1.0f;
+
+    float len = sqrtf(inputs.moveX * inputs.moveX + inputs.moveZ * inputs.moveZ);
+    if (len > 1.0f) {
+        inputs.moveX /= len;
+        inputs.moveZ /= len;
+    }
 
     // Action inputs
     inputs.jump = kb->KeyDown(KeyCodes::SPACE);
