@@ -115,9 +115,13 @@ int main() {
   GameTechRendererInterface& rendererInterface = renderer;
 
   MainMenu menu;
+
+  std::unique_ptr<LobbySession> lobbySession = nullptr;
   std::unique_ptr<TutorialGame> game = nullptr;
   std::unique_ptr<TestGame> testGame = nullptr;
   std::unique_ptr<ZetaGame> zetaGame = nullptr;
+
+  bool lastLocalReady = true;
 
   while (window.UpdateWindow()) {
     float dt = window.GetTimer().GetTimeDeltaSeconds();
