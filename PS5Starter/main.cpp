@@ -204,7 +204,7 @@ int main() {
           if (!zetaGame) {
                 game.reset();
                 testGame.reset();
-                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu.GetMode());
+                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu);
 
                 if (!zetaGame->IsNetworkValid()) {
                       zetaGame.reset(); 
