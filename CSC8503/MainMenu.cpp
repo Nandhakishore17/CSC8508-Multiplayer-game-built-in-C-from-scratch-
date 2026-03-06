@@ -1205,17 +1205,26 @@ void MainMenu::UpdateWaitingRoom(float dt) {
     // Waiting for connection message (placeholder until networking is integrated)
     {
       ImGui::SetWindowFontScale(1.1f);
-      float dotTime = (float)ImGui::GetTime();
-      int dotCount = ((int)(dotTime * 2.0f)) % 4;
-      char waitMsg[64];
-      snprintf(waitMsg, sizeof(waitMsg), "Waiting for player%.*s",
-               dotCount, "...");
-      float mw = ImGui::CalcTextSize(waitMsg).x;
-      ImGui::SetCursorPos(ImVec2(panelW * 0.5f - mw * 0.5f, 90.0f));
-      float alpha = 0.5f + 0.3f * sinf(dotTime * 2.5f);
-      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.6f, 0.6f, 0.7f, alpha));
-      ImGui::Text("%s", waitMsg);
-      ImGui::PopStyleColor();
+      ImGui::SetCursorPos(ImVec2(20.0f, 62.0f));
+      if (!remotePlayerName.empty()) {
+          char nameLabel[128];
+          snprintf(nameLabel, sizeof(nameLabel), "Name: %s", remotePlayerName.c_str());
+          ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.85f, 0.85f, 0.9f, 1.0f));
+          ImGui::Text("%s", nameLabel);
+          ImGui::PopStyleColor();
+      }
+      else {
+          float dotTime = (float)ImGui::GetTime();
+          int dotCount = ((int)(dotTime * 2.0f)) % 4;
+          char waitMsg[64];
+          snprintf(waitMsg, sizeof(waitMsg), "Waiting for player%.*s", dotCount, "...");
+          float mw = ImGui::CalcTextSize(waitMsg).x;
+          ImGui::SetCursorPos(ImVec2(panelW * 0.5f - mw * 0.5f, 90.0f));
+          float alpha = 0.5f + 0.3f * sinf(dotTime * 2.5f);
+          ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.6f, 0.6f, 0.7f, alpha));
+          ImGui::Text("%s", waitMsg);
+          ImGui::PopStyleColor();
+      }
       ImGui::SetWindowFontScale(1.0f);
     }
 
