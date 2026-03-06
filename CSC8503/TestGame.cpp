@@ -1360,7 +1360,7 @@ void TestGame::InitLevel_3() {
              1, {102}, 1, // playerID, powerIDs, signalNums
              NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
   // Locked Door
-  SpawnDoors("Locked_Door", {0, 0, 12.5f}, {20, 5, 0.1f},{0, 90, 0},   // position, scale, rotation
+  SpawnDoors("Locked_Door", {0, 0, 12.5f}, {25, 5, 0.1f},{0, 90, 0},   // position, scale, rotation
              true, true,  // isExit, isRepeatable
              2, {101,102}, 2, // playerID, powerIDs, signalNums
              NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
@@ -1387,9 +1387,7 @@ void TestGame::InitLevel_3() {
   SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {1, 1, 1}, {0, 0, 0},
             NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f),//color
             false);                                      // isStatic
-  SpawnCube("TestCube", {5 ,5.0f, 0}, {1, 1, 1}, {0, 0, 0},
-            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
-            false);   
+  
   //systems signal map
   if (doorSystem)
     doorSystem->BuildSignalMap();
