@@ -12,7 +12,7 @@ namespace settings {
     constexpr float GravityScale = 1.0f;
 
     // Double-jump
-    constexpr int   MaxJumps             = 2;
+    constexpr int   MaxJumps             = 1;
     constexpr float GroundedVelThreshold = 0.05f;
 
     // Visual

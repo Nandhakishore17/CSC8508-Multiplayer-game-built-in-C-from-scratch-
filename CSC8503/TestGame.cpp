@@ -30,6 +30,10 @@
 #include "State.h"
 #include "StateTransition.h"
 
+#ifdef JPH_PLATFORM_BLUE
+#include "Jolt/Core/PlatformBlue.h" 
+#endif
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -493,7 +497,8 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
 
   poolEntity.addComponent<JPH::BodyID>(poolBody->GetID());
 
-  ECS_INFO("Spawned Pool {} at position {},damage {}", poolName, position,damagePerSecond);
+  ECS_INFO("Spawned Pool ", poolName, " at position ", format_as(position),
+           ",damage ", damagePerSecond);
 }
 
 void TestGame::SpawnEnemies() {
@@ -926,7 +931,7 @@ void TestGame::UpdateGame(float dt) {
   accumulator += dt;
 
   while (accumulator >= fixedTimestep) {
-    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator, &jobSystem);
     accumulator -= fixedTimestep;
   }
 

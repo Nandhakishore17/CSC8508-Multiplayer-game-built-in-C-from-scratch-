@@ -22,6 +22,10 @@
 #include <cmath>
 #include <cstdlib>
 
+#ifdef JPH_PLATFORM_BLUE
+#include "Jolt/Core/PlatformBlue.h" 
+#endif
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -601,7 +605,7 @@ void ZetaGame::UpdateGame(float dt) {
   accumulator += dt;
 
   while (accumulator >= fixedTimestep) {
-    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator, &jobSystem);
     accumulator -= fixedTimestep;
   }
 

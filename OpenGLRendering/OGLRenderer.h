@@ -199,9 +199,7 @@ namespace NCL::Rendering {
       gl::Buffer textures = gl::Buffer::uninitialized();
       gl::Buffer materials = gl::Buffer::uninitialized();
       gl::Buffer cameraUniforms = gl::Buffer::uninitialized();
-      gl::Mapping cameraUniformsMapping;
       gl::Buffer instanceData = gl::Buffer::uninitialized();
-      gl::Mapping instanceDataMapping;
       gl::Buffer indirectDraw = gl::Buffer::uninitialized();
       gl::Buffer pointLights = gl::Buffer::uninitialized();
       GLuint vertexEnd = 0;
@@ -239,7 +237,6 @@ namespace NCL::Rendering {
       Vector3 position;
     };
     gl::Buffer debugLines = gl::Buffer::uninitialized();
-    gl::Mapping debugLineMapping;
     gl::Vao debugLineVao = gl::Vao::uninitialized();
     SharedOGLShader debugLineShader;
 #endif

@@ -8,6 +8,7 @@ target_sources(${PROJECT_NAME}
   FILE_SET HEADERS
   FILES
     PhysicsSetup.h
+    Jolt/Core/PlatformBlue.h
   PRIVATE
     PhysicsSetup.cpp
 )
