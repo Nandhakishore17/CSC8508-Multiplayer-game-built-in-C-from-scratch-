@@ -789,7 +789,7 @@ InputTracker ZetaGame::GatherInputs() {
   accumulator += dt;
 
   while (accumulator >= fixedTimestep) {
-    physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator, &jobSystem);
+    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
     accumulator -= fixedTimestep;
   }
 
