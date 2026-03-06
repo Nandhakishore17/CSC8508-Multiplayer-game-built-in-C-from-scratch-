@@ -20,9 +20,12 @@ namespace NCL::CSC8503 {
 
 		void SendReady(bool ready);
 
+		void SendName(const std::string& name);
+
 		bool RemoteIsReady() const { return remoteReady; }
 		bool WantsToStart() const { return startRequested; }
 		bool IsConnected() const;
+		const std::string& GetRemoteName() const { return remoteName; }
 
 		void SetStartCallback(StartCallback cb) { onStart = std::move(cb); }
 
@@ -34,6 +37,10 @@ namespace NCL::CSC8503 {
 		std::unique_ptr<GameClient> client;
 		bool remoteReady = false;
 		bool startRequested = false;
+		std::string remoteName;
 		StartCallback onStart;
+
+		std::string localName;
+		bool clientConnected = false;
 	};
 }

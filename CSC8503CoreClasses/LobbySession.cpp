@@ -9,11 +9,13 @@ LobbySession::LobbySession(bool isHost, int port, const std::string& remoteIP) :
 	if (isHost) {
 		server = std::make_unique<GameServer>(port, 2);
 		server->RegisterPacketHandler(BasicNetworkMessages::Lobby_PlayerReady, this);
+		server->RegisterPacketHandler(BasicNetworkMessages::Lobby_ShareName, this);
 	}
 
 	client = std::make_unique<GameClient>();
 	client->RegisterPacketHandler(BasicNetworkMessages::Lobby_StartGame, this);
 	client->RegisterPacketHandler(BasicNetworkMessages::Lobby_PlayerReady, this);
+	client->RegisterPacketHandler(BasicNetworkMessages::Lobby_ShareName, this);
 
 	const std::string& ip = isHost ? "127.0.0.1" : remoteIP;
 	unsigned int a = 127, b = 0, c = 0, d = 1;
@@ -27,8 +29,19 @@ LobbySession::~LobbySession() {
 }
 
 void LobbySession::Update() {
+	if (host && server) {
+		server->UpdateServer();
+
+		if (!clientConnected && server->GetClientCount() > 0) {
+			clientConnected = true;
+			if (!localName.empty()) {
+				LobbyNamePacket pkt(localName);
+				server->SendGlobalPacket(pkt);
+			}
+		}
+	}
+
 	if (client) client->UpdateClient();
-	if (server) server->UpdateServer();
 }
 
 void LobbySession::SendReady(bool ready) {
@@ -42,18 +55,42 @@ void LobbySession::SendStart() {
 	server->SendGlobalPacket(pkt);
 }
 
+void LobbySession::SendName(const std::string& name) {
+	localName = name;
+
+	if (host && server) {
+		LobbyNamePacket pkt(name);
+
+		server->SendGlobalPacket(pkt);
+	}
+	else if (client) {
+		LobbyNamePacket pkt(name);
+		client->SendPacket(pkt);
+	}
+}
+
 bool LobbySession::IsConnected() const {
 	return client && client->IsConnected();
 }
 
 void LobbySession::ReceivePacket(int type, GamePacket* payload, int source) {
-	if (type == BasicNetworkMessages::Lobby_PlayerReady) {
+	switch (type) {
+	case BasicNetworkMessages::Lobby_PlayerReady:
+	{
 		auto* pkt = static_cast<LobbyReadyPacket*>(payload);
 		remoteReady = pkt->ready;
 		std::cout << "LobbySession: remote ready = " << remoteReady << "\n";
+		break;
 	}
-	else if (type == BasicNetworkMessages::Lobby_StartGame) {
-		std::cout << "LobbySession: received start-game signal\n";
+	case BasicNetworkMessages::Lobby_StartGame:
 		startRequested = true;
+		break;
+	case BasicNetworkMessages::Lobby_ShareName:
+	{
+		auto* pkt = static_cast<LobbyNamePacket*>(payload);
+		remoteName = pkt->name;
+		break;
 	}
+	}
+	
 }
