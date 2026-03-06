@@ -11,6 +11,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include "OGLShader.h"
 #include "OGLTexture.h"
 #include "RendererBase.h"
+#include "components/lights.hpp"
 #include "gl/framebuffer.hpp"
 #include "gl/texture.hpp"
 #include "gl/vao.hpp"
@@ -28,6 +29,7 @@ License: MIT (see LICENSE file at the top of the source tree)
 // includes (e.g. min/max)
 #include "windows.h"
 #endif
+#include <ecs/entity.hpp>
 
 namespace NCL::Rendering {
   class MeshData;
@@ -45,6 +47,9 @@ namespace NCL::Rendering {
     OGLDebugScope(const std::string& scope);
     ~OGLDebugScope();
   };
+
+  constexpr uint32_t SHADOW_MAP_SIZE = 2048;
+  constexpr float SHADOW_MAP_SIZE_F = static_cast<float>(SHADOW_MAP_SIZE);
 
   class Renderer final : public RendererBase,
                          public CSC8503::GameTechRendererInterface {
@@ -105,6 +110,13 @@ namespace NCL::Rendering {
     struct TexFbo {
       gl::Texture texture = gl::Texture::uninitialized();
       gl::Framebuffer fbo = gl::Framebuffer::uninitialized();
+      uint32_t index = ~0u;
+    };
+
+    struct CubeMapFbo {
+      gl::CubeMap cubemap = gl::CubeMap::uninitialized();
+      gl::Framebuffer fbo = gl::Framebuffer::uninitialized();
+      uint32_t index = ~0u;
     };
 
     [[nodiscard]] const TexFbo& getLightCombineBuffer() const {
@@ -124,19 +136,30 @@ namespace NCL::Rendering {
       OGLTexture* skybox;
     };
 
+    struct WrittenData {
+      std::vector<CameraData> cameras{};
+      size_t instances = 0;
+      std::vector<ecs::EntityHandle> pointLights = {};
+      uint32_t cameraDataSize = 0;
+      uint32_t instanceDataOffset = 0;
+      uint32_t instanceDataSize = 0;
+      uint32_t pointLightDataOffset = 0;
+      uint32_t pointLightDataSize = 0;
+      size_t shadowMatrices = 0;
+      uint32_t shadowMatrixDataOffset = 0;
+      uint32_t shadowMatrixDataSize = 0;
+    };
+
     enum class Stage : uint8_t { Deferred, Transparent };
 
-    std::vector<CameraData> writeCameraData();
-    size_t writeInstanceData();
-    void cullMeshes(Stage, uint32_t instanceCount);
-    void drawDeferred(std::vector<CameraData>& cameraViewports,
-                      size_t instanceCount);
-    void drawLights(std::vector<CameraData>& cameraViewports);
-    void drawPointLights(std::vector<CameraData>& cameraViewports);
+    WrittenData writeFrameData();
+    void drawDeferred(const WrittenData& data);
+    void drawLights(const WrittenData& data);
+    void drawPointLights(const WrittenData& data);
 
     void combineLights();
 
-    void drawSkybox(const std::vector<CameraData>& cameraViewports);
+    void drawSkybox(const WrittenData& data);
 
     void postProcess();
 
@@ -149,6 +172,7 @@ namespace NCL::Rendering {
       recreateLightBuffer();
       recreateLightCombineBuffer();
     }
+
     void recreateGBuffer();
     void recreateLightBuffer();
     void recreateLightCombineBuffer();
@@ -189,7 +213,8 @@ namespace NCL::Rendering {
       NCL::Maths::Vector3 position;
       float radius;
       NCL::Maths::Vector3 color;
-      float intensity;
+      uint32_t shadowMatrixIndex;
+      uint32_t shadowMapIndex;
     };
 
     struct Buffers {
@@ -198,10 +223,8 @@ namespace NCL::Rendering {
       gl::Buffer meshData = gl::Buffer::uninitialized();
       gl::Buffer textures = gl::Buffer::uninitialized();
       gl::Buffer materials = gl::Buffer::uninitialized();
-      gl::Buffer cameraUniforms = gl::Buffer::uninitialized();
-      gl::Buffer instanceData = gl::Buffer::uninitialized();
       gl::Buffer indirectDraw = gl::Buffer::uninitialized();
-      gl::Buffer pointLights = gl::Buffer::uninitialized();
+      gl::Buffer frameData = gl::Buffer::uninitialized();
       GLuint vertexEnd = 0;
       GLuint indexEnd = 0;
       GLuint meshDataEnd = 0;
@@ -224,12 +247,14 @@ namespace NCL::Rendering {
     gl::Vao blankVao = gl::Vao::uninitialized();
 
     std::shared_ptr<OGLShader> defaultShader;
+    gl::Program pointLightCullShader{};
+    std::shared_ptr<OGLShader> pointLightShadowShader;
     std::shared_ptr<OGLShader> pointLightShader;
     std::shared_ptr<OGLShader> lightCombineShader;
     std::shared_ptr<OGLShader> skyboxShader;
     gl::Program cullComputeShader{};
 
-    size_t sizePerCamera;
+    std::unordered_map<ecs::EntityHandle, CubeMapFbo> shadowMaps{};
 
 #ifndef NDEBUG
     struct DebugLine {
