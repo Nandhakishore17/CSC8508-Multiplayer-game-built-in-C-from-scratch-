@@ -67,6 +67,8 @@ int main() {
   JPH::PhysicsSystem* joltPhysics = NCL::Physics::CreatePhysicsSystem(
       {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
 
+  NetworkBase::Initialise();
+
   NCL::Scene scene{};
 
   NCL::Rendering::RendererResourceInfo rendererInfo{
@@ -225,17 +227,18 @@ int main() {
       menu.UpdateSelectCharacter(dt);
     } else if (state == GameState::WaitingRoom) {
         if (!lobbySession) {
-            NetworkBase::Initialise();
             bool isHost = (menu.GetNetworkRole() == NetworkRole::Host);
             lastLocalReady = false;
             const int lobbyPort = menu.GetHostPort() + 1;
             lobbySession = std::make_unique<LobbySession>(isHost, lobbyPort, "127.0.0.1");
+            lobbySession->SendName(menu.GetPlayerName());
         }
 
         if (lobbySession) {
             lobbySession->Update();
 
             menu.SetRemoteReady(lobbySession->RemoteIsReady());
+            menu.SetRemoteName(lobbySession->GetRemoteName());
 
             if (menu.IsLocalReady() != lastLocalReady) {
                 lastLocalReady = menu.IsLocalReady();
@@ -256,8 +259,6 @@ int main() {
                     && menu.IsLocalReady()
                     && lobbySession->RemoteIsReady())) {
                 lobbySession.reset();
-                NetworkBase::Destroy();
-                NetworkBase::Initialise();
                 menu.SetToPlay();
             }
         } else {
@@ -318,6 +319,8 @@ int main() {
     renderer.Render();
     Debug::UpdateRenderables(dt);
   }
+
+  NetworkBase::Destroy();
 
   NCL_DEBUG("Shutting Down");
 

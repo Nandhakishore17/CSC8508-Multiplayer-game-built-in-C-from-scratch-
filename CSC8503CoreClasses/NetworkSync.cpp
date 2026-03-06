@@ -524,7 +524,6 @@ void NetCodeSession::CloseNetworking() {
 	}
 	Gclient.ClientDisconnect();
 
-	NetworkBase::Destroy();
 }
 
 	
