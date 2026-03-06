@@ -57,12 +57,19 @@ bool GameClientWrapper::AttemptConnection(std::string charIP) {
 
 bool GameClientWrapper::AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
 	//bool success = client.Connect(127, 0, 0, 1, port, 5000);
-	bool success = client.Connect(a, b, c, d, port, 5000);
+	constexpr int maxRetries = 10;
+	constexpr int retryDelayMs = 1000; // wait 1 s between attempts
 
-	if (!success) {
-		std::cout << "ClientWrapper: Failure to connect - either no server or connection timedout";
+	for (int attempt = 0; attempt < maxRetries; ++attempt) {
+		bool success = client.Connect(a, b, c, d, port, retryDelayMs);
+		if (success) {
+			return true;
+		}
+		std::cout << "CLIENT: Attempt " << (attempt + 1) << "/" << maxRetries
+			<< " failed, retrying...\n";
 	}
-	return success;
+	std::cout << "CLIENT: All connection attempts exhausted.\n";
+	return false;
 }
 
 void GameClientWrapper::Update() {

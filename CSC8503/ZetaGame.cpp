@@ -91,13 +91,16 @@ void ZetaGame::SyncPhysicsToTransforms() {
 ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics, MainMenu& menuRef)
     : scene(scene), renderer(inRenderer), physics(inPhysics), menu(menuRef) {
-    InitialiseAssets();
 
     srand(static_cast<unsigned>(time(nullptr)));
-    this->mode = menuRef.GetNetworkRole(); // Initialize mode from menu
+    this->mode = menuRef.GetNetworkRole(); // Initialize mode from 
+    this->characterChoice = menuRef.GetCharacterChoice();
+    this->playerName = menuRef.GetPlayerName();
+    InitialiseAssets();
 
     if (mode == NetworkRole::Host) {
         netcode = new NetCodeSession(scene,true,inPhysics);
+        netcode->SetPlayerCharacters(zeta.get(), theta.get());
         netcode->SetPort(menu.GetHostPort());
         netcode->SetupNetworking();
     }
@@ -208,6 +211,7 @@ void ZetaGame::InitialiseAssets() {
   cubeMesh = renderer.LoadMesh("cube.msh");
   capsuleMesh = renderer.LoadMesh("capsule.msh");
   sphereMesh = renderer.LoadMesh("sphere.msh");
+  renderer.setSphereMesh(sphereMesh);
   basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
   InitWorld();
 }
@@ -283,11 +287,6 @@ void ZetaGame::InitWorld() {
   else {
       theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
       activeCharacter = theta.get();
-  }
-
-  // Tell the host's NetCodeSession which character to drive from client packets
-  if (mode == NetworkRole::Host && netcode) {
-      netcode->SetPlayerCharacters(zeta.get(), theta.get());
   }
 
   // World objects
@@ -747,9 +746,7 @@ void ZetaGame::UpdateGame(float dt) {
   }
   else {
       if (theta) { theta->Update(dt); theta->CheckPressurePlates(); };
-      const int cCollisionSteps = 1;
-      physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
-      SyncPhysicsToTransforms();
+      
   }
 
   CheckEnemyCollisions();
