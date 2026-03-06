@@ -33,8 +33,6 @@ void DoorSystem::OnSignal(const PuzzleSignalEvent& e) {
   for (auto entity : it->second) {
     auto& door = registry.get<DoorComponent>(entity);
 
-    // 根据事件传来的“激活”或“断开”状态来处理
-    // 假设 e.active 表示信号是开启还是关闭
     if (e.active) {
       door.linkedSignalIDs.insert(e.signalID);
       ECS_INFO("Signal {} Added to Door {}", e.signalID, (int)entity);
@@ -76,8 +74,16 @@ void DoorSystem::Update(float dt) {
       break;
 
     case DoorState::Active:
+      if (door.isrepeatable && !door.hasPower) {
+        door.state = DoorState::Inactive;
+        BI.SetIsSensor(bodyID, false);
+        doorColor.color =
+            NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f);
+        ECS_INFO("Door {} Closed (Power Lost)", (int)entity);
+        break;
+      }
       BI.SetIsSensor(bodyID, true);
-      doorColor.color = NCL::Maths::Vector4(0.2f, 0.6f, 1.0f, 1.0f); // same as player when active
+      doorColor.color = NCL::Maths::Vector4(0.2f, 0.6f, 1.0f, 1.0f); // same as player when active 
         if (door.isExitDoor) {
           // Door position
           Vector3 doorPos = Doortransform.getGlobal().GetColumn(3);

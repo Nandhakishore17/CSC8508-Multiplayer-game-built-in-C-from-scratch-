@@ -64,4 +64,8 @@ __cmake_systeminformation/
 !*.glsl
 /Physics/Jolt/Core
 
+Physics/Jolt/Core/PlatformBlue.h
+
+
 **/PlatformBlue.*
+

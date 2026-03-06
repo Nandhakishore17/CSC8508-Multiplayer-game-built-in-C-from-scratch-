@@ -277,7 +277,7 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics,state);
       }
       testGame->UpdateGame(dt);
     } else {
