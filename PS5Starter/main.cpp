@@ -135,32 +135,6 @@ int main() {
       break;
     }
 
-    // ESC toggles pause when in gameplay
-    /*if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
-      if (state == GameState::TestMode || state == GameState::GraphicDesign ||
-          state == GameState::CharacterDesign ||
-          state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
-          state == GameState::TestLevel3) {
-        menu.TogglePause(state); 
-      } else if (state == GameState::Playing) {
-        menu.TogglePause(GameState::Playing);
-      } else if (state == GameState::Paused) {
-        menu.TogglePause(GameState::Paused);
-      } else if (state == GameState::TestLevelSelect) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::ModeSelect) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::MultiplayerLobby) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::TypeName) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::SelectCharacter) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::WaitingRoom) {
-        menu.ReturnToMainMenu();
-      }
-    }*/
-
     if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
         switch (state) {
         case GameState::Playing:
