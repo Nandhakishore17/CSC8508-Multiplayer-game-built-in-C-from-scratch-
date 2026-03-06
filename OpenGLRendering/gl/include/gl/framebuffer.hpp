@@ -73,6 +73,11 @@ namespace gl {
       glNamedFramebufferTexture(m_id, attachment, textureId, level);
     }
 
+    void attachTexture(GLenum attachment, const CubeMap& cubemap,
+                       GLint level = 0) const {
+      glNamedFramebufferTexture(m_id, attachment, cubemap.id(), level);
+    }
+
     void attachTextureLayer(GLenum attachment, const gl::Texture& texture,
                             GLint level, GLint layer) const {
       glNamedFramebufferTextureLayer(m_id, attachment, texture.id(), level,

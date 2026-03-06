@@ -6,9 +6,6 @@ add_library(NCL::Physics ALIAS ${PROJECT_NAME})
 target_sources(${PROJECT_NAME}
   PUBLIC
   FILE_SET HEADERS
-  FILES
-    PhysicsSetup.h
-    Jolt/Core/PlatformBlue.h
   PRIVATE
     PhysicsSetup.cpp
 )

@@ -15,18 +15,20 @@ struct InstanceData {
   vec3 position;
   float radius;
   vec3 color;
-  float intensity;
+  uint shadowCameraIndex;
+  uint shadowMapIndex;
 };
 
-layout(std430, binding = 0) readonly buffer IData {
+layout(std430, binding = POINT_LIGHT_BIND_POINT) readonly buffer IData {
   InstanceData instances[];
 } idata;
 
 layout(location = 0) out V2F {
+  vec3 fragPos;
   flat vec3 lightPos;
   flat float lightRadius;
   flat vec3 color;
-  flat float lightIntensity;
+  flat uint shadowMapIndex;
 } v2f;
 
 void main() {
@@ -35,10 +37,13 @@ void main() {
   vec3 scaledPosition = position * instance.radius;
   vec4 worldPosition = vec4(instance.position + scaledPosition, 1.f);
 
+  Camera cam = getCamera();
+
   gl_Position = cam.viewProjectionMatrix * worldPosition;
 
+  v2f.fragPos = worldPosition.xyz;
   v2f.lightPos = instance.position;
   v2f.lightRadius = instance.radius;
   v2f.color = instance.color;
-  v2f.lightIntensity = instance.intensity;
+  v2f.shadowMapIndex = instance.shadowMapIndex;
 }

@@ -5,28 +5,25 @@
 #include "glsl/maths.glsl"
 #include "glsl/lighting/common.glsl"
 #include "glsl/camMats.glsl"
+#include "glsl/gBuffersTextures.glsl"
 
 layout(location = 0) in V2F {
+  vec3 fragPos;
   flat vec3 lightPos;
   flat float lightRadius;
   flat vec3 color;
-  flat float lightIntensity;
+  flat uint shadowMapIndex;
 } v2f;
 
-layout(std430, binding = 1) readonly buffer Textures {
-  uvec2 t[];
-} textures;
+layout(std430, binding = TEXTURE_BIND_POINT) readonly buffer Textures {
+  uvec2 textures[];
+};
 
 layout(location = 0) out vec4 diffuse;
 layout(location = 1) out vec4 specular;
 
-layout(binding = 0) uniform sampler2D albedoTexture;
-layout(binding = 1) uniform sampler2D normalTexture;
-layout(binding = 2) uniform sampler2D emissiveAoTexture;
-layout(binding = 3) uniform sampler2D metallicRoughnessTexture;
-layout(binding = 4) uniform sampler2D depthTexture;
-
 void main() {
+  Camera cam = getCamera();
   vec2 uv = gl_FragCoord.xy / cam.viewportSize;
 
   vec4 albedoSample = texture(albedoTexture, uv);
@@ -49,7 +46,10 @@ void main() {
     discard;
   }
 
-  vec3 radiance = v2f.color * v2f.lightIntensity * atten;
+  samplerCube shadowMap = samplerCube(textures[v2f.shadowMapIndex]);
+  float closestDepth = texture(shadowMap, toLight).r;
+
+  vec3 radiance = v2f.color * atten;
 
   vec3 normal = normalize(normalSample);
 
@@ -76,6 +76,14 @@ void main() {
   vec3 specularBRDF = numerator / denominator;
 
   float NdotL = max(dot(normal, incident), 0.0);
+
+  closestDepth *= v2f.lightRadius;
+  float currentDepth = length(toLight);
+
+  float bias = 0.05;
+  float shadow = currentDepth - bias < closestDepth ? 1.0 : 0.0;
+
+  radiance *= shadow;
 
   specular = vec4(specularBRDF * radiance * NdotL, 1.0);
 

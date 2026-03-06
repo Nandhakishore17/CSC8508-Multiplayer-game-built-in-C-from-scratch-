@@ -11,6 +11,8 @@
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_win32.h"
 
+#include "../Assets/Shaders/glsl/bindings.h"
+
 namespace {
   template <typename... Ts> struct overloaded : Ts... {
     using Ts::operator()...;
@@ -35,16 +37,22 @@ namespace NCL::Rendering {
           transform.recalculateGlobalTransform();
         });
 
-    auto cameraViewports = writeCameraData();
-    size_t instanceCount = writeInstanceData();
+    buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE,
+                              TEXTURE_BIND_POINT);
+    buffers.meshData.bindBase(gl::Buffer::StorageTarget::STORAGE,
+                              MESH_DATA_BIND_POINT);
+    buffers.materials.bindBase(gl::Buffer::StorageTarget::STORAGE,
+                               MATERIAL_BIND_POINT);
 
-    drawDeferred(cameraViewports, instanceCount);
+    auto data = writeFrameData();
 
-    drawLights(cameraViewports);
+    drawDeferred(data);
+
+    drawLights(data);
 
     combineLights();
 
-    drawSkybox(cameraViewports);
+    drawSkybox(data);
 
     postProcess();
 
@@ -61,14 +69,17 @@ namespace NCL::Rendering {
     ::SwapBuffers(deviceContext);
   }
 
-  std::vector<Renderer::CameraData> Renderer::writeCameraData() {
-    std::vector<components::Camera::Uniforms> cameraUniforms;
-    std::vector<CameraData> cameraViewports;
+  Renderer::WrittenData Renderer::writeFrameData() {
+    WrittenData data{};
 
-    for (auto [entity, transform, camera] :
-         activeScene
-             .view<components::Transform, components::PerspectiveCameraZO>()
-             .each()) {
+    std::vector<components::Camera::Uniforms> cameraUniforms;
+
+    auto cameraView =
+        activeScene
+            .view<components::Transform, components::PerspectiveCameraZO>();
+    cameraUniforms.reserve(cameraView.size_hint());
+
+    for (auto [entity, transform, camera] : cameraView.each()) {
       Matrix4 invView = transform.getGlobal();
       Matrix4 view = Matrix::Inverse(invView);
 
@@ -101,7 +112,7 @@ namespace NCL::Rendering {
       auto offset = toPixels(camera.getViewport().offset);
       auto size = toPixels(camera.getViewport().size);
 
-      cameraViewports.push_back(CameraData{
+      data.cameras.push_back(CameraData{
           .offset = offset,
           .size = size,
           .skybox = std::bit_cast<OGLTexture*>(camera.getSkybox().get()),
@@ -114,46 +125,121 @@ namespace NCL::Rendering {
           .invProjectionMatrix = invProjection,
           .invViewMatrix = invView,
           .invViewProjectionMatrix = invViewProjection,
-          .resolution =
+          .viewportSize =
               Vector2(static_cast<float>(size.x), static_cast<float>(size.y)),
       });
     }
 
-    auto requiredCameraBufferSize = cameraUniforms.size() * sizePerCamera;
-    if (buffers.cameraUniforms.size() < requiredCameraBufferSize) {
-      buffers.cameraUniforms.reallocate(requiredCameraBufferSize);
+    auto pointLightView =
+        activeScene.view<components::Transform, components::PointLight>();
+
+    std::vector<Matrix4> shadowMatrices{};
+    shadowMatrices.reserve(pointLightView.size_hint() * 6);
+    std::vector<PointLightData> pointLights{};
+    pointLights.reserve(pointLightView.size_hint());
+    data.pointLights.reserve(pointLightView.size_hint());
+
+    uint32_t shadowMatrixIndex = 0;
+    for (const auto& [eId, transform, pointLight] : pointLightView.each()) {
+      auto& globalTransform = transform.getGlobal();
+      auto posCol = globalTransform.GetColumn(3);
+
+      PointLightData plData{
+          .position = {posCol.x, posCol.y, posCol.z},
+          .radius = pointLight.radius,
+          .color = pointLight.color * pointLight.intensity,
+          .shadowMatrixIndex = shadowMatrixIndex,
+      };
+      shadowMatrixIndex += 6;
+
+      Vector3 position = plData.position;
+
+      constexpr std::array<Vector3, 6> directions = {
+          Vector3{1.0f, 0.0f, 0.0f}, {-1.0f, 0.0f, 0.0f}, {0.0, 1.0, 0.0},
+          {0.0, -1.0, 0.0},          {0.0, 0.0, 1.0},     {0.0, 0.0, -1.0},
+      };
+
+      Matrix4 projection =
+          Matrix::PerspectiveLH_ZO(.1f, pointLight.radius, 1.f, 90.f);
+      projection[0][0] *= -1.f;
+      projection[1][1] *= -1.f;
+
+      for (size_t i = 0; i < directions.size(); ++i) {
+        auto& dir = directions[i];
+        Matrix4 view =
+            Matrix::View(position, position + dir,
+                         i == 2 || i == 3 ? Vector3{0.0, 0.0, 1.0}
+                                          : Vector3{0.0f, 1.0f, 0.0f});
+
+        Matrix4 viewProjection = projection * view;
+
+        shadowMatrices.push_back(viewProjection);
+      }
+
+      data.pointLights.push_back(eId);
+
+      if (!shadowMaps.contains(eId)) {
+        CubeMapFbo shadowMap{};
+        shadowMap.cubemap.init();
+        shadowMap.cubemap.storage(1, GL_DEPTH_COMPONENT24,
+                                  {SHADOW_MAP_SIZE, SHADOW_MAP_SIZE});
+        shadowMap.cubemap.setParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        shadowMap.cubemap.setParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+        shadowMap.fbo.init();
+        shadowMap.fbo.attachTexture(GL_DEPTH_ATTACHMENT, shadowMap.cubemap);
+        shadowMap.fbo.drawBuffers(GL_NONE);
+
+        shadowMap.cubemap.createHandle().use();
+        gl::RawTextureHandle handle = shadowMap.cubemap.rawHandle();
+
+        if (buffers.textureEnd + sizeof(handle) > buffers.textures.size()) {
+          buffers.textures.reallocate(
+              buffers.textures.size() + (sizeof(handle) * 10), true);
+        }
+
+        gl::Buffer stagingBuffer(sizeof(handle), &handle);
+        stagingBuffer.copyTo(buffers.textures, 0, buffers.textureEnd,
+                             sizeof(handle));
+
+        shadowMap.index = nextTextureIndex++;
+        OGL_DEBUG("Created shadow map for point light with index {}, handle {}",
+                  shadowMap.index, handle);
+        buffers.textureEnd += sizeof(handle);
+
+        shadowMaps[eId] = std::move(shadowMap);
+      }
+
+      plData.shadowMapIndex = shadowMaps[eId].index;
+
+      pointLights.push_back(plData);
     }
 
-    for (size_t i = 0; i < cameraUniforms.size(); ++i) {
-      buffers.cameraUniforms.getMapping()->write(
-          &cameraUniforms[i], sizeof(components::Camera::Uniforms),
-          i * sizePerCamera);
-    }
-    buffers.cameraUniforms.flush(requiredCameraBufferSize);
+    data.cameraDataSize =
+        cameraUniforms.size() * sizeof(components::Camera::Uniforms);
 
-    glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
+    data.pointLightDataSize = pointLights.size() * sizeof(PointLightData);
 
-    return cameraViewports;
-  }
+    data.instanceDataOffset = gl::Buffer::roundToAlignment(
+        data.cameraDataSize, gl::UNIFORM_BUFFER_OFFSET_ALIGNMENT);
 
-  size_t Renderer::writeInstanceData() {
     auto view = activeScene.view<components::Transform, Mesh>();
 
     std::vector<InstanceData> instanceData;
     instanceData.reserve(view.size_hint());
 
-    InstanceData data{};
+    InstanceData iData{};
 
     for (const auto& [eId, transform, mesh] : view.each()) {
       ecs::Entity entity{eId, activeScene.getEcs()};
 
-      data.modelMatrix = transform.getGlobal();
+      iData.modelMatrix = transform.getGlobal();
 
       if (entity.hasAllComponents<components::Color>()) {
         const auto& color = entity.getComponents<components::Color>().color;
-        data.color = color;
+        iData.color = color;
       } else {
-        data.color = Vector4{1.0f, 1.0f, 1.0f, 1.0f};
+        iData.color = Vector4{1.0f, 1.0f, 1.0f, 1.0f};
       }
 
       auto material = entity.tryGetComponents<components::Material>();
@@ -168,59 +254,118 @@ namespace NCL::Rendering {
         OGL_TRACE("Drawing submesh (start={}, count={})", submesh.start,
                   submesh.count);
 
-        data.meshIndex = submesh.index;
+        iData.meshIndex = submesh.index;
 
         if (material != nullptr) {
-          data.materialIndex = material->indices[i];
+          iData.materialIndex = material->indices[i];
         } else {
-          data.materialIndex = ~0u;
+          iData.materialIndex = ~0u;
         }
 
-        instanceData.push_back(data);
+        instanceData.push_back(iData);
       }
     }
 
-    if (instanceData.empty())
-      return 0;
+    data.instances = instanceData.size();
+    data.instanceDataSize = instanceData.size() * sizeof(InstanceData);
+    data.pointLightDataOffset = gl::Buffer::roundToAlignment(
+        data.instanceDataOffset + data.instanceDataSize,
+        gl::UNIFORM_BUFFER_OFFSET_ALIGNMENT);
 
-    auto instanceDataSize = instanceData.size() * sizeof(InstanceData);
+    data.shadowMatrices = shadowMatrices.size();
+    data.shadowMatrixDataSize = shadowMatrices.size() * sizeof(Matrix4);
+    data.shadowMatrixDataOffset = gl::Buffer::roundToAlignment(
+        data.pointLightDataOffset + data.pointLightDataSize,
+        gl::UNIFORM_BUFFER_OFFSET_ALIGNMENT);
 
-    if (buffers.instanceData.size() < instanceDataSize) {
-      buffers.instanceData.reallocate(instanceDataSize);
-      meshVao.bindVertexBuffer(1, buffers.instanceData.id(), 0,
-                               sizeof(InstanceData));
+    uint32_t totalDataSize =
+        data.shadowMatrixDataSize + data.shadowMatrixDataOffset;
+
+    if (buffers.frameData.size() < totalDataSize) {
+      buffers.frameData.reallocate(totalDataSize);
     }
 
-    buffers.instanceData.getMapping()->write(instanceData.data(),
-                                             instanceDataSize);
-    buffers.instanceData.flush(instanceDataSize);
+    const gl::Mapping& frameDataPtr = buffers.frameData.getMapping().value();
+    components::Camera::Uniforms* cameraMapping =
+        frameDataPtr.as<components::Camera::Uniforms>();
+    InstanceData* instanceMapping =
+        frameDataPtr.as<InstanceData>(data.instanceDataOffset);
+    PointLightData* pointLightMapping =
+        frameDataPtr.as<PointLightData>(data.pointLightDataOffset);
+    Matrix4* shadowMatrixMapping =
+        frameDataPtr.as<Matrix4>(data.shadowMatrixDataOffset);
+
+    memcpy(cameraMapping, cameraUniforms.data(), data.cameraDataSize);
+    memcpy(instanceMapping, instanceData.data(), data.instanceDataSize);
+    memcpy(pointLightMapping, pointLights.data(), data.pointLightDataSize);
+    memcpy(shadowMatrixMapping, shadowMatrices.data(),
+           data.shadowMatrixDataSize);
+
+    buffers.frameData.flush(buffers.frameData.size());
 
     glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
 
-    return instanceData.size();
-  }
+    if (!cameraUniforms.empty()) {
+      buffers.frameData.bindRange(gl::Buffer::StorageTarget::STORAGE,
+                                  CAMERA_BIND_POINT, 0, data.cameraDataSize);
+    }
+    if (data.instances > 0) {
+      buffers.frameData.bindRange(gl::Buffer::StorageTarget::STORAGE,
+                                  INSTANCE_BIND_POINT, data.instanceDataOffset,
+                                  data.instanceDataOffset);
+    }
+    if (!data.pointLights.empty()) {
+      buffers.frameData.bindRange(
+          gl::Buffer::StorageTarget::STORAGE, POINT_LIGHT_BIND_POINT,
+          data.pointLightDataOffset, data.pointLightDataSize);
+    }
+    if (!shadowMatrices.empty()) {
+      buffers.frameData.bindRange(
+          gl::Buffer::StorageTarget::STORAGE, SHADOW_MATRIX_BIND_POINT,
+          data.shadowMatrixDataOffset, data.shadowMatrixDataSize);
+    }
 
-  void Renderer::cullMeshes(Stage, uint32_t instanceCount) {
+    meshVao.bindVertexBuffer(1, buffers.frameData.id(), data.instanceDataOffset,
+                             sizeof(InstanceData));
+
+    uint32_t drawCommandCount = cameraUniforms.size() * data.instances;
+    drawCommandCount += data.pointLights.size() * data.instances;
+    uint32_t drawCommandBufferSize =
+        drawCommandCount * sizeof(gl::DrawElementsIndirectCommand);
+
+    if (buffers.indirectDraw.size() < drawCommandBufferSize) {
+      buffers.indirectDraw.reallocate(drawCommandBufferSize);
+    }
+
+    buffers.indirectDraw.bindBase(gl::Buffer::StorageTarget::STORAGE,
+                                  INDIRECT_DRAW_BIND_POINT);
+
     cullComputeShader.bind();
     OGLShader::setActiveProgram(cullComputeShader.id());
 
-    size_t drawDataSize =
-        instanceCount * sizeof(gl::DrawElementsIndirectCommand);
-    if (buffers.indirectDraw.size() < drawDataSize) {
-      buffers.indirectDraw.reallocate(drawDataSize);
-    }
+    glUniform1ui(0, cameraUniforms.size());
+    glUniform1ui(1, data.instances);
 
-    buffers.instanceData.bindBase(gl::Buffer::StorageTarget::STORAGE, 0);
-    buffers.meshData.bindBase(gl::Buffer::StorageTarget::STORAGE, 1);
-    buffers.indirectDraw.bindBase(gl::Buffer::StorageTarget::STORAGE, 2);
+    cullComputeShader.dispatchCompute(cameraUniforms.size() / 10 + 1,
+                                      data.instances / 64 + 1, 1);
 
-    cullComputeShader.dispatchCompute(instanceCount, 1, 1);
+    pointLightCullShader.bind();
+    OGLShader::setActiveProgram(pointLightCullShader.id());
+
+    glUniform1ui(0, data.pointLights.size());
+    glUniform1ui(1, data.instances);
+    glUniform1ui(2, cameraUniforms.size() * data.instances);
+
+    pointLightCullShader.dispatchCompute(data.pointLights.size() / 10 + 1,
+                                         data.instances / 64 + 1, 1);
 
     glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
+    buffers.indirectDraw.bind(gl::Buffer::BasicTarget::DRAW_INDIRECT);
+
+    return data;
   }
 
-  void Renderer::drawDeferred(std::vector<CameraData>& cameraViewports,
-                              size_t instanceCount) {
+  void Renderer::drawDeferred(const WrittenData& data) {
     constexpr std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
     constexpr std::array<float, 3> clearNormal = {0.0f, 0.0f, 0.0f};
     constexpr std::array<float, 4> clearEmissionAo = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -240,98 +385,79 @@ namespace NCL::Rendering {
     glCullFace(GL_BACK);
     glFrontFace(GL_CCW);
 
-    if (instanceCount == 0) {
+    if (data.instances == 0) {
+      return;
+    }
+
+    if (data.cameras.empty()) {
       return;
     }
 
     gBuffer.fbo.bind();
 
     meshVao.bind();
-    buffers.instanceData.bindBase(gl::Buffer::StorageTarget::STORAGE, 0);
-    buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE, 1);
-    buffers.materials.bindBase(gl::Buffer::StorageTarget::STORAGE, 2);
-    buffers.indirectDraw.bind(gl::Buffer::BasicTarget::DRAW_INDIRECT);
 
-    for (size_t i = 0; i < cameraViewports.size(); ++i) {
-      buffers.cameraUniforms.bindRange(gl::Buffer::StorageTarget::UNIFORM, 0,
-                                       i * sizePerCamera,
-                                       sizeof(components::Camera::Uniforms));
+    defaultShader->bind();
 
-      cullMeshes(Stage::Deferred, instanceCount);
+    size_t indirectDrawStride =
+        data.instances * sizeof(gl::DrawElementsIndirectCommand);
 
-      defaultShader->bind();
-      buffers.cameraUniforms.bindRange(gl::Buffer::StorageTarget::UNIFORM, 0,
-                                       i * sizePerCamera,
-                                       sizeof(components::Camera::Uniforms));
-      buffers.instanceData.bindBase(gl::Buffer::StorageTarget::STORAGE, 0);
-      buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE, 1);
-      buffers.materials.bindBase(gl::Buffer::StorageTarget::STORAGE, 2);
+    size_t indirectDrawOffset = 0;
+    for (size_t i = 0; i < data.cameras.size(); ++i) {
+      // Set camera index
+      glUniform1ui(0, i);
 
-      auto& viewport = cameraViewports[i];
+      auto& viewport = data.cameras[i];
       glViewport(viewport.offset.x, viewport.offset.y, viewport.size.x,
                  viewport.size.y);
       glScissor(viewport.offset.x, viewport.offset.y, viewport.size.x,
                 viewport.size.y);
 
-      glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, nullptr,
-                                  static_cast<GLsizei>(instanceCount), 0);
+      glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT,
+                                  (void*)indirectDrawOffset,
+                                  static_cast<GLsizei>(data.instances), 0);
+      indirectDrawOffset += indirectDrawStride;
     }
+
+    gBuffer.albedo.bind(ALBEDO_BIND_POINT);
+    gBuffer.normal.bind(NORMAL_BIND_POINT);
+    gBuffer.emissionAo.bind(EMISSION_AO_BIND_POINT);
+    gBuffer.metallicRoughness.bind(METALLIC_ROUGHNESS_BIND_POINT);
+    gBuffer.depth.bind(DEPTH_BIND_POINT);
   }
 
-  void Renderer::drawLights(std::vector<CameraData>& cameraViewports) {
-    drawPointLights(cameraViewports);
-  }
+  void Renderer::drawLights(const WrittenData& data) { drawPointLights(data); }
 
-  void Renderer::drawPointLights(std::vector<CameraData>& cameraViewports) {
-    gBuffer.albedo.bind(0);
-    gBuffer.normal.bind(1);
-    gBuffer.emissionAo.bind(2);
-    gBuffer.metallicRoughness.bind(3);
-    gBuffer.depth.bind(4);
-
+  void Renderer::drawPointLights(const WrittenData& data) {
     auto view =
         activeScene.view<components::Transform, components::PointLight>();
 
-    std::vector<PointLightData> pointLights{};
-    pointLights.reserve(view.size_hint());
-
-    for (const auto& [eId, transform, pointLight] : view.each()) {
-      auto& globalTransform = transform.getGlobal();
-      auto posCol = globalTransform.GetColumn(3);
-
-      PointLightData data{
-          .position = {posCol.x, posCol.y, posCol.z},
-          .radius = pointLight.radius,
-          .color = pointLight.color,
-          .intensity = pointLight.intensity,
-      };
-
-      pointLights.push_back(data);
-    }
-
-    if (pointLights.empty()) {
+    if (data.pointLights.empty()) {
       return;
     }
 
-    size_t pointLightDataSize = pointLights.size() * sizeof(PointLightData);
-    if (buffers.pointLights.size() < pointLightDataSize) {
-      buffers.pointLights.reallocate(pointLightDataSize);
+    pointLightShadowShader->bind();
+    size_t offsetPerLight =
+        data.instances * sizeof(gl::DrawElementsIndirectCommand);
+    size_t cameraOffset = data.cameras.size() * offsetPerLight;
+    glViewport(0, 0, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+    glScissor(0, 0, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+    for (size_t i = 0; i < data.pointLights.size(); ++i) {
+      size_t offset = cameraOffset + i * offsetPerLight;
+      auto& sm = shadowMaps[data.pointLights[i]];
+      sm.fbo.bind();
+      constexpr float clearDepth = 1.0f;
+      sm.fbo.clear(GL_DEPTH, 0, &clearDepth);
+      glUniform1ui(1, i);
+
+      glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, (void*)offset,
+                                  static_cast<GLsizei>(data.instances), 0);
     }
 
-    gl::Buffer stagingBuffer{static_cast<GLuint>(pointLightDataSize),
-                             pointLights.data()};
-
-    stagingBuffer.copyTo(buffers.pointLights, 0, 0, stagingBuffer.size());
-
-    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-
-    meshVao.bind();
     lightBuffer.fbo.bind();
     constexpr std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
     lightBuffer.fbo.clear(GL_COLOR, 0, clearColor.data());
     lightBuffer.fbo.clear(GL_COLOR, 1, clearColor.data());
-    buffers.pointLights.bindBase(gl::Buffer::StorageTarget::STORAGE, 0);
-    buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE, 1);
     pointLightShader->bind();
 
     auto& submesh = meshes.sphere.subMeshes[0];
@@ -343,12 +469,9 @@ namespace NCL::Rendering {
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE);
 
-    for (size_t i = 0; i < cameraViewports.size(); ++i) {
-      buffers.cameraUniforms.bindRange(gl::Buffer::StorageTarget::UNIFORM, 0,
-                                       i * sizePerCamera,
-                                       sizeof(components::Camera::Uniforms));
-
-      auto& viewport = cameraViewports[i];
+    for (size_t i = 0; i < data.cameras.size(); ++i) {
+      glUniform1ui(0, i);
+      auto& viewport = data.cameras[i];
       glViewport(viewport.offset.x, viewport.offset.y, viewport.size.x,
                  viewport.size.y);
       glScissor(viewport.offset.x, viewport.offset.y, viewport.size.x,
@@ -357,8 +480,12 @@ namespace NCL::Rendering {
       glDrawElementsInstancedBaseVertex(
           GL_TRIANGLES, meshes.sphere.subMeshes[0].count, GL_UNSIGNED_INT,
           std::bit_cast<void*>(indexOffset),
-          static_cast<GLsizei>(pointLights.size()), meshes.sphere.firstVertex);
+          static_cast<GLsizei>(data.pointLights.size()),
+          meshes.sphere.firstVertex);
     }
+
+    lightBuffer.diffuse.bind(DIFFUSE_LIGHT_BIND_POINT);
+    lightBuffer.specular.bind(SPECULAR_LIGHT_BIND_POINT);
   }
 
   void Renderer::combineLights() {
@@ -371,26 +498,23 @@ namespace NCL::Rendering {
     glDisable(GL_BLEND);
     glDisable(GL_CULL_FACE);
 
-    lightBuffer.diffuse.bind(5);
-    lightBuffer.specular.bind(6);
-
     glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    lightCombineBuffer.texture.bind(LIGHT_COMBINE_BIND_POINT);
   }
 
-  void Renderer::drawSkybox(const std::vector<CameraData>& cameraViewports) {
+  void Renderer::drawSkybox(const WrittenData& data) {
     skyboxShader->bind();
     blankVao.bind();
 
-    for (size_t i = 0; i < cameraViewports.size(); ++i) {
-      buffers.cameraUniforms.bindRange(gl::Buffer::StorageTarget::UNIFORM, 0,
-                                       i * sizePerCamera,
-                                       sizeof(components::Camera::Uniforms));
-      if (!cameraViewports[i].skybox)
+    for (size_t i = 0; i < data.cameras.size(); ++i) {
+      if (!data.cameras[i].skybox)
         continue;
 
-      cameraViewports[i].skybox->bind(7);
+      glUniform1ui(0, i);
+      data.cameras[i].skybox->bind(SKYBOX_BIND_POINT);
 
-      auto& viewport = cameraViewports[i];
+      auto& viewport = data.cameras[i];
       glViewport(viewport.offset.x, viewport.offset.y, viewport.size.x,
                  viewport.size.y);
       glScissor(viewport.offset.x, viewport.offset.y, viewport.size.x,

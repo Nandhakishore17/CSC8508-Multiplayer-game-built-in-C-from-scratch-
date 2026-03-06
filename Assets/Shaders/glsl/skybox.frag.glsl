@@ -2,8 +2,8 @@
 
 #include "glsl/camMats.glsl"
 
-layout(binding = 4) uniform sampler2D depthTex;
-layout(binding = 7) uniform samplerCube skybox;
+layout(binding = DEPTH_BIND_POINT) uniform sampler2D depthTex;
+layout(binding = SKYBOX_BIND_POINT) uniform samplerCube skybox;
 layout(location = 0) in V2F {
   vec2 uv;
   vec3 viewDir;

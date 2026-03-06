@@ -9,6 +9,7 @@ https://research.ncl.ac.uk/game/
 #pragma once
 #include "Maths.h"
 #include "Vector.h"
+#include "ncl-logger.hpp"
 
 namespace NCL {
   namespace Maths {
@@ -424,6 +425,30 @@ namespace NCL {
         mat.array[2][3] = -1.0f;
         mat.array[3][2] = 2.0f * (zNear * zFar) / negDepth;
         mat.array[3][3] = 0.0f;
+
+        return mat;
+      }
+
+      template <typename T>
+      constexpr MatrixTemplate<T, 4, 4>
+      PerspectiveLH_ZO(T zNear, T zFar, float aspectRatio, float fov) {
+        MatrixTemplate<T, 4, 4> mat;
+
+        // glm::perspectiveLH_ZO
+        // https://github.com/g-truc/glm/blob/e7970a8b26732f1b0df9690f7180546f8c30e48e/glm/ext/matrix_clip_space.inl#L265
+        NCL_ASSERT(abs(aspectRatio - std::numeric_limits<float>::epsilon()) >
+                       0.0f,
+                   "Aspect ratio cannot be zero!");
+
+        float tanHalfFov = tanf(NCL::Maths::DegreesToRadians(fov) / 2.0f);
+
+        mat[0][0] = 1.f / (aspectRatio * tanHalfFov);
+        // -1 to flip Y axis, since I set glClipControl to top left.
+        mat[1][1] = -1.f / tanHalfFov;
+        mat[2][2] = zFar / (zFar - zNear);
+        mat[2][3] = 1.f;
+        mat[3][2] = -(zNear * zFar) / (zFar - zNear);
+        mat[3][3] = 0.f;
 
         return mat;
       }

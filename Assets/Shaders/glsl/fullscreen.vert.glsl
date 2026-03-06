@@ -19,5 +19,7 @@ void main() {
   v2f.uv = (positions[gl_VertexID] + 1.0) * 0.5;
   v2f.uv.y = 1.0 - v2f.uv.y;
 
+  Camera cam = getCamera();
+
   v2f.viewDir = mat3(cam.invViewMatrix) * (cam.invProjectionMatrix * gl_Position).xyz;
 }
