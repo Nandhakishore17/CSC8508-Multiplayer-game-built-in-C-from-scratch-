@@ -605,7 +605,7 @@ void ZetaGame::UpdateGame(float dt) {
   accumulator += dt;
 
   while (accumulator >= fixedTimestep) {
-    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator, &jobSystem);
     accumulator -= fixedTimestep;
   }
 
