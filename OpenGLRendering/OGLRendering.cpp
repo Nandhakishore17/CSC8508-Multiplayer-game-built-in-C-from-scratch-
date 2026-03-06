@@ -67,69 +67,8 @@ void Renderer::Render() {
   drawDebug();
 #endif
 
-  RenderImGui();
-  ::SwapBuffers(deviceContext);
-}
-
-Renderer::WrittenData Renderer::writeFrameData() {
-  WrittenData data{};
-
-  std::vector<components::Camera::Uniforms> cameraUniforms;
-
-  auto cameraView =
-      activeScene
-          .view<components::Transform, components::PerspectiveCameraZO>();
-  cameraUniforms.reserve(cameraView.size_hint());
-
-  for (auto [entity, transform, camera] : cameraView.each()) {
-    Matrix4 invView = transform.getGlobal();
-    Matrix4 view = Matrix::Inverse(invView);
-
-    camera.recalculateProjectionMatrix();
-    const Matrix4 &projection = camera.getProjectionMatrix();
-    Matrix4 invProjection = Matrix::Inverse(projection);
-
-    Matrix4 viewProjection = projection * view;
-    Matrix4 invViewProjection = invView * invProjection;
-
-    auto toPixels = [this](NCL::Size2D<float> size) {
-      auto toPixel = [](NCL::Size<float> size, float max) {
-        return std::visit(
-            overloaded{
-                [](NCL::Pixel<float> pixel) { return pixel.value; },
-                [&](NCL::Proportion<float> proportion) {
-                  return proportion.value * max;
-                },
-            },
-            size);
-      };
-
-      return NCL::Maths::Vector2i(
-          static_cast<int32_t>(
-              std::round(toPixel(size.x, static_cast<float>(windowSize.x)))),
-          static_cast<int32_t>(
-              std::round(toPixel(size.y, static_cast<float>(windowSize.y)))));
-    };
-
-    auto offset = toPixels(camera.getViewport().offset);
-    auto size = toPixels(camera.getViewport().size);
-
-    data.cameras.push_back(CameraData{
-        .offset = offset,
-        .size = size,
-        .skybox = std::bit_cast<OGLTexture *>(camera.getSkybox().get()),
-    });
-
-    cameraUniforms.push_back(components::Camera::Uniforms{
-        .projectionMatrix = projection,
-        .viewMatrix = view,
-        .viewProjectionMatrix = viewProjection,
-        .invProjectionMatrix = invProjection,
-        .invViewMatrix = invView,
-        .invViewProjectionMatrix = invViewProjection,
-        .viewportSize =
-            Vector2(static_cast<float>(size.x), static_cast<float>(size.y)),
-    });
+    RenderImGui();
+    ::SwapBuffers(deviceContext);
   }
 
   auto pointLightView =
@@ -193,9 +132,26 @@ Renderer::WrittenData Renderer::writeFrameData() {
       shadowMap.cubemap.createHandle().use();
       gl::RawTextureHandle handle = shadowMap.cubemap.rawHandle();
 
-      if (buffers.textureEnd + sizeof(handle) > buffers.textures.size()) {
-        buffers.textures.reallocate(
-            buffers.textures.size() + (sizeof(handle) * 10), true);
+      Vector3 position = plData.position;
+
+      constexpr std::array<Vector3, 6> directions = {
+          Vector3{1.0f, 0.0f, 0.0f}, {-1.0f, 0.0f, 0.0f}, {0.0, 1.0, 0.0},
+          {0.0, -1.0, 0.0},          {0.0, 0.0, 1.0},     {0.0, 0.0, -1.0},
+      };
+
+      Matrix4 projection =
+          Matrix::PerspectiveLH_ZO(.1f, pointLight.radius, 1.f, 90.f);
+
+      for (size_t i = 0; i < directions.size(); ++i) {
+        auto& dir = directions[i];
+        Matrix4 view =
+            Matrix::View(position, position + dir,
+                         i == 2 || i == 3 ? Vector3{0.0, 0.0, -1.0}
+                                          : Vector3{0.0f, -1.0f, 0.0f});
+
+        Matrix4 viewProjection = projection * view;
+
+        shadowMatrices.push_back(viewProjection);
       }
 
       gl::Buffer stagingBuffer(sizeof(handle), &handle);
@@ -342,10 +298,10 @@ Renderer::WrittenData Renderer::writeFrameData() {
     cullComputeShader.bind();
     OGLShader::setActiveProgram(cullComputeShader.id());
 
-    glUniform1ui(0, cameraUniforms.size());
     glUniform1ui(1, data.instances);
+    glUniform1ui(2, data.cameras.size());
 
-    cullComputeShader.dispatchCompute(cameraUniforms.size() / 10 + 1,
+    cullComputeShader.dispatchCompute(data.cameras.size() / 10 + 1,
                                       data.instances / 64 + 1, 1);
 
     pointLightCullShader.bind();
@@ -353,7 +309,7 @@ Renderer::WrittenData Renderer::writeFrameData() {
 
     glUniform1ui(0, data.pointLights.size());
     glUniform1ui(1, data.instances);
-    glUniform1ui(2, cameraUniforms.size() * data.instances);
+    glUniform1ui(2, data.cameras.size() * data.instances);
 
     pointLightCullShader.dispatchCompute(data.pointLights.size() / 10 + 1,
                                          data.instances / 64 + 1, 1);
@@ -651,10 +607,72 @@ void Renderer::postProcess() {
 
   lastWritten = 1 - lastWritten;
 
-  gl::Framebuffer::unbind();
-  postProcessBuffers[lastWritten].fbo.blit(0, 0, 0, windowSize.x, windowSize.y,
-                                           0, 0, windowSize.x, windowSize.y,
-                                           GL_COLOR_BUFFER_BIT, GL_LINEAR);
+  void Renderer::postProcess() {
+    renderBloom();
+
+    uint32_t lastWritten = 0;
+
+    fxaaShader->bind();
+    glUniform2f(1, (float)windowSize.x, (float)windowSize.y);
+    postProcessBuffers[1].fbo.bind();
+    postProcessBuffers[0].texture.bind(POST_PROCESS_BIND_POINT);
+
+    glDisable(GL_BLEND);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    lastWritten = 1 - lastWritten;
+
+    gl::Framebuffer::unbind();
+    postProcessBuffers[lastWritten].fbo.blit(
+        0, 0, 0, windowSize.x, windowSize.y, 0, 0, windowSize.x, windowSize.y,
+        GL_COLOR_BUFFER_BIT, GL_LINEAR);
+
+#ifndef NDEBUG
+    postProcessBuffers[lastWritten].fbo.blit(
+        finalOut.fbo.id(), 0, 0, windowSize.x, windowSize.y, 0, 0, windowSize.x,
+        windowSize.y, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+#endif
+  }
+
+  void Renderer::renderBloom() {
+    glDisable(GL_BLEND);
+    blankVao.bind();
+    downsampleShader->bind();
+    lightCombineBuffer.texture.bind(BLOOM_SOURCE_BIND_POINT);
+    for (auto& b : bloomMips) {
+      b.tf.fbo.bind();
+      glViewport(0, 0, b.sizei.x, b.sizei.y);
+      glScissor(0, 0, b.sizei.x, b.sizei.y);
+      glUniform2fv(1, 1, &b.size.x);
+      glDrawArrays(GL_TRIANGLES, 0, 3);
+      b.tf.texture.bind(BLOOM_SOURCE_BIND_POINT);
+    }
+    upsampleShader->bind();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    glBlendEquation(GL_FUNC_ADD);
+    glUniform1f(1, bloomFilterRadius);
+    for (size_t i = bloomMips.size() - 1; i > 0; i--) {
+      auto& b = bloomMips[i];
+      auto& bn = bloomMips[i - 1];
+      b.tf.texture.bind(BLOOM_SOURCE_BIND_POINT);
+      bn.tf.fbo.bind();
+      glViewport(0, 0, bn.sizei.x, bn.sizei.y);
+      glScissor(0, 0, bn.sizei.x, bn.sizei.y);
+      glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+    bloomMips[0].tf.texture.bind(BLOOM_SOURCE_BIND_POINT);
+
+    postProcessBuffers[0].fbo.bind();
+    constexpr std::array<float, 4> clearColor{0.0f, 0.0f, 0.0f, 1.0f};
+    postProcessBuffers[0].fbo.clear(GL_COLOR, 0, clearColor.data());
+
+    glViewport(0, 0, windowSize.x, windowSize.y);
+    glScissor(0, 0, windowSize.x, windowSize.y);
+    bloomShader->bind();
+    glDisable(GL_BLEND);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+  }
 
 #ifndef NDEBUG
   postProcessBuffers[lastWritten].fbo.blit(

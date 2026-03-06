@@ -142,13 +142,13 @@ void main() {
 
   vec3 scale = vec3(length(xCol), length(yCol), length(zCol));
 
-  float maxScale = max(max(scale.x, scale.y), scale.z);
+  vec3 minBounds = scale * data.minBounds;
+  vec3 maxBounds = scale * data.maxBounds;
 
-  vec3 modelCenter = data.minBounds + (data.maxBounds - data.minBounds) * 0.5;
-  vec3 center = (instance.modelMatrix * vec4(modelCenter, 1.0)).xyz;
+  vec3 center = instance.modelMatrix[3].xyz;
 
-  vec3 maxExtent = max(abs(data.minBounds), abs(data.maxBounds));
-  float radius = length(maxExtent) * maxScale;
+  vec3 maxExtent = max(abs(minBounds), abs(maxBounds));
+  float radius = length(maxExtent);
 
   if (!sphereInFrustum(center, radius, frustum)) {
     wipeDrawCall(globalIndex);
