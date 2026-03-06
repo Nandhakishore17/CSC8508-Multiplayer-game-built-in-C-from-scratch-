@@ -5,6 +5,7 @@
 #include "scene.hpp"
 #include "EnemyGameObject.h"
 #include "ZetaComponents.h"
+#include "MainMenu.h"
 
 #include <ecs/entity.hpp>
 #include <vector>
@@ -55,7 +56,7 @@ namespace NCL::CSC8503 {
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics);
+             JPH::PhysicsSystem& physics, GameState state = GameState::TestLevel1);
     ~TestGame();
 
       void UpdateGame(float dt);
@@ -111,10 +112,13 @@ namespace NCL::CSC8503 {
 
       void SyncPhysicsToTransforms();
 
-      NCL::Scene& scene;
-      GameTechRendererInterface& renderer;
-      JPH::PhysicsSystem& physics;
-      JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+
+    NCL::Scene& scene;
+    GameTechRendererInterface& renderer;
+    JPH::PhysicsSystem& physics;
+    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+    GameState currentState = GameState::TestLevel1;
+
 
       JPH::JobSystemThreadPool jobSystem{
           JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
