@@ -88,7 +88,6 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics, MainMenu& menuRef)
     : scene(scene), renderer(inRenderer), physics(inPhysics), menu(menuRef) {
 
-    //NetworkBase::Initialise();
 
     srand(static_cast<unsigned>(time(nullptr)));
     this->mode = menuRef.GetNetworkRole(); // Initialize mode from menu
@@ -198,7 +197,6 @@ ZetaGame::~ZetaGame() {
   });
   UnregisterTypes();
 
-  NetworkBase::Destroy();
 }
 
 // == Asset loading ============================================================
