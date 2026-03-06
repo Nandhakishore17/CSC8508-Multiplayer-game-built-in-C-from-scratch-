@@ -91,7 +91,7 @@ void ZetaGame::SyncPhysicsToTransforms() {
 ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics, MainMenu& menuRef)
     : scene(scene), renderer(inRenderer), physics(inPhysics), menu(menuRef) {
-
+    InitialiseAssets();
 
     srand(static_cast<unsigned>(time(nullptr)));
     this->mode = menuRef.GetNetworkRole(); // Initialize mode from menu
@@ -133,7 +133,7 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
             else if (data.meshType == NetMeshType::Capsule) {
                 shape = new JPH::CapsuleShape(0.5f, 1.0f);
             }
-            else {
+            else if (data.meshType == NetMeshType::Cube){
                 shape = new JPH::BoxShape(JPH::Vec3(data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
             }
 
@@ -177,7 +177,6 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
             return; 
         }
     }
-    InitialiseAssets();
     renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 
 }
