@@ -29,6 +29,10 @@
 #include "Components/CableComponent.h"
 #include "Systems/CableSystem.h"
 
+#ifdef JPH_PLATFORM_BLUE
+#include "Jolt/Core/PlatformBlue.h" 
+#endif
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -58,7 +62,7 @@ namespace NCL::CSC8503 {
              JPH::PhysicsSystem& physics);
     ~TestGame();
 
-    void UpdateGame(float dt);
+      void UpdateGame(float dt);
 
   private:
     void InitialiseAssets();
@@ -109,24 +113,24 @@ namespace NCL::CSC8503 {
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
 
-    void SyncPhysicsToTransforms();
+      void SyncPhysicsToTransforms();
 
-    NCL::Scene& scene;
-    GameTechRendererInterface& renderer;
-    JPH::PhysicsSystem& physics;
-    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+      NCL::Scene& scene;
+      GameTechRendererInterface& renderer;
+      JPH::PhysicsSystem& physics;
+      JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-    JPH::JobSystemThreadPool jobSystem{
-        JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
-        static_cast<int>(std::thread::hardware_concurrency() - 1)};
+      JPH::JobSystemThreadPool jobSystem{
+          JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+          static_cast<int>(std::thread::hardware_concurrency() - 1)};
 
-    JPH::BodyInterface* bodyInterface;
+      JPH::BodyInterface* bodyInterface;
 
-    NCL::Rendering::Mesh cubeMesh{};
-    NCL::Rendering::Mesh capsuleMesh{};
-    NCL::Rendering::Mesh sphereMesh{};
-    NCL::Rendering::SharedShader basicShader = nullptr;
-    NCL::Rendering::SharedTexture skybox = nullptr;
+      NCL::Rendering::Mesh cubeMesh{};
+      NCL::Rendering::Mesh capsuleMesh{};
+      NCL::Rendering::Mesh sphereMesh{};
+      NCL::Rendering::SharedShader basicShader = nullptr;
+      NCL::Rendering::SharedTexture skybox = nullptr;
 
     ecs::Entity cameraEntity{};
 
@@ -138,29 +142,29 @@ namespace NCL::CSC8503 {
     float damageCooldown = 0.0f;
 
     //puzzleElements System
-    entt::dispatcher dispatcher;
-    std::unique_ptr<systems::DoorSystem> doorSystem;
-    std::unique_ptr<systems::ButtonSystem> buttonSystem;
-    std::unique_ptr<systems::PlatformSystem> platformSystem;
-    std::unique_ptr<systems::PressurePlateSystem> pressurePlateSystem;
-    std::unique_ptr<systems::KeySystem> keySystem;
-    std::unique_ptr<systems::PoolsSystem> poolsSystem;
-    std::unique_ptr<systems::GeneratorSystem> generatorSystem;
-    std::unique_ptr<systems::CableSystem> cableSystem;
-    // Enemy system
-    std::unique_ptr<EnemySystem> enemySystem;
+      entt::dispatcher dispatcher;
+      std::unique_ptr<systems::DoorSystem> doorSystem;
+      std::unique_ptr<systems::ButtonSystem> buttonSystem;
+      std::unique_ptr<systems::PlatformSystem> platformSystem;
+      std::unique_ptr<systems::PressurePlateSystem> pressurePlateSystem;
+      std::unique_ptr<systems::KeySystem> keySystem;
+      std::unique_ptr<systems::PoolsSystem> poolsSystem;
+      std::unique_ptr<systems::GeneratorSystem> generatorSystem;
+      std::unique_ptr<systems::CableSystem> cableSystem;
+      // Enemy system
+      std::unique_ptr<EnemySystem> enemySystem;
 
-    // Input state
-    enum class InputDevice { Keyboard, Gamepad };
-    InputDevice activeInput = InputDevice::Keyboard;
+      // Input state
+      enum class InputDevice { Keyboard, Gamepad };
+      InputDevice activeInput = InputDevice::Keyboard;
 
-    // Particle tracking
-    struct ParticleInfo {
-      ecs::EntityHandle handle;
-      JPH::BodyID bodyID;
-      float lifetime;
-      float maxLifetime;
+      // Particle tracking
+      struct ParticleInfo {
+        ecs::EntityHandle handle;
+        JPH::BodyID bodyID;
+        float lifetime;
+        float maxLifetime;
+      };
+      std::vector<ParticleInfo> particles;
     };
-    std::vector<ParticleInfo> particles;
-  };
 } // namespace NCL::CSC8503

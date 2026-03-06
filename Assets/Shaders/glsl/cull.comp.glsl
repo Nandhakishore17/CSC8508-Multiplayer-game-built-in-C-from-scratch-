@@ -10,7 +10,7 @@ struct InstanceData {
   vec2 padding;
 };
 
-layout(std430, binding = 0) readonly buffer InstanceDataBuffer {
+layout(std430, binding = INSTANCE_BIND_POINT) readonly buffer InstanceDataBuffer {
   InstanceData instances[];
 };
 
@@ -23,7 +23,7 @@ struct MeshData {
   uint firstVertex;
 };
 
-layout(std430, binding = 1) readonly buffer MeshDataBuffer {
+layout(std430, binding = MESH_DATA_BIND_POINT) readonly buffer MeshDataBuffer {
   MeshData meshData[];
 };
 
@@ -35,11 +35,13 @@ struct DrawElementsIndirectCommand {
   uint baseInstance;
 };
 
-layout(std430, binding = 2) buffer IndirectDrawBuffer {
+layout(std430, binding = INDIRECT_DRAW_BIND_POINT) buffer IndirectDrawBuffer {
   DrawElementsIndirectCommand drawCommands[];
 };
 
-layout(local_size_x = 1, local_size_y = 1) in;
+layout(local_size_x = 10, local_size_y = 64) in;
+
+layout(location = 1) uniform uint instanceCount;
 
 struct Plane {
   vec3 normal;
@@ -101,12 +103,23 @@ void wipeDrawCall(uint instanceIndex) {
 }
 
 void main() {
-  uint instanceIndex = gl_GlobalInvocationID.x;
+  uint camCount = camIndex;
+  uint camIndex = gl_GlobalInvocationID.x;
+  uint instanceIndex = gl_GlobalInvocationID.y;
+
+  uint globalIndex = camIndex * instanceCount + instanceIndex;
+
+  if (camIndex >= camCount || instanceIndex >= instanceCount) {
+    return;
+  }
+
   InstanceData instance = instances[instanceIndex];
 
   if (instance.meshIndex == ~0u) {
     return;
   }
+
+  Camera cam = getCamera(camIndex);
 
   Frustum frustum = getFrustum(cam.viewProjectionMatrix);
 
@@ -127,7 +140,7 @@ void main() {
   vec4 center = instance.modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
 
   if (!sphereInFrustum(center.xyz, radius, frustum)) {
-    wipeDrawCall(instanceIndex);
+    wipeDrawCall(globalIndex);
     return;
   }
 
@@ -138,5 +151,5 @@ void main() {
   cmd.baseVertex = data.firstVertex;
   cmd.baseInstance = instanceIndex;
 
-  drawCommands[instanceIndex] = cmd;
+  drawCommands[globalIndex] = cmd;
 }

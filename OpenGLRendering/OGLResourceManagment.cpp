@@ -480,19 +480,13 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
 
   windowSize = w.GetScreenSize();
 
-  sizePerCamera =
-      gl::Buffer::roundToAlignment(sizeof(components::Camera::Uniforms),
-                                   gl::UNIFORM_BUFFER_OFFSET_ALIGNMENT);
-
   buffers.vertices.init();
   buffers.indices.init();
   buffers.meshData.init();
   buffers.textures.init();
   buffers.materials.init();
-  buffers.cameraUniforms.init();
-  buffers.instanceData.init();
   buffers.indirectDraw.init();
-  buffers.pointLights.init();
+  buffers.frameData.init();
 
   buffers.vertices.storage(sizeof(::NCL::Rendering::MeshData::SkinnedVertex) *
                            1'000);
@@ -500,36 +494,22 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   buffers.meshData.storage(sizeof(MeshData) * 10);
   buffers.textures.storage(sizeof(uint64_t) * 10);
   buffers.materials.storage(sizeof(MaterialData) * 10);
-  buffers.cameraUniforms.storage(sizePerCamera * 10, nullptr,
-                                 gl::Buffer::Usage::WRITE |
-                                     gl::Buffer::Usage::PERSISTENT);
-  buffers.instanceData.storage(sizeof(InstanceData) * 10, nullptr,
-                               gl::Buffer::Usage::WRITE |
-                                   gl::Buffer::Usage::PERSISTENT);
-  buffers.indirectDraw.storage(
-      sizeof(gl::DrawElementsIndirectCommand) * 1'000, nullptr,
-      gl::Buffer::Usage::WRITE | gl::Buffer::Usage::PERSISTENT);
-  constexpr uint32_t zero = 0;
-
-  buffers.pointLights.storage(sizeof(components::PointLight) * 100);
-
-  buffers.cameraUniforms.map(gl::Buffer::Mapping::WRITE |
-                             gl::Buffer::Mapping::PERSISTENT |
-                             gl::Buffer::Mapping::FLUSH_EXPLICIT);
-
-  buffers.instanceData.map(gl::Buffer::Mapping::WRITE |
-                           gl::Buffer::Mapping::PERSISTENT |
-                           gl::Buffer::Mapping::FLUSH_EXPLICIT);
+  buffers.indirectDraw.storage(sizeof(gl::DrawElementsIndirectCommand) * 1'000);
+  buffers.frameData.storage(
+      sizeof(components::Camera::Uniforms) * 10 + sizeof(InstanceData) * 100 +
+          sizeof(PointLightData) * 10,
+      nullptr, gl::Buffer::Usage::WRITE | gl::Buffer::Usage::PERSISTENT);
+  buffers.frameData.map(gl::Buffer::Mapping::WRITE |
+                        gl::Buffer::Mapping::PERSISTENT |
+                        gl::Buffer::Mapping::FLUSH_EXPLICIT);
 
   buffers.vertices.label("Vertex Buffer");
   buffers.indices.label("Index Buffer");
   buffers.meshData.label("Mesh Data Buffer");
   buffers.textures.label("Texture Buffer");
   buffers.materials.label("Material Buffer");
-  buffers.cameraUniforms.label("Camera Uniform Buffer");
-  buffers.instanceData.label("Instance Data Buffer");
   buffers.indirectDraw.label("Indirect Draw Buffer");
-  buffers.pointLights.label("Point Light Buffer");
+  buffers.frameData.label("Frame Data Buffer");
 
   GLTFLoader::SetTextureConstructionFunction(
       [this](const std::string& str) { return LoadTexture(str); });
@@ -544,6 +524,13 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   pointLightShader->label("Point Light");
   OGL_ASSERT(pointLightShader->isValid(), "Failed to load point light shader!");
 
+  pointLightShadowShader =
+      std::make_shared<OGLShader>("lighting/pointLightShadows.vert.glsl",
+                                  "lighting/depth_to_linear.frag.glsl",
+                                  "lighting/pointLightShadows.geom.glsl");
+  OGL_ASSERT(pointLightShadowShader->isValid(),
+             "Failed to load point light shadow shader!");
+
   std::string cullComputeShaderSource{};
   OGL_ASSERT(Assets::ReadTextFile(Assets::SHADERDIR + "glsl/cull.comp.glsl",
                                   cullComputeShaderSource),
@@ -556,6 +543,22 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   OGL_ASSERT(progRes.has_value(), "Failed to link cull compute shader!");
   cullComputeShader = std::move(progRes.value());
   cullComputeShader.label("Cull Compute");
+
+  cullComputeShaderSource.clear();
+  OGL_ASSERT(Assets::ReadTextFile(Assets::SHADERDIR +
+                                      "glsl/lighting/pointLightCull.comp.glsl",
+                                  cullComputeShaderSource),
+             "Failed to read cull compute shader file!");
+  OGLShader::Preprocessor(cullComputeShaderSource);
+  res = gl::Shader::fromSource(cullComputeShaderSource,
+                               gl::Shader::Type::COMPUTE);
+  OGL_ASSERT(res.has_value(),
+             "Failed to compile point light cull compute shader!");
+  progRes = gl::Program::create(res.value());
+  OGL_ASSERT(progRes.has_value(),
+             "Failed to link point light cull compute shader!");
+  pointLightCullShader = std::move(progRes.value());
+  pointLightCullShader.label("Point Light Cull Compute");
 
   lightCombineShader = std::static_pointer_cast<OGLShader>(
       LoadShader("fullscreen.vert.glsl", "lighting/combine.frag.glsl"));
@@ -573,8 +576,6 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   meshVao.bindIndexBuffer(buffers.indices.id());
   meshVao.bindVertexBuffer(0, buffers.vertices.id(), 0,
                            sizeof(::NCL::Rendering::MeshData::SkinnedVertex));
-  meshVao.bindVertexBuffer(1, buffers.instanceData.id(), 0,
-                           sizeof(InstanceData));
   meshVao.bufferDivisor(1, 1);
   meshVao.attribFormat(
       0, 3, GL_FLOAT, GL_FALSE,
