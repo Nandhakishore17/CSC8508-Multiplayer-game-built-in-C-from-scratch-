@@ -18,6 +18,7 @@ enum BasicNetworkMessages {
 	Player_Disconnected,
 	Lobby_PlayerReady,
 	Lobby_StartGame,
+	Lobby_ShareName,
 	Shutdown
 };
 
@@ -92,6 +93,17 @@ struct LobbyStartPacket : public GamePacket {
 	LobbyStartPacket() {
 		type = BasicNetworkMessages::Lobby_StartGame;
 		size = sizeof(LobbyStartPacket) - sizeof(GamePacket);
+	}
+};
+
+struct LobbyNamePacket : public GamePacket {
+	char name[64];
+
+	LobbyNamePacket(const std::string& playerName) {
+		type = BasicNetworkMessages::Lobby_ShareName;
+		size = sizeof(LobbyNamePacket) - sizeof(GamePacket);
+		memset(name, 0, sizeof(name));
+		strncpy_s(name, playerName.c_str(), sizeof(name) - 1);
 	}
 };
 
