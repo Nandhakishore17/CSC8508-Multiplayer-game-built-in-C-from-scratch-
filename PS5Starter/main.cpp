@@ -230,7 +230,7 @@ int main() {
             bool isHost = (menu.GetNetworkRole() == NetworkRole::Host);
             lastLocalReady = false;
             const int lobbyPort = menu.GetHostPort() + 1;
-            lobbySession = std::make_unique<LobbySession>(isHost, lobbyPort, "127.0.0.1");
+            lobbySession = std::make_unique<LobbySession>(isHost, lobbyPort, menu.GetHostIP());
             lobbySession->SendName(menu.GetPlayerName());
         }
 
