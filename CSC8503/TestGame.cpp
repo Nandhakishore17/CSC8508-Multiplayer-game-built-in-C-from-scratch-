@@ -585,9 +585,12 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
   }
 
   Body* body = bodyInterface->CreateBody(cubeSettings);
-  bodyInterface->AddBody(body->GetID(), isStatic ? EActivation::DontActivate
-                                                 : EActivation::Activate);
-
+  if (isStatic) {
+    bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
+  } else {
+    bodyInterface->AddBody(body->GetID(), EActivation::Activate);
+    bodyInterface->ActivateBody(body->GetID());
+  }
   e.addComponent<JPH::BodyID>(body->GetID());
 }
 
@@ -1390,9 +1393,11 @@ void TestGame::InitLevel_3() {
           NCL::Maths::Vector4(0.8f, 0.1f, 0.1f, 1.0f)); // color
   // Cube on a platform
   SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {1, 1, 1}, {0, 0, 0},
-            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f),//color
-            false);                                      // isStatic
-  
+            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
+            false);       // isStatic
+  SpawnCube("testCube", {-20.0f, 8, 7.5f}, {1, 1, 1}, {0, 0, 0},
+            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
+            false);    
   //systems signal map
   if (doorSystem)
     doorSystem->BuildSignalMap();
