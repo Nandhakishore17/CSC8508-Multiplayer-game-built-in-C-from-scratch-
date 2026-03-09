@@ -312,7 +312,7 @@ namespace NCL::Rendering {
     if (data.instances > 0) {
       buffers.frameData.bindRange(gl::Buffer::StorageTarget::STORAGE,
                                   INSTANCE_BIND_POINT, data.instanceDataOffset,
-                                  data.instanceDataOffset);
+                                  data.instanceDataSize);
     }
     if (!data.pointLights.empty()) {
       buffers.frameData.bindRange(
