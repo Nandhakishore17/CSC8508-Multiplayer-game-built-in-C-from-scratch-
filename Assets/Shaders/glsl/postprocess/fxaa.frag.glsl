@@ -129,9 +129,11 @@ vec4 apply(sampler2D tex, vec2 fragCoord, vec2 resolution) {
   return fxaa(tex, fragCoord, resolution, v_rgbNW, v_rgbNE, v_rgbSW, v_rgbSE, v_rgbM);
 }
 
-#include "camMats.glsl"
+#include "glsl/bindings.h"
 
-layout(binding = 7) uniform sampler2D diffuseTex;
+layout(location = 1) uniform vec2 resolution;
+
+layout(binding = POST_PROCESS_BIND_POINT) uniform sampler2D diffuseTex;
 
 layout(location = 0) in V2F {
   vec2 uv;
@@ -143,6 +145,6 @@ out vec4 fragColor;
 void main() {
   vec2 uv = IN.uv;
 
-  vec2 fragCoord = uv * cam.viewportSize;
+  vec2 fragCoord = uv * resolution;
   fragColor = apply(diffuseTex, fragCoord, resolution);
 }
