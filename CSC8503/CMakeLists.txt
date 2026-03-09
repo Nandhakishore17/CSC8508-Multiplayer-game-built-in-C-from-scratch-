@@ -5,8 +5,6 @@ project(CSC8503 LANGUAGES CXX)
 ################################################################################
 set(Header_Files
     "MainMenu.h"
-    "NetworkedGame.h"
-    "NetworkPlayer.h"
     "StateGameObject.h"
     "TestGame.h"
     "TutorialGame.h"
@@ -27,8 +25,6 @@ source_group("Headers" FILES ${All_Header_Files})
 
 set(Source_Files
     "MainMenu.cpp"
-    "NetworkedGame.cpp"
-    "NetworkPlayer.cpp"
     "StateGameObject.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"

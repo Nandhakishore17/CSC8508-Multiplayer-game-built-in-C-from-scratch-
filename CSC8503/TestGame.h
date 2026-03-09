@@ -47,6 +47,10 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "NetworkSync.h"
+#include "GameServer.h"
+#include "GameClient.h"
+
 namespace NCL::CSC8503 {
 
   class PlayerCharacter;

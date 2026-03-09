@@ -17,6 +17,9 @@ namespace NCL::CSC8503 {
 
     // ── PlayerCharacter interface ──────────────────────────────────
     void HandleInput(float dt) override;
+
+    void ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) override;
+
     void Update(float dt) override;
     void TakeDamage(float amount, ElementType type) override;
     void DrawHUD(float& yOffset) override;
