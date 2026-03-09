@@ -53,6 +53,8 @@ void Renderer::Render() {
 
   drawDeferred(data);
 
+  drawShadows(data);
+
   drawLights(data);
 
   combineLights();
@@ -185,6 +187,7 @@ Renderer::WrittenData Renderer::writeFrameData() {
 
       shadowMap.fbo.init();
       shadowMap.fbo.attachTexture(GL_DEPTH_ATTACHMENT, shadowMap.cubemap);
+      shadowMap.fbo.readBuffer(GL_NONE);
       shadowMap.fbo.drawBuffers(GL_NONE);
 
       shadowMap.cubemap.createHandle().use();
@@ -355,8 +358,6 @@ Renderer::WrittenData Renderer::writeFrameData() {
   pointLightCullShader.dispatchCompute(data.pointLights.size() / 10 + 1,
                                        data.instances / 64 + 1, 1);
 
-  cullComputeShader.dispatchCompute(cameraUniforms.size() / 10 + 1,
-                                    data.instances / 64 + 1, 1);
   glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
   buffers.indirectDraw.bind(gl::Buffer::BasicTarget::DRAW_INDIRECT);
 
@@ -424,14 +425,15 @@ void Renderer::drawDeferred(const WrittenData &data) {
   gBuffer.depth.bind(DEPTH_BIND_POINT);
 }
 
-void Renderer::drawLights(const WrittenData &data) { drawPointLights(data); }
+void Renderer::drawShadows(const WrittenData &data) {
+  drawPointLightShadows(data);
+}
 
-void Renderer::drawPointLights(const WrittenData &data) {
-  auto view = activeScene.view<components::Transform, components::PointLight>();
-
+void Renderer::drawPointLightShadows(const WrittenData &data) {
   if (data.pointLights.empty()) {
     return;
   }
+  glCullFace(GL_FRONT);
 
   pointLightShadowShader->bind();
   size_t offsetPerLight =
@@ -450,6 +452,17 @@ void Renderer::drawPointLights(const WrittenData &data) {
     glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, (void *)offset,
                                 static_cast<GLsizei>(data.instances), 0);
   }
+
+  glMemoryBarrier(GL_ALL_BARRIER_BITS);
+}
+
+void Renderer::drawLights(const WrittenData &data) { drawPointLights(data); }
+
+void Renderer::drawPointLights(const WrittenData &data) {
+  if (data.pointLights.empty()) {
+    return;
+  }
+  auto view = activeScene.view<components::Transform, components::PointLight>();
 
   lightBuffer.fbo.bind();
   constexpr std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
