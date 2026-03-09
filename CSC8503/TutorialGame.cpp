@@ -46,6 +46,10 @@
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
 
+#include "PhysicsSetup.h"
+
+#include "MainMenu.h"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -199,66 +203,7 @@ void TutorialGame::UpdateGame(float dt) {
     accumalator -= fixedTimestep;
   }
 
-  interpolationAlpha = accumalator / fixedTimestep;
-
-  SyncPhysicsToTransforms(fixedTimestep);
-}
-
-// iterate ECS entities with a Jolt BodyID
-void TutorialGame::SyncPhysicsToTransforms(float fixedTimestep) {
-  ecs::Ecs& registry = scene.getEcs();
-  auto view = registry.view<JPH::BodyID, components::Transform>();
-  std::vector<JPH::BodyID> bodyIds;
-  std::vector<components::Transform*> transforms;
-
-  view.each([&](JPH::BodyID& bodyId, components::Transform& transform) { 
-      bodyIds.push_back(bodyId);
-      transforms.push_back(&transform);
-  });
-
-  if (bodyIds.empty())
-    return;
-
-  JPH::BodyLockMultiRead lock(physics.GetBodyLockInterface(), bodyIds.data(),
-                              static_cast<int>(bodyIds.size()));
-
-  for (size_t i = 0; i < bodyIds.size(); ++i) {
-
-    const JPH::Body* body = lock.GetBody(static_cast<int>(i));
-    if (!body && !body->IsActive())
-      continue;
-
-    auto& compTransform = transforms[i];
-
-    JPH::Vec3 jPos = body->GetPosition();
-    JPH::Vec3 jVel = body->GetLinearVelocity();
-
-    JPH::Vec3 interpolatedPos = jPos + jVel * (interpolationAlpha * fixedTimestep);
-
-    JPH::Quat jRot = body->GetRotation();
-
-    Vector3 worldPos(interpolatedPos.GetX(), interpolatedPos.GetY(),
-                     interpolatedPos.GetZ());
-    Quaternion worldRot(jRot.GetX(), jRot.GetY(), jRot.GetZ(), jRot.GetW());
-
-    ecs::Entity parentEntity = compTransform->getParent();
-
-    if (parentEntity.isValid() && parentEntity.hasAllComponents<components::Transform>()) {
-      const Matrix4& parentGlobal =
-          parentEntity.getComponents<components::Transform>().getGlobal();
-      Matrix4 parentInverse = Matrix::Inverse(parentGlobal);
-
-      Vector4 localPos4 =
-          parentInverse * Vector4(worldPos.x, worldPos.y, worldPos.z, 1.0f);
-
-      compTransform->getLocalMut()
-          .SetPosition(Vector3(localPos4.x, localPos4.y, localPos4.z))
-          .SetOrientation(
-              worldRot); 
-    } else {
-      compTransform->getLocalMut().SetPosition(worldPos).SetOrientation(worldRot);
-    }
-  }
+  NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, NetworkRole::None);
 }
 
 void TutorialGame::UpdateKeys() {

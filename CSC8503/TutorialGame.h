@@ -52,8 +52,6 @@ namespace NCL::CSC8503 {
 
       void UpdateKeys();
 
-      void SyncPhysicsToTransforms(float fixedTimestep);
-
       void InitWorld();
 
       /*
@@ -113,7 +111,6 @@ namespace NCL::CSC8503 {
       bool slowMotion;
 
       float forceMagnitude;
-      float interpolationAlpha;
 
       NCL::Rendering::Mesh capsuleMesh{};
       NCL::Rendering::Mesh cubeMesh{};

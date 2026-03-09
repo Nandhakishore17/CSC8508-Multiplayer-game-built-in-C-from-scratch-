@@ -64,7 +64,6 @@ namespace NCL::CSC8503 {
       void HandleCharacterSwitch();
       void CheckEnemyCollisions();
       void UpdateCamera(float dt);
-      void SyncPhysicsToTransforms();
       void DrawHUD();
 
     InputTracker GatherInputs();
