@@ -456,7 +456,13 @@ void Renderer::drawPointLightShadows(const WrittenData &data) {
   glMemoryBarrier(GL_ALL_BARRIER_BITS);
 }
 
-void Renderer::drawLights(const WrittenData &data) { drawPointLights(data); }
+void Renderer::drawLights(const WrittenData &data) {
+  lightBuffer.fbo.bind();
+  constexpr std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
+  lightBuffer.fbo.clear(GL_COLOR, 0, clearColor.data());
+  lightBuffer.fbo.clear(GL_COLOR, 1, clearColor.data());
+  drawPointLights(data);
+}
 
 void Renderer::drawPointLights(const WrittenData &data) {
   if (data.pointLights.empty()) {
@@ -464,10 +470,6 @@ void Renderer::drawPointLights(const WrittenData &data) {
   }
   auto view = activeScene.view<components::Transform, components::PointLight>();
 
-  lightBuffer.fbo.bind();
-  constexpr std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
-  lightBuffer.fbo.clear(GL_COLOR, 0, clearColor.data());
-  lightBuffer.fbo.clear(GL_COLOR, 1, clearColor.data());
   pointLightShader->bind();
 
   auto &submesh = meshes.sphere.subMeshes[0];
