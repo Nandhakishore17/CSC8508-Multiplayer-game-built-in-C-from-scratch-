@@ -19,10 +19,11 @@
 using namespace NCL;
 using namespace CSC8503;
 using namespace NCL::Maths;
+using namespace components;
 
 bool IPTokenise(std::string& rawList, std::vector<unsigned int>& ipreference) {
 	std::vector<unsigned int> tokens(4, 0);
-	if (sscanf_s(rawList.c_str(), "%u.%u.%u.%u", &tokens[0], &tokens[1], &tokens[2], &tokens[3]) == 0) {
+	if (sscanf_s(rawList.c_str(), "%u.%u.%u.%u", &tokens[0], &tokens[1], &tokens[2], &tokens[3]) == 4) {
 		if ((tokens[0] < 1000 && tokens[1] < 1000 && tokens[2] < 1000 && tokens[3] < 1000)) {
 			ipreference = tokens;
 			return true;
@@ -54,19 +55,19 @@ bool GameClientWrapper::AttemptConnection(std::string charIP) {
 		
 	if (IPTokenise(charIP, ipSegments)) {
 		if (ipSegments.size() != 4) {
-			std::cout << "CLIENT: IP segments were incorrect!";
+			NET_INFO("IP Segments are incorrect!");
 			return false;
 		}
 		else {
 			return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
 		}
 	}
+	return false;
 }
 
 bool GameClientWrapper::AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
-	//bool success = client.Connect(127, 0, 0, 1, port, 5000);
 	constexpr int maxRetries = 10;
-	constexpr int retryDelayMs = 1000; // wait 1 s between attempts
+	constexpr int retryDelayMs = 1000;
 
 	for (int attempt = 0; attempt < maxRetries; ++attempt) {
 		bool success = client.Connect(a, b, c, d, port, retryDelayMs);
@@ -419,6 +420,7 @@ void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 		ecs::Entity entity(enttEntity, registry);
 
 		auto& netObj = entity.getComponents<components::NetworkObj>();
+		MeshType mt = netObj.mesh;
 		auto& transform = entity.getComponents<components::Transform>();
 		const auto& localTransform = transform.getLocal();
 
@@ -426,8 +428,7 @@ void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 		if (entity.hasAllComponents<components::Name>()) {
 			name = entity.getComponents<components::Name>().name;
 		}
-
-		worldPacket.AddEntity(netObj.networkID, name, localTransform.GetPosition(), localTransform.GetOrientation());
+		worldPacket.AddEntity(netObj.networkID, name, localTransform.GetPosition(), localTransform.GetOrientation(), netObj.mesh);
 		
 		auto& ed = worldPacket.entities[worldPacket.entityCount - 1];
 		ed.scale = localTransform.GetScale();
@@ -439,15 +440,7 @@ void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 			ed.color = NCL::Maths::Vector4(1,1,1,1);
 		}
 		
-		if (name.find("Sphere") != std::string::npos) {
-			ed.meshType = NetMeshType::Sphere;
-		}
-		else if (name.find("Capsule") != std::string::npos || name.find("Zeta") != std::string::npos || name.find("Theta") != std::string::npos) {
-			ed.meshType = NetMeshType::Capsule;
-		}
-		else {
-			ed.meshType = NetMeshType::Cube;
-		}
+		ed.meshType = mt;
 
 		ed.isStatic = true;
 		if (entity.hasAllComponents<JPH::BodyID>()) {

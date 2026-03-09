@@ -76,8 +76,6 @@ struct ClientPacket : public GamePacket {
 	}
 };
 
-enum class NetMeshType : uint8_t {None = 0, Cube, Capsule, Sphere};
-
 struct EntityData {
 	int networkID;
 	char nameLength;
@@ -86,7 +84,7 @@ struct EntityData {
 	NCL::Maths::Quaternion orientation;
 	NCL::Maths::Vector3 scale;
 	NCL::Maths::Vector4 color;
-	NetMeshType meshType;
+	components::MeshType meshType;
 	bool isStatic;
 };
 
@@ -101,7 +99,7 @@ struct WorldDataPacket : public GamePacket {
 		size = sizeof(WorldDataPacket) - sizeof(GamePacket);
 	}
 
-	void AddEntity(int netID, const std::string& name, const NCL::Maths::Vector3& pos, const NCL::Maths::Quaternion& orient) {
+	void AddEntity(int netID, const std::string& name, const NCL::Maths::Vector3& pos, const NCL::Maths::Quaternion& orient, components::MeshType mesh) {
 		if (entityCount < 64) {
 			entities[entityCount].networkID = netID;
 			entities[entityCount].nameLength = std::min((int)name.length(), 63);
@@ -109,6 +107,7 @@ struct WorldDataPacket : public GamePacket {
 			entities[entityCount].entityName[entities[entityCount].nameLength] = '\0';
 			entities[entityCount].position = pos;
 			entities[entityCount].orientation = orient;
+			entities[entityCount].meshType = mesh;
 			entityCount++;
 		}
 	}
@@ -280,7 +279,7 @@ public:
 	void SendStringMessage(std::string msg);
 	void SendGamePacket(ClientPacket c);
 	void SetPacketID(int id) { latestPacketID = id; };
-	bool GetPacketID() { return latestPacketID; };
+	int GetPacketID() { return latestPacketID; };
 	void ChangeClientID(int newID) { clientID = newID; };
 	void SetPort(int p) { port = p; }
 
