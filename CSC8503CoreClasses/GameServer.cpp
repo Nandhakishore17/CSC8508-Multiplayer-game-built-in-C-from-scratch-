@@ -11,7 +11,6 @@ using namespace CSC8503;
 GameServer::GameServer(int onPort, int maxClients) {
   port = onPort;
   clientMax = maxClients;
-  clientCount = 0;
   netHandle = nullptr;
   Initialise();
 }
@@ -77,19 +76,11 @@ void GameServer::UpdateServer() {
 
 		if (type == ENetEventType::ENET_EVENT_TYPE_CONNECT) {
             std::cout << "Server: New client connected" << std::endl;
-			connectedPeers[clientCount] = p;
-			clientCount++;
+			connectedPeers[p->incomingPeerID] = p;
 		} 
 		else if (type == ENetEventType::ENET_EVENT_TYPE_DISCONNECT) {
 		    std::cout << "Server: A client has disconnected" << std::endl;
-            for (auto it = connectedPeers.begin(); it != connectedPeers.end(); ++it) {
-                if (it->second == p) {
-                    connectedPeers.erase(it);
-                    break;
-                }
-            }
-		    clientCount--;
-			
+            connectedPeers.erase(p->incomingPeerID);
 		}
 		else if (type == ENetEventType::ENET_EVENT_TYPE_RECEIVE) {
             GamePacket* packet = (GamePacket*)event.packet->data;

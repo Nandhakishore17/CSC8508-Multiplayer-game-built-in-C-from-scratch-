@@ -1,6 +1,6 @@
 #pragma once
 #include "NetworkBase.h"
-#include <map>
+#include <unordered_map>
 
 struct _ENetPeer;
 
@@ -33,7 +33,7 @@ namespace NCL {
 			int			clientCount;
 			GameWorld*	gameWorld;
 
-			std::map<int, _ENetPeer*> connectedPeers;
+			std::unordered_map<int, _ENetPeer*> connectedPeers;
 
 			int incomingDataRate;
 			int outgoingDataRate;
