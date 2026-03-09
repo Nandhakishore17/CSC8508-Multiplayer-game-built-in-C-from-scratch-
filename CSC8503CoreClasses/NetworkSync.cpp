@@ -4,6 +4,7 @@
 #include "GameClient.h"
 #include <iostream>
 #include <string>
+#include "net-logger.hpp"
 
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
@@ -19,11 +20,15 @@ using namespace NCL;
 using namespace CSC8503;
 using namespace NCL::Maths;
 
-std::vector<unsigned int> IPTokenise(std::string& rawList, std::string delim) {
-    std::vector<unsigned int> tokens(4, 0);
-    sscanf_s(rawList.c_str(), "%u.%u.%u.%u",
-             &tokens[0], &tokens[1], &tokens[2], &tokens[3]);
-    return tokens;
+bool IPTokenise(std::string& rawList, std::vector<unsigned int>& ipreference) {
+	std::vector<unsigned int> tokens(4, 0);
+	if (sscanf_s(rawList.c_str(), "%u.%u.%u.%u", &tokens[0], &tokens[1], &tokens[2], &tokens[3]) == 0) {
+		if ((tokens[0] < 1000 && tokens[1] < 1000 && tokens[2] < 1000 && tokens[3] < 1000)) {
+			ipreference = tokens;
+			return true;
+		}
+	}
+	return false;
 }
 
 // manage server and client here
@@ -45,13 +50,16 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 }
 
 bool GameClientWrapper::AttemptConnection(std::string charIP) {
-	std::vector<unsigned int> ipSegments = IPTokenise(charIP,".");
-	if (ipSegments.size() != 4) {
-		std::cout << "CLIENT: IP segments were incorrect!";
-		return false;
-	}
-	else {
-		return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
+	std::vector<unsigned int> ipSegments;
+		
+	if (IPTokenise(charIP, ipSegments)) {
+		if (ipSegments.size() != 4) {
+			std::cout << "CLIENT: IP segments were incorrect!";
+			return false;
+		}
+		else {
+			return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
+		}
 	}
 }
 
