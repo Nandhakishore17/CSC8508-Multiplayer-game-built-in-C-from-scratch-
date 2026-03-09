@@ -37,11 +37,11 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
-#include <Jolt/Physics/Collision/GroupFilterTable.h>
 #include <Jolt/Physics/Constraints/HingeConstraint.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Body/BodyLockMulti.h>
 
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
@@ -207,29 +207,41 @@ void TutorialGame::UpdateGame(float dt) {
 // iterate ECS entities with a Jolt BodyID
 void TutorialGame::SyncPhysicsToTransforms(float fixedTimestep) {
   ecs::Ecs& registry = scene.getEcs();
-
   auto view = registry.view<JPH::BodyID, components::Transform>();
+  std::vector<JPH::BodyID> bodyIds;
+  std::vector<components::Transform*> transforms;
 
-  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
-    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
-    if (!lock.Succeeded()) {
-      return;
-    }
+  view.each([&](JPH::BodyID& bodyId, components::Transform& transform) { 
+      bodyIds.push_back(bodyId);
+      transforms.push_back(&transform);
+  });
 
-    const JPH::Body& body = lock.GetBody();
+  if (bodyIds.empty())
+    return;
 
-    JPH::Vec3 jPos = body.GetPosition();
-    JPH::Vec3 jVel = body.GetLinearVelocity();
+  JPH::BodyLockMultiRead lock(physics.GetBodyLockInterface(), bodyIds.data(),
+                              static_cast<int>(bodyIds.size()));
+
+  for (size_t i = 0; i < bodyIds.size(); ++i) {
+
+    const JPH::Body* body = lock.GetBody(static_cast<int>(i));
+    if (!body && !body->IsActive())
+      continue;
+
+    auto& compTransform = transforms[i];
+
+    JPH::Vec3 jPos = body->GetPosition();
+    JPH::Vec3 jVel = body->GetLinearVelocity();
 
     JPH::Vec3 interpolatedPos = jPos + jVel * (interpolationAlpha * fixedTimestep);
 
-    JPH::Quat jRot = body.GetRotation();
+    JPH::Quat jRot = body->GetRotation();
 
     Vector3 worldPos(interpolatedPos.GetX(), interpolatedPos.GetY(),
                      interpolatedPos.GetZ());
     Quaternion worldRot(jRot.GetX(), jRot.GetY(), jRot.GetZ(), jRot.GetW());
 
-    ecs::Entity parentEntity = compTransform.getParent();
+    ecs::Entity parentEntity = compTransform->getParent();
 
     if (parentEntity.isValid() && parentEntity.hasAllComponents<components::Transform>()) {
       const Matrix4& parentGlobal =
@@ -239,14 +251,14 @@ void TutorialGame::SyncPhysicsToTransforms(float fixedTimestep) {
       Vector4 localPos4 =
           parentInverse * Vector4(worldPos.x, worldPos.y, worldPos.z, 1.0f);
 
-      compTransform.getLocalMut()
+      compTransform->getLocalMut()
           .SetPosition(Vector3(localPos4.x, localPos4.y, localPos4.z))
           .SetOrientation(
               worldRot); 
     } else {
-      compTransform.getLocalMut().SetPosition(worldPos).SetOrientation(worldRot);
+      compTransform->getLocalMut().SetPosition(worldPos).SetOrientation(worldRot);
     }
-  });
+  }
 }
 
 void TutorialGame::UpdateKeys() {
