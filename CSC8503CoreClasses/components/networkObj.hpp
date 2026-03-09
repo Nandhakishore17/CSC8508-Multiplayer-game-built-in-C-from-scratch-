@@ -17,10 +17,19 @@ namespace NCL::CSC8503 {
 }
 
 namespace components {
+	enum class MeshType {
+		Cube,
+		Sphere,
+		Capsule,
+		Theta, // these ones are for the custom models if we get them implemented
+		Zeta
+	};
+
 	struct NetworkObj {
 		int networkID = -1;
 		int deltaErrors = 0;
 		int fullErrors = 0;
+		MeshType mesh = MeshType::Cube;
 
 		NCL::CSC8503::NetworkState lastFullState;
 		std::vector<NCL::CSC8503::NetworkState> stateHistory;
