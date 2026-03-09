@@ -41,12 +41,16 @@ set(Networking_Headers
  "GameClient.h"
  "GameServer.h"
  "NetworkBase.h"
+ "NetworkSync.h"
+ "LobbySession.h"
 )
 source_group("Networking\\Headers" FILES ${Networking_Headers})
 set(Networking_Sources
  "GameClient.cpp"
  "GameServer.cpp"
  "NetworkBase.cpp"
+ "NetworkSync.cpp"
+ "LobbySession.cpp"
 )
 source_group("Networking\\Sources" FILES ${Networking_Sources})
 

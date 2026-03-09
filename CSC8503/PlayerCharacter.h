@@ -31,6 +31,8 @@ namespace NCL::CSC8503 {
 
     // ── Core interface ─────────────────────────────────────────────
     virtual void HandleInput(float dt) = 0;
+    virtual void ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ);
+
     virtual void Update(float dt);
     virtual void TakeDamage(float amount, ElementType type);
     virtual void DrawHUD(float& yOffset) = 0;

@@ -8,6 +8,7 @@
 #include "components/lights.hpp"
 #include "components/player.hpp"
 #include "components/transform.hpp"
+#include "components/networkObj.hpp"
 
 #include "settings/InputSettings.hpp"
 #include "settings/ParticleSettings.hpp"
@@ -47,6 +48,8 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
+
+#include "NetworkSync.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -136,6 +139,7 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   poolsSystem = std::make_unique<systems::PoolsSystem>( scene.getEcs(), dispatcher, joltBodyInterface);
 
   InitialiseAssets();
+  renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 }
 
 TestGame::~TestGame() {
@@ -148,7 +152,6 @@ TestGame::~TestGame() {
     bodyInterface->RemoveBody(bodyId);
     bodyInterface->DestroyBody(bodyId);
   });
-
   UnregisterTypes();
 
   particles.clear();
@@ -647,6 +650,7 @@ void TestGame::SpawnRandomObjects() {
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         1.0f});
+    e.addComponent<components::NetworkObj>();
 
     BoxShapeSettings cubeShapeSettings(
         Vec3(size * 0.5f, size * 0.5f, size * 0.5f));
@@ -934,7 +938,7 @@ void TestGame::UpdateGame(float dt) {
   accumulator += dt;
 
   while (accumulator >= fixedTimestep) {
-    physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator, &jobSystem);
+    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
     accumulator -= fixedTimestep;
   }
 

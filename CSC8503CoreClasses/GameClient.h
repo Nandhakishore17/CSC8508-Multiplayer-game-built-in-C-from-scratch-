@@ -12,14 +12,17 @@ namespace NCL {
 			GameClient();
 			~GameClient();
 
-			bool Connect(uint8_t a, uint8_t b, uint8_t c, uint8_t d, int portNum);
+			bool Connect(uint8_t a, uint8_t b, uint8_t c, uint8_t d, int portNum, int timeoutMs = 5000);
             bool Disconnect();
 
 			void SendPacket(GamePacket&  payload);
 
 			void UpdateClient();
+
+			bool IsConnected() const { return netPeer != nullptr && connected; }
 		protected:	
 			_ENetPeer*	netPeer;
+			bool connected = false;
 		};
 	}
 }
