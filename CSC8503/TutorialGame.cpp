@@ -216,10 +216,26 @@ void TutorialGame::SyncPhysicsToTransforms() {
     JPH::Vec3 jPos = body.GetPosition();
     JPH::Quat jRot = body.GetRotation();
 
-    compTransform.getLocalMut()
-        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
-        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
-                                               jRot.GetZ(), jRot.GetW()));
+    Vector3 worldPos(jPos.GetX(), jPos.GetY(), jPos.GetZ());
+    Quaternion worldRot(jRot.GetX(), jRot.GetY(), jRot.GetZ(), jRot.GetW());
+
+    ecs::Entity parentEntity = compTransform.getParent();
+
+    if (parentEntity.isValid() && parentEntity.hasAllComponents<components::Transform>()) {
+      const Matrix4& parentGlobal =
+          parentEntity.getComponents<components::Transform>().getGlobal();
+      Matrix4 parentInverse = Matrix::Inverse(parentGlobal);
+
+      Vector4 localPos4 =
+          parentInverse * Vector4(worldPos.x, worldPos.y, worldPos.z, 1.0f);
+
+      compTransform.getLocalMut()
+          .SetPosition(Vector3(localPos4.x, localPos4.y, localPos4.z))
+          .SetOrientation(
+              worldRot); 
+    } else {
+      compTransform.getLocalMut().SetPosition(worldPos).SetOrientation(worldRot);
+    }
   });
 }
 
