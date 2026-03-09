@@ -52,7 +52,7 @@ namespace NCL::CSC8503 {
 
       void UpdateKeys();
 
-      void SyncPhysicsToTransforms();
+      void SyncPhysicsToTransforms(float fixedTimestep);
 
       void InitWorld();
 
@@ -110,8 +110,10 @@ namespace NCL::CSC8503 {
 
       bool useGravity;
       bool inSelectionMode;
+      bool slowMotion;
 
       float forceMagnitude;
+      float interpolationAlpha;
 
       NCL::Rendering::Mesh capsuleMesh{};
       NCL::Rendering::Mesh cubeMesh{};

@@ -107,6 +107,7 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
   forceMagnitude = 10.0f;
   useGravity = true;
   inSelectionMode = false;
+  slowMotion = false;
 
   physics.SetGravity({0, -9.81f, 0});
 
@@ -174,7 +175,7 @@ void TutorialGame::InitialiseAssets() {
 void TutorialGame::UpdateGame(float dt) {
   UpdateKeys();
 
-  constexpr float fixedTimestep = 1.0f / 60.0f;
+  constexpr float fixedTimestep =  1.0f / 60.0f;
 
   if (useGravity) {
     Debug::Print("(G)ravity on", Vector2(5, 95), Debug::RED);
@@ -186,9 +187,11 @@ void TutorialGame::UpdateGame(float dt) {
   Debug::DrawLine(Vector3(), Vector3(0, 100, 0), Vector4(0, 1, 0, 1));
   Debug::DrawLine(Vector3(), Vector3(0, 0, 100), Vector4(0, 0, 1, 1));
 
+  float slowMotionFactor = slowMotion ? 0.25f : 1.0f;
+
   const int cCollisionSteps = 1;
   static float accumalator = 0.0f;
-  accumalator += dt;
+  accumalator += dt * slowMotionFactor;
 
   while (accumalator >= fixedTimestep) {
     physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
@@ -196,11 +199,13 @@ void TutorialGame::UpdateGame(float dt) {
     accumalator -= fixedTimestep;
   }
 
-  SyncPhysicsToTransforms();
+  interpolationAlpha = accumalator / fixedTimestep;
+
+  SyncPhysicsToTransforms(fixedTimestep);
 }
 
 // iterate ECS entities with a Jolt BodyID
-void TutorialGame::SyncPhysicsToTransforms() {
+void TutorialGame::SyncPhysicsToTransforms(float fixedTimestep) {
   ecs::Ecs& registry = scene.getEcs();
 
   auto view = registry.view<JPH::BodyID, components::Transform>();
@@ -214,9 +219,14 @@ void TutorialGame::SyncPhysicsToTransforms() {
     const JPH::Body& body = lock.GetBody();
 
     JPH::Vec3 jPos = body.GetPosition();
+    JPH::Vec3 jVel = body.GetLinearVelocity();
+
+    JPH::Vec3 interpolatedPos = jPos + jVel * (interpolationAlpha * fixedTimestep);
+
     JPH::Quat jRot = body.GetRotation();
 
-    Vector3 worldPos(jPos.GetX(), jPos.GetY(), jPos.GetZ());
+    Vector3 worldPos(interpolatedPos.GetX(), interpolatedPos.GetY(),
+                     interpolatedPos.GetZ());
     Quaternion worldRot(jRot.GetX(), jRot.GetY(), jRot.GetZ(), jRot.GetW());
 
     ecs::Entity parentEntity = compTransform.getParent();
@@ -280,6 +290,12 @@ void TutorialGame::UpdateKeys() {
     else {
         std::cout << "No entity hit" << std::endl;
     }
+  }
+
+  if (Window::GetKeyboard()->KeyDown(KeyCodes::SHIFT)) {
+    slowMotion = true;
+  } else {
+    slowMotion = false;
   }
 }
 
