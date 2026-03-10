@@ -18,6 +18,9 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 
 #include "PhysicsSetup.h"
 
@@ -328,95 +331,92 @@ void ZetaCharacter::UpdateProjectiles(float dt) {
 
 void ZetaCharacter::CheckProjectileCollisions() {
   auto &ecs = scene.getEcs();
+  const JPH::NarrowPhaseQuery& narrowPhase = physics.GetNarrowPhaseQuery();
 
   for (int i = static_cast<int>(projectiles.size()) - 1; i >= 0; --i) {
     auto &pi = projectiles[i];
     if (!ecs.valid(pi.handle))
       continue;
 
-    auto projPos =
-        ecs.get<components::Transform>(pi.handle).getLocal().GetPosition();
     auto &proj = ecs.get<Projectile>(pi.handle);
-    bool destroyed = false;
+    if (proj.element != ElementType::Electric)
+		continue; 
 
-    // Generators
-    auto genView = ecs.view<Generator, components::Transform>();
-    for (auto [genEntity, gen, genT] : genView.each()) {
-      auto genPos = genT.getLocal().GetPosition();
-      float dx = projPos.x - genPos.x;
-      float dy = projPos.y - genPos.y;
-      float dz = projPos.z - genPos.z;
-      float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+	JPH::RVec3 projPos = bodyInterface.GetCenterOfMassPosition(pi.bodyID);
 
-      if (dist < 1.5f && proj.element == ElementType::Electric && !gen.isOn) {
-        gen.isOn = true;
-        if (ecs.all_of<components::Color>(genEntity)) {
-          ecs.get<components::Color>(genEntity).color =
-              settings::Zeta::GeneratorOnColor;
+    JPH::SphereShape queryShape(settings::Zeta::ProjectileRadius * 2.0f);
+
+	JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+    narrowPhase.CollideShape(
+        &queryShape,
+        JPH::Vec3::sReplicate(1.0f),
+        JPH::RMat44::sTranslation(projPos),
+        JPH::CollideShapeSettings{},
+        JPH::RVec3::sZero(),
+        collector,
+        {},
+        {},
+        JPH::IgnoreSingleBodyFilter(pi.bodyID)
+    );
+
+	bool destroyed = false;
+
+    for (const JPH::CollideShapeResult& hit : collector.mHits) {
+        JPH::BodyID hitBodyID = hit.mBodyID2;
+
+        // Find the entity with this body ID
+        auto bodyView = ecs.view<JPH::BodyID>();
+        for (auto [e, bodyId] : bodyView.each()) {
+            if (bodyId != hitBodyID)
+                continue;
+
+            // Check if it's a Generator
+            if (ecs.all_of<Generator>(e)) {
+                auto& gen = ecs.get<Generator>(e);
+                if (!gen.isOn) {
+                    gen.isOn = true;
+                    if (ecs.all_of<components::Color>(e)) {
+                        ecs.get<components::Color>(e).color = settings::Zeta::GeneratorOnColor;
+                    }
+                    destroyed = true;
+                }
+            }
+            // Check if it's a Water enemy
+            else if (ecs.all_of<EnemyTag>(e)) {
+                auto& enemy = ecs.get<EnemyTag>(e);
+                if (enemy.alive && enemy.element == ElementType::Water) {
+                    enemy.alive = false;
+                    enemy.health = 0;
+                    if (ecs.all_of<components::Transform>(e)) {
+                        ecs.get<components::Transform>(e).getLocalMut().SetScale({ 0, 0, 0 });
+                    }
+                    destroyed = true;
+                }
+            }
+            // Check if it's Chargeable (Theta)
+            else if (ecs.all_of<ChargeableTag>(e)) {
+                auto& charge = ecs.get<ChargeableTag>(e);
+                charge.isCharged = true;
+                charge.chargeTimer = charge.chargeDuration;
+                if (ecs.all_of<components::Color>(e)) {
+                    ecs.get<components::Color>(e).color = NCL::Maths::Vector4{ 0.3f, 0.8f, 1.0f, 1.0f };
+                }
+                destroyed = true;
+            }
+
+            if (destroyed)
+                break;
         }
-        bodyInterface.RemoveBody(pi.bodyID);
-        bodyInterface.DestroyBody(pi.bodyID);
-        ecs.destroy(pi.handle);
-        projectiles.erase(projectiles.begin() + i);
-        destroyed = true;
-        break;
-      }
+
+        if (destroyed)
+            break;
     }
-    if (destroyed)
-      continue;
 
-    // Water enemies
-    auto enemyView = ecs.view<EnemyTag, components::Transform>();
-    for (auto [enemyEntity, enemy, enemyT] : enemyView.each()) {
-      if (!enemy.alive)
-        continue;
-
-      auto enemyPos = enemyT.getLocal().GetPosition();
-      float dx = projPos.x - enemyPos.x;
-      float dy = projPos.y - enemyPos.y;
-      float dz = projPos.z - enemyPos.z;
-      float dist = sqrtf(dx * dx + dy * dy + dz * dz);
-
-      if (dist < 1.2f && proj.element == ElementType::Electric &&
-          enemy.element == ElementType::Water) {
-        enemy.alive = false;
-        enemy.health = 0;
-        enemyT.getLocalMut().SetScale({0, 0, 0});
+    if (destroyed) {
         bodyInterface.RemoveBody(pi.bodyID);
         bodyInterface.DestroyBody(pi.bodyID);
         ecs.destroy(pi.handle);
         projectiles.erase(projectiles.begin() + i);
-        destroyed = true;
-        break;
-      }
-    }
-    if (destroyed)
-      continue;
-
-    // Chargeable entities (Theta)
-    auto chargeView = ecs.view<ChargeableTag, components::Transform>();
-    for (auto [ce, charge, chargeT] : chargeView.each()) {
-      auto cPos = chargeT.getLocal().GetPosition();
-      float dx = projPos.x - cPos.x;
-      float dy = projPos.y - cPos.y;
-      float dz = projPos.z - cPos.z;
-      float dist = sqrtf(dx * dx + dy * dy + dz * dz);
-
-      if (dist < 2.5f && proj.element == ElementType::Electric) {
-        charge.isCharged = true;
-        charge.chargeTimer = charge.chargeDuration;
-        // Visual feedback — electric glow
-        if (ecs.all_of<components::Color>(ce)) {
-          ecs.get<components::Color>(ce).color =
-              NCL::Maths::Vector4{0.3f, 0.8f, 1.0f, 1.0f}; // electric blue
-        }
-        bodyInterface.RemoveBody(pi.bodyID);
-        bodyInterface.DestroyBody(pi.bodyID);
-        ecs.destroy(pi.handle);
-        projectiles.erase(projectiles.begin() + i);
-        destroyed = true;
-        break;
-      }
     }
   }
 }
