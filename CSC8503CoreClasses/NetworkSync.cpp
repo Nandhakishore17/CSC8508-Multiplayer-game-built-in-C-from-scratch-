@@ -1,0 +1,560 @@
+﻿#include "NetworkSync.h"
+#include "NetworkBase.h"
+#include "GameServer.h"
+#include "GameClient.h"
+#include <iostream>
+#include <string>
+
+#include "components/transform.hpp"
+#include "components/networkObj.hpp"
+#include "components/color.hpp"
+
+#include "../NCLCoreClasses/Maths.h"
+#include "../NCLCoreClasses/Vector.h"
+#include "../NCLCoreClasses/Quaternion.h"
+
+#include "../CSC8503/PlayerCharacter.h"
+
+using namespace NCL;
+using namespace CSC8503;
+using namespace NCL::Maths;
+
+std::vector<unsigned int> IPTokenise(std::string& rawList, std::string delim) {
+    std::vector<unsigned int> tokens(4, 0);
+    sscanf_s(rawList.c_str(), "%u.%u.%u.%u",
+             &tokens[0], &tokens[1], &tokens[2], &tokens[3]);
+    return tokens;
+}
+
+// manage server and client here
+
+GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene& scene)
+	: port(NetworkBase::GetDefaultPort()),
+	client(),
+	clientID(clientID),
+	fullPcktReceiver(new FullPacketReceiver(name, scene)),
+	shutdownReceiver(new ShutdownPacketReceiver(name)),
+	scene(scene),
+	wrldReceiver(new WorldDataReceiver(scene))
+{
+	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
+	client.RegisterPacketHandler(Delta_State, fullPcktReceiver);
+	client.RegisterPacketHandler(Shutdown, shutdownReceiver);
+	client.RegisterPacketHandler(Hello, wrldReceiver);
+	latestPacketID = 0;
+}
+
+bool GameClientWrapper::AttemptConnection(std::string charIP) {
+	std::vector<unsigned int> ipSegments = IPTokenise(charIP,".");
+	if (ipSegments.size() != 4) {
+		std::cout << "CLIENT: IP segments were incorrect!";
+		return false;
+	}
+	else {
+		return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
+	}
+}
+
+bool GameClientWrapper::AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
+	//bool success = client.Connect(127, 0, 0, 1, port, 5000);
+	constexpr int maxRetries = 10;
+	constexpr int retryDelayMs = 1000; // wait 1 s between attempts
+
+	for (int attempt = 0; attempt < maxRetries; ++attempt) {
+		bool success = client.Connect(a, b, c, d, port, retryDelayMs);
+		if (success) {
+			return true;
+		}
+		std::cout << "CLIENT: Attempt " << (attempt + 1) << "/" << maxRetries
+			<< " failed, retrying...\n";
+	}
+	std::cout << "CLIENT: All connection attempts exhausted.\n";
+	return false;
+}
+
+void GameClientWrapper::Update() {
+	client.UpdateClient();
+	SetPacketID(fullPcktReceiver->GetState());
+}
+
+void GameClientWrapper::SendStringMessage(std::string msg) {
+	StringPacket stringMsg(msg);
+	client.SendPacket(stringMsg);
+}
+
+void GameClientWrapper::ClientDisconnect() {
+	ShutdownPacket end;
+	client.SendPacket(end);
+	if (client.Disconnect()) {
+		std::cout << "Disconnected...\n";
+	}
+	else {
+		std::cout << "Failure: Is not connected\n";
+	}
+}
+
+void GameClientWrapper::SendGamePacket(ClientPacket c) {
+	client.SendPacket(c);
+}
+
+GameServerWrapper::GameServerWrapper(std::string name) {
+	port = NetworkBase::GetDefaultPort();
+	server = std::make_unique<NCL::CSC8503::GameServer>(port, 2);
+	clientPacketReceiver = std::make_unique<ClientPacketReceiver>(name);
+	server->RegisterPacketHandler(BasicNetworkMessages::Client_State, clientPacketReceiver.get());
+	highestPacketID = 0;
+	highestAck.assign(2, 0);
+}
+
+int GameServerWrapper::ReturnAck(int player) {
+	if (player < 0 || player >= static_cast<int>(highestAck.size())) return 0;
+	return highestAck[player];
+}
+
+void GameServerWrapper::Update() { server->UpdateServer(); }
+
+void GameServerWrapper::SendStringMessage(std::string msg) {
+	StringPacket serverMsg(msg);
+	server->SendGlobalPacket(serverMsg);
+}
+
+void GameServerWrapper::SendPacket(GamePacket& p, int player) {
+	server->SendPeerPacket(p,player);
+}
+
+void GameServerWrapper::SendPacket(GamePacket* p, int player) {
+	if (p != nullptr) {
+		server->SendPeerPacket(*p, player);
+	}
+}
+
+void GameServerWrapper::ServerDisconnect() {
+	server->Shutdown();
+}
+
+void GameServerWrapper::Flush() {
+	server->Flush();
+}
+
+void FullPacketReceiver::ReceivePacket(int type, GamePacket* payload, int source) {
+	if (type == Full_State) {
+		FullPacket* fullPacket = (FullPacket*)payload;
+		latestID = fullPacket->fullState.stateID;
+
+		auto& registry = scene.getEcs();
+		auto view = registry.view<components::NetworkObj>();
+		for (auto enttEntity : view) {
+			ecs::Entity entity(enttEntity, registry);
+			auto& netObj = entity.getComponents<components::NetworkObj>();
+			if (netObj.networkID == fullPacket->objectID) {
+				NetworkSync::ReadPacket(entity, *payload);
+				break;
+			}
+		}
+	}
+	else if (type == Delta_State) {
+		DeltaPacket* deltaPacket = (DeltaPacket*)payload;
+
+		auto& registry = scene.getEcs();
+		auto view = registry.view<components::NetworkObj>();
+		for (auto enttEntity : view) {
+			ecs::Entity entity(enttEntity, registry);
+			auto& netObj = entity.getComponents<components::NetworkObj>();
+			if (netObj.networkID == deltaPacket->objectID) {
+				NetworkSync::ReadPacket(entity, *payload);
+				break;
+			}
+		}
+	}
+}
+
+// manage packets here
+
+bool NetworkSync::ReadPacket(ecs::Entity entity, GamePacket& p) {
+	if (!entity.isValid() || !entity.hasAllComponents<components::NetworkObj>()) {
+		return false;
+	}
+
+	if (p.type == Delta_State) {
+		return ReadDeltaPacket(entity, (DeltaPacket&)p);
+	}
+
+	if (p.type == Full_State) {
+		return ReadFullPacket(entity, (FullPacket&)p);
+	}
+	return false;
+}
+
+bool NetworkSync::WritePacket(ecs::Entity entity, GamePacket** p, bool deltaFrame, int stateID) {
+	if (!entity.isValid() || !entity.hasAllComponents<components::NetworkObj>()) {
+		return false;
+	}
+
+	if (deltaFrame) {
+		if (WriteDeltaPacket(entity, p, stateID)) { 
+			return true;
+		}
+		return WriteFullPacket(entity, p);
+	}
+	return WriteFullPacket(entity, p);
+}
+
+bool NetworkSync::ReadDeltaPacket(ecs::Entity entity, DeltaPacket& p) {
+	auto& netObj = entity.getComponents<components::NetworkObj>();
+
+	if (p.fullID != netObj.lastFullState.stateID) {
+		netObj.deltaErrors++;
+		return false;
+	}
+
+	if (entity.hasAllComponents<components::Transform>()) {
+		Vector3 fullPos = netObj.lastFullState.position;
+		Quaternion fullOrientation = netObj.lastFullState.orientation;
+
+		fullPos.x += p.pos[0];
+		fullPos.y += p.pos[1];
+		fullPos.z += p.pos[2];
+
+		fullOrientation.x += ((float)p.orientation[0]) / 127.0f;
+		fullOrientation.y += ((float)p.orientation[1]) / 127.0f;
+		fullOrientation.z += ((float)p.orientation[2]) / 127.0f;
+		fullOrientation.w += ((float)p.orientation[3]) / 127.0f;
+
+		auto& transform = entity.getComponents<components::Transform>();
+		auto& localTransform = transform.getLocalMut();
+		localTransform.SetPosition(fullPos);
+		localTransform.SetOrientation(fullOrientation);
+	}
+
+	return true;
+}
+
+bool NetworkSync::ReadFullPacket(ecs::Entity entity, FullPacket& p) {
+	auto& netObj = entity.getComponents<components::NetworkObj>();
+
+	if (p.fullState.stateID < netObj.lastFullState.stateID) {
+		netObj.fullErrors++;
+		return false;
+	}
+
+	netObj.lastFullState = p.fullState;
+
+	if (entity.hasAllComponents<components::Transform>()) {
+		auto& transform = entity.getComponents<components::Transform>();
+		auto& localTransform = transform.getLocalMut();
+		localTransform.SetPosition(netObj.lastFullState.position);
+		localTransform.SetOrientation(netObj.lastFullState.orientation);
+	}
+
+	netObj.stateHistory.emplace_back(netObj.lastFullState);
+
+	return true;
+}
+
+bool NetworkSync::WriteDeltaPacket(ecs::Entity entity, GamePacket** p, int stateID) {
+	auto& netObj = entity.getComponents<components::NetworkObj>();
+
+	NetworkState state;
+	if (!GetNetworkState(netObj,stateID,state)) {
+		return false;
+	}
+
+	if (!entity.hasAllComponents<components::Transform>()) {
+		return false;
+	}
+
+	auto& transform = entity.getComponents<components::Transform>();
+
+	const auto& localTransform = transform.getLocal();
+
+	Vector3 currentPos = localTransform.GetPosition();
+	Quaternion currentOrientation = localTransform.GetOrientation();
+
+	Vector3 deltaPos = currentPos - state.position;
+	Quaternion deltaOrientation = currentOrientation - state.orientation;
+
+	DeltaPacket* dp = new DeltaPacket();
+	dp->fullID = stateID;
+	dp->objectID = netObj.networkID;
+
+	dp->pos[0] = (char)deltaPos.x;
+	dp->pos[1] = (char)deltaPos.y;
+	dp->pos[2] = (char)deltaPos.z;
+
+	dp->orientation[0] = (char)(deltaOrientation.x * 127.0f);
+	dp->orientation[1] = (char)(deltaOrientation.y * 127.0f);
+	dp->orientation[2] = (char)(deltaOrientation.z * 127.0f);
+	dp->orientation[3] = (char)(deltaOrientation.w * 127.0f);
+
+	*p = dp;
+	return true;
+}
+
+bool NetworkSync::WriteFullPacket(ecs::Entity entity, GamePacket** p) {
+	auto& netObj = entity.getComponents<components::NetworkObj>();
+
+	if (!entity.hasAllComponents<components::Transform>()) {
+		return false;
+	}
+
+	auto& transform = entity.getComponents<components::Transform>();
+	const auto& localTransform = transform.getLocal();
+
+	FullPacket* fp = new FullPacket();
+	fp->objectID = netObj.networkID;
+	fp->fullState.position = localTransform.GetPosition();
+	fp->fullState.orientation = localTransform.GetOrientation();
+	fp->fullState.stateID = netObj.lastFullState.stateID++;
+
+	*p = fp;
+	return true;
+}
+
+bool NetworkSync::GetNetworkState(const components::NetworkObj& netObj, int stateID, NetworkState& state) {
+	for (const auto& historyState : netObj.stateHistory) {
+		if (historyState.stateID == stateID) {
+			state = historyState;
+			return true;
+		}
+	}
+	return false;
+}
+
+void NetworkSync::UpdateRegistryStateHistory(ecs::Ecs& registry, int minID) {
+	auto view = registry.view<components::NetworkObj>();
+	for (auto enttEntity : view) {
+		ecs::Entity entity(enttEntity, registry);
+		UpdateLocalStateHistory(entity, minID);
+	}
+}
+
+void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
+	auto& netObj = entity.getComponents<components::NetworkObj>();
+	for (auto i = netObj.stateHistory.begin(); i < netObj.stateHistory.end();) {
+		if ((*i).stateID < minID) {
+			i = netObj.stateHistory.erase(i);
+		}
+		else {
+			++i;
+		}
+	}
+}
+
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::PhysicsSystem& physics) : scene(scene), physics(physics), runningServer(runningServer), Gclient("client", 1, scene), Gserver(nullptr) {
+	if (runningServer) {
+		Gserver = std::make_unique<GameServerWrapper>("Host");
+		Gclient.ChangeClientID(0);
+		this->singleplayer = false;
+		lastClientCount++;
+
+		Gserver->SetCallback([this](int peerID, const ClientPacket& packet) {
+
+			if (peerID == 0) {
+				std::cout << "SERVER: Ignoring packet from host's own client (peerID=0)\n";
+				return;
+			}
+
+			if (clientCharacter == nullptr) {
+				std::cout << "SERVER: clientCharacter is null - was SetPlayerCharacters called?\n";
+				return;
+			}
+			
+			lastClientInput = packet;
+			hasClientInput = true;
+		});
+	}
+}
+
+void NetCodeSession::BroadcastSnapshot() {
+	ecs::Ecs& registry = scene.getEcs();
+
+	auto view = registry.view<components::NetworkObj>();
+	int latestServerPID = Gserver->GetPacketID();
+
+	if (Gserver->GetCount() > lastClientCount) {
+		int newClientID = Gserver->GetCount() - 1;
+		SendWorldState(scene, newClientID);
+		lastClientCount = Gserver->GetCount();
+	}
+	else {
+		for (int i = 0; i < Gserver->GetCount(); i++) { // each connected player
+			int playerAck = Gserver->ReturnAck(i);
+			int diff = playerAck - latestServerPID;
+			int absDiff = std::abs(diff);
+
+			bool delta = (absDiff < 10);
+
+			for (auto enttEntity : view) {
+				GamePacket* newPacket = nullptr;
+				ecs::Entity entity(enttEntity, registry);
+				if (NetworkSync::WritePacket(entity, &newPacket, delta, latestServerPID)) {
+					Gserver->SendPacket(newPacket, i);
+				}
+				delete newPacket;
+			}
+		}
+		Gserver->IteratePacketID();
+	}
+
+    if (Gserver && Gserver->GetCount() > 0) {
+        Gserver->Flush();
+    }
+}
+
+void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
+	WorldDataPacket worldPacket;
+
+	auto& registry = scene.getEcs();
+	auto view = registry.view<components::NetworkObj>();
+
+	for (auto enttEntity : view) {
+		ecs::Entity entity(enttEntity, registry);
+
+		auto& netObj = entity.getComponents<components::NetworkObj>();
+		auto& transform = entity.getComponents<components::Transform>();
+		const auto& localTransform = transform.getLocal();
+
+		std::string name = "";
+		if (entity.hasAllComponents<components::Name>()) {
+			name = entity.getComponents<components::Name>().name;
+		}
+
+		worldPacket.AddEntity(netObj.networkID, name, localTransform.GetPosition(), localTransform.GetOrientation());
+		
+		auto& ed = worldPacket.entities[worldPacket.entityCount - 1];
+		ed.scale = localTransform.GetScale();
+
+		if (entity.hasAllComponents<components::Color>()) {
+			ed.color = entity.getComponents<components::Color>().color;
+		}
+		else {
+			ed.color = NCL::Maths::Vector4(1,1,1,1);
+		}
+		
+		if (name.find("Sphere") != std::string::npos) {
+			ed.meshType = NetMeshType::Sphere;
+		}
+		else if (name.find("Capsule") != std::string::npos || name.find("Zeta") != std::string::npos || name.find("Theta") != std::string::npos) {
+			ed.meshType = NetMeshType::Capsule;
+		}
+		else {
+			ed.meshType = NetMeshType::Cube;
+		}
+
+		ed.isStatic = true;
+		if (entity.hasAllComponents<JPH::BodyID>()) {
+			auto& bodyId = entity.getComponents<JPH::BodyID>();
+			JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
+			if (lock.Succeeded()) {
+				ed.isStatic = (lock.GetBody().GetMotionType() == JPH::EMotionType::Static);
+			}
+		}
+
+		if (worldPacket.entityCount >= 64) {
+			SendPeerPacket(worldPacket, peerID);
+			worldPacket = WorldDataPacket();
+		}
+	}
+
+	if (worldPacket.entityCount > 0) {
+		SendPeerPacket(worldPacket, peerID);
+	}
+}
+
+void NetCodeSession::SendPeerPacket(GamePacket& packet, int peerID) {
+	Gserver->SendPacket(packet, peerID);
+}
+
+void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
+	ClientPacket newPacket;
+
+	if (inputList.player1) {
+		newPacket.buttonstates[0] = 1;
+	}
+
+	float len = sqrtf(inputList.moveX * inputList.moveX + inputList.moveZ * inputList.moveZ);
+	if (len > 1.0f) {
+		inputList.moveX /= len;
+		inputList.moveZ /= len;
+	}
+
+	if (inputList.moveZ > 0.f) { newPacket.buttonstates[1] = 1; }
+	if (inputList.moveZ < 0.f) { newPacket.buttonstates[2] = 1; }
+	if (inputList.moveX < 0.f) { newPacket.buttonstates[3] = 1; }
+	if (inputList.moveX > 0.f) { newPacket.buttonstates[4] = 1; }
+
+	newPacket.buttonstates[8] = static_cast<char>(inputList.moveX * 127.0f);
+	newPacket.buttonstates[9] = static_cast<char>(inputList.moveZ * 127.0f);
+
+	if (inputList.jump) { newPacket.buttonstates[5] = 1; }
+	if (inputList.f)    { newPacket.buttonstates[6] = 1; }
+	if (inputList.q)    { newPacket.buttonstates[7] = 1; }
+
+	newPacket.lastID = Gclient.GetPacketID();
+	Gclient.SendGamePacket(newPacket);
+}
+
+bool NetCodeSession::SetupNetworking() {
+    if (runningServer && Gserver != nullptr) {
+        std::atomic<bool> connected{ false };
+        std::atomic<bool> keepRunning{ true };
+
+        std::thread serverConnectionThread([this, &keepRunning]() {
+            while (keepRunning) {
+                Gserver->Update();
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+        });
+
+        Gclient.SetPort(connectPort);
+        connected = Gclient.AttemptConnection(connectIP);
+
+        keepRunning = false;
+        if (serverConnectionThread.joinable()) {
+            serverConnectionThread.join();
+        }
+
+        return connected;
+    }
+
+    Gclient.SetPort(connectPort); 
+    return Gclient.AttemptConnection(connectIP);
+}
+
+bool NetCodeSession::IsConnected() const {
+	return Gclient.GetClient().IsConnected();
+}
+
+void NetCodeSession::CloseNetworking() {
+	if (runningServer) {
+		Gserver->ServerDisconnect();
+	}
+	Gclient.ClientDisconnect();
+
+}
+
+	
+
+void NetCodeSession::Update(float dt, InputTracker inputList) {
+	if (runningServer) {
+		Gserver->Update();
+
+		if (clientCharacter != nullptr && hasClientInput) {
+			float moveX = static_cast<float>(static_cast<signed char>(lastClientInput.buttonstates[8])) / 127.0f;
+			float moveZ = static_cast<float>(static_cast<signed char>(lastClientInput.buttonstates[9])) / 127.0f;
+			bool jump    = lastClientInput.buttonstates[5] != 0;
+			bool actionF = lastClientInput.buttonstates[6] != 0;
+			bool actionQ = lastClientInput.buttonstates[7] != 0;
+			clientCharacter->ApplyNetworkInput(moveX, moveZ, jump, actionF, actionQ);
+		}
+		/*snapshotTimer += dt;
+		if (snapshotTimer >= snapshotInterval) {
+			snapshotTimer -= snapshotInterval;*/
+			BroadcastSnapshot();
+		//}
+	}
+	Gclient.Update();
+	if (!runningServer) {
+		UpdateAsClient(dt, inputList);
+	}
+}

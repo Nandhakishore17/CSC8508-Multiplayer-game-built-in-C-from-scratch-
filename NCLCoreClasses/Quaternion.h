@@ -9,6 +9,7 @@ https://research.ncl.ac.uk/game/
 #pragma once
 #include "Matrix.h"
 #include "Vector.h"
+#include <concepts>
 
 namespace NCL::Maths {
   class Quaternion {
@@ -109,7 +110,12 @@ namespace NCL::Maths {
                                            const Quaternion& q);
     inline friend std::istream& operator>>(std::istream& i, Quaternion& v);
 
-    template <typename T> constexpr Quaternion(const T& mat) {
+    template <typename T>
+    constexpr Quaternion(const T& mat)
+      requires(requires(T& m) {
+        { m.array[0][0] } -> std::convertible_to<float>;
+      })
+    {
       float r11 = mat.array[0][0];
       float r12 = mat.array[0][1];
       float r13 = mat.array[0][2];

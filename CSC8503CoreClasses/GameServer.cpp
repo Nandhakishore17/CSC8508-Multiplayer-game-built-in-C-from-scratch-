@@ -2,6 +2,8 @@
 #include "GameWorld.h"
 #include "enet/enet.h"
 #include "net-logger.hpp"
+#include <iostream>
+#include <map>
 
 using namespace NCL;
 using namespace CSC8503;
@@ -9,7 +11,6 @@ using namespace CSC8503;
 GameServer::GameServer(int onPort, int maxClients) {
   port = onPort;
   clientMax = maxClients;
-  clientCount = 0;
   netHandle = nullptr;
   Initialise();
 }
@@ -17,9 +18,9 @@ GameServer::GameServer(int onPort, int maxClients) {
 GameServer::~GameServer() { Shutdown(); }
 
 void GameServer::Shutdown() {
-	SendGlobalPacket(BasicNetworkMessages::Shutdown);
-	UpdateServer();
-	if (netHandle != nullptr) {
+    if (netHandle != nullptr) {
+        SendGlobalPacket(BasicNetworkMessages::Shutdown);
+        UpdateServer();
         enet_host_destroy(netHandle);
         netHandle = nullptr;
 	}
@@ -33,7 +34,7 @@ bool GameServer::Initialise() {
   netHandle = enet_host_create(&address, clientMax, 1, 0, 0);
 
   if (!netHandle) {
-    NET_ERROR("Failed to create network handle!");
+    std::cout << "Failed to create network handle!" << std::endl;
     return false;
   }
 
@@ -47,14 +48,24 @@ bool GameServer::SendGlobalPacket(int msgID) {
 }
 
 bool GameServer::SendGlobalPacket(GamePacket& packet) {
-  ENetPacket* dataPacket =
-      enet_packet_create(&packet, packet.GetTotalSize(), 0);
+  ENetPacket* dataPacket = enet_packet_create(&packet, packet.GetTotalSize(), 0);
   enet_host_broadcast(netHandle, 0, dataPacket);
   return true;
 }
 
+bool GameServer::SendPeerPacket(GamePacket& packet, int peerMapping) {
+    if (peerMapping < 0 || peerMapping >= clientMax || connectedPeers.find(peerMapping) == connectedPeers.end()) {
+        std::cout << "Server: OUT OF BOUNDS CLIENT\n";
+        return false;
+    }
+    ENetPacket* dataPacket = enet_packet_create(&packet, packet.GetTotalSize(), 0);
+    enet_peer_send(connectedPeers[peerMapping],0,dataPacket);
+    return true;
+}
+
 void GameServer::UpdateServer() {
   if (!netHandle) {
+    std::cout << "No nethandle..." << std::endl;
     return;
   }
   ENetEvent event;
@@ -65,12 +76,11 @@ void GameServer::UpdateServer() {
 
 		if (type == ENetEventType::ENET_EVENT_TYPE_CONNECT) {
             std::cout << "Server: New client connected" << std::endl;
-			clientCount++;
+			connectedPeers[p->incomingPeerID] = p;
 		} 
 		else if (type == ENetEventType::ENET_EVENT_TYPE_DISCONNECT) {
 		    std::cout << "Server: A client has disconnected" << std::endl;
-		    clientCount++;
-			
+            connectedPeers.erase(p->incomingPeerID);
 		}
 		else if (type == ENetEventType::ENET_EVENT_TYPE_RECEIVE) {
             GamePacket* packet = (GamePacket*)event.packet->data;
@@ -78,6 +88,10 @@ void GameServer::UpdateServer() {
 		}
         enet_packet_destroy(event.packet);
 	}
+}
+
+void GameServer::Flush() {
+    enet_host_flush(netHandle);
 }
 
 void GameServer::SetGameWorld(GameWorld& g) { gameWorld = &g; }

@@ -11,8 +11,6 @@ set(Header_Files
     "NetSerialize.h"
     "NetPackets.h"
     "InputToCommand.h"
-    "NetworkedGame.h"
-    "NetworkPlayer.h"
     "StateGameObject.h"
     "TestGame.h"
     "TutorialGame.h"
@@ -30,8 +28,6 @@ set(Header_Files
 
 set(Source_Files
     "MainMenu.cpp"
-    "NetworkedGame.cpp"
-    "NetworkPlayer.cpp"
     "StateGameObject.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"
@@ -126,10 +122,14 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 # Dependencies
 ################################################################################
 
-target_link_libraries(${PROJECT_NAME}
-  PUBLIC
+target_link_libraries(${PROJECT_NAME} PUBLIC
     CSC8503::Core
     gltf::loader
     imgui::imgui
     NCL::Physics
+    PuzzleElements
 )
+
+if(WIN32)
+  target_link_libraries(${PROJECT_NAME} PUBLIC xinput.lib)
+endif()

@@ -67,3 +67,23 @@ void PlayerCharacter::UpdateGroundDetection() {
 void PlayerCharacter::PerformJump(float impulse) {
   bodyInterface.AddImpulse(bodyID, Vec3::sAxisY() * impulse);
 }
+
+void PlayerCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) {
+    if (!entity.isValid()) {
+        return;
+    }
+
+    float len = sqrtf(moveX * moveX + moveZ * moveZ);
+    if (len > 1.0f) {
+        moveX /= len;
+        moveZ /= len;
+    }
+    ApplyMovement(moveX, moveZ, moveSpeed);
+
+    bool jumpEdge = jump && !jumpKeyWasDown;
+    jumpKeyWasDown = jump;
+
+    if (jumpEdge && grounded) {
+        PerformJump(jumpImpulse);
+    }
+}

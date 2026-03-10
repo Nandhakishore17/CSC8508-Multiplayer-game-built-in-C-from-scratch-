@@ -4,10 +4,35 @@
 #include "Shader.h"
 #include "scene.hpp"
 #include "EnemyGameObject.h"
+#include "ZetaComponents.h"
+#include "MainMenu.h"
 
 #include <ecs/entity.hpp>
 #include <vector>
 #include <memory>
+
+//puzzleelements
+#include "Components/DoorComponent.h"
+#include "Events/PuzzleEvents.h"
+#include "Systems/DoorSystem.h"
+#include "Components/ButtonComponent.h"
+#include "Systems/ButtonSystem.h"
+#include "Components/PlatformComponent.h"
+#include "Systems/PlatformSystem.h"
+#include "Components/PressurePlateComponent.h"
+#include "Systems/PressurePlateSystem.h"
+#include "Components/KeyComponent.h"
+#include "Systems/KeySystem.h"
+#include "Components/PoolsComponent.h"
+#include "Systems/PoolsSystem.h"
+#include "Components/GeneratorComponent.h"
+#include "Systems/GeneratorSystem.h"
+#include "Components/CableComponent.h"
+#include "Systems/CableSystem.h"
+
+#ifdef JPH_PLATFORM_BLUE
+#include "Jolt/Core/PlatformBlue.h" 
+#endif
 
 #include <Jolt/Jolt.h>
 
@@ -22,61 +47,126 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "NetworkSync.h"
+#include "GameServer.h"
+#include "GameClient.h"
+
 namespace NCL::CSC8503 {
+
+  class PlayerCharacter;
+  class ZetaCharacter;
+  class ThetaCharacter;
+
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics);
+             JPH::PhysicsSystem& physics, GameState state = GameState::TestLevel1);
     ~TestGame();
 
-    void UpdateGame(float dt);
+      void UpdateGame(float dt);
 
   private:
     void InitialiseAssets();
     void InitWorld();
+    // Object spawning
     void SpawnRandomObjects();
+    void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
     void SpawnEnemies();
+    void SpawnDoors(const std::string& doorName,
+                    const Vector3& position, const Vector3& scale,const Vector3& rotation, 
+                    bool isExit, bool isRepeatable,
+                    int playerID, const std::vector<int>& powerIDs, int signalNums, Vector4 color);
+    void SpawnGenerators(const std::string& generatorName,
+                         const Vector3& position, const Vector3& scale,const Vector3& rotation,
+                         int outputID,Vector4 color);
+    void SpawnPressurePlates(const std::string pressurePlateName,
+                             const Vector3& position, const Vector3& scale,const Vector3& rotation,
+                             float weightThreshold, bool isRepeatable,
+                             int outputSignalID,Vector4 color);
+    void SpawnCables(const std::string& cableName, const Vector3& startPos,
+                     const Vector3& endPos, int cableID, int powerSignalID,
+                     float interactRange,bool isActive, Vector4 color);
+    void SpawnPools(const std::string& poolName, const Vector3& position,
+                    const Vector3& scale, float damagePerSecond,
+                    std::vector<int> powerIDs, int requiredSignals,
+                    bool isActive,
+                    Vector4 color);
+    void SpawnPlatforms(const std::string& platformName,
+                        const Vector3& position,const Vector3& scale,const Vector3& rotation,
+                        bool isFixedTrack, float speed,std::vector<Vector3> waypoints,
+                        bool loop,bool pingpong,bool forward,
+                        bool hasPower,
+                        std::vector<int> powerIDs,int signalNums, Vector4 color);
+    void SpawnKeys(const std::vector<Vector3>& positions);
+    void SpawnButtons(const std::string& buttonName,
+                      const Vector3& position, const Vector3& scale, const Vector3& rotation,
+                      bool isRepeatable, int outputSignalID, Vector4 color);
+    void SpawnCube(const std::string& name,
+                   const Vector3& position,const Vector3& scale, const Vector3& rotation,
+                   const Vector4& color,bool isStatic);
+    // Levels initialisation
+    void InitLevel_1();
+    void InitLevel_2();
+    void InitLevel_3();
 
-    void HandlePlayerInput(float dt);
+    void HandleCharacterSwitch();
+    //void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
 
-    void SyncPhysicsToTransforms();
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
     JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+    GameState currentState = GameState::TestLevel1;
 
-    JPH::JobSystemThreadPool jobSystem{
-        JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
-        static_cast<int>(std::thread::hardware_concurrency() - 1)};
 
-    JPH::BodyInterface* bodyInterface;
+      JPH::JobSystemThreadPool jobSystem{
+          JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+          static_cast<int>(std::thread::hardware_concurrency() - 1)};
 
-    NCL::Rendering::Mesh cubeMesh{};
-    NCL::Rendering::Mesh capsuleMesh{};
-    NCL::Rendering::Mesh sphereMesh{};
-    NCL::Rendering::SharedShader basicShader = nullptr;
-    NCL::Rendering::SharedTexture skybox = nullptr;
+      JPH::BodyInterface* bodyInterface;
 
-    ecs::Entity playerEntity{};
+      NCL::Rendering::Mesh cubeMesh{};
+      NCL::Rendering::Mesh capsuleMesh{};
+      NCL::Rendering::Mesh sphereMesh{};
+      NCL::Rendering::SharedShader basicShader = nullptr;
+      NCL::Rendering::SharedTexture skybox = nullptr;
+
     ecs::Entity cameraEntity{};
 
-    // Enemy system
-    std::unique_ptr<EnemySystem> enemySystem;
+    std::unique_ptr<ZetaCharacter> zeta;
+    std::unique_ptr<ThetaCharacter> theta;
+    PlayerCharacter* activeCharacter = nullptr;
 
-    // Input state
-    enum class InputDevice { Keyboard, Gamepad };
-    InputDevice activeInput = InputDevice::Keyboard;
+    bool tabKeyWasDown = false;
+    float damageCooldown = 0.0f;
 
-    // Particle tracking
-    struct ParticleInfo {
-      ecs::EntityHandle handle;
-      JPH::BodyID bodyID;
-      float lifetime;
-      float maxLifetime;
+    //puzzleElements System
+      entt::dispatcher dispatcher;
+      std::unique_ptr<systems::DoorSystem> doorSystem;
+      std::unique_ptr<systems::ButtonSystem> buttonSystem;
+      std::unique_ptr<systems::PlatformSystem> platformSystem;
+      std::unique_ptr<systems::PressurePlateSystem> pressurePlateSystem;
+      std::unique_ptr<systems::KeySystem> keySystem;
+      std::unique_ptr<systems::PoolsSystem> poolsSystem;
+      std::unique_ptr<systems::GeneratorSystem> generatorSystem;
+      std::unique_ptr<systems::CableSystem> cableSystem;
+      // Enemy system
+      std::unique_ptr<EnemySystem> enemySystem;
+
+      // Input state
+      enum class InputDevice { Keyboard, Gamepad };
+      InputDevice activeInput = InputDevice::Keyboard;
+
+      // Particle tracking
+      struct ParticleInfo {
+        ecs::EntityHandle handle;
+        JPH::BodyID bodyID;
+        float lifetime;
+        float maxLifetime;
+      };
+      std::vector<ParticleInfo> particles;
     };
-    std::vector<ParticleInfo> particles;
-  };
 } // namespace NCL::CSC8503

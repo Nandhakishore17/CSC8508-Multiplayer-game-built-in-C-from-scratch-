@@ -1,7 +1,9 @@
 #include "ThetaCharacter.h"
 
 #include "components/color.hpp"
+#include "components/player.hpp"
 #include "components/transform.hpp"
+#include "components/networkObj.hpp"
 
 #include "settings/PhysicsSettings.hpp"
 #include "settings/ZetaSettings.hpp"
@@ -16,16 +18,13 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 
+#include "PhysicsSetup.h"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
-
-namespace Layers {
-  static constexpr ObjectLayer NON_MOVING = 0;
-  static constexpr ObjectLayer MOVING = 1;
-} // namespace Layers
 
 // ── Construction ───────────────────────────────────────────────────────────
 
@@ -51,14 +50,16 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                  settings::Theta::ScaleZ});
   entity.addComponent<Rendering::Mesh>(capsuleMesh);
   entity.addComponent<components::Color>(settings::Theta::Color);
+  entity.addComponent<components::PlayerTag>(components::PlayerTag{.playerIndex = 1});
   entity.addComponent<ChargeableTag>(ChargeableTag{.isCharged = false});
+  entity.addComponent<components::NetworkObj>();
 
   // Create physics body — bigger, heavier capsule
   BodyCreationSettings bodySettings(
       new CapsuleShape(settings::Theta::CapsuleHalfHeight,
                        settings::Theta::CapsuleRadius),
       RVec3(position.x, settings::Theta::GroundY, position.y),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+      Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   bodySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   bodySettings.mMassPropertiesOverride.mMass = mass;
@@ -138,6 +139,59 @@ void ThetaCharacter::HandleInput(float dt) {
     slamActivated = false;
     PerformGroundSlam();
   }
+}
+
+void ThetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) {
+    if (!entity.isValid())
+        return;
+
+    if (actionQ && !lockdownKeyWasDown) {
+        isLockedDown = !isLockedDown;
+        if (isLockedDown) {
+            bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3(0, 0, 0));
+            bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Kinematic,
+                JPH::EActivation::DontActivate);
+        }
+        else {
+            bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Dynamic,
+                JPH::EActivation::Activate);
+        }
+    }
+    lockdownKeyWasDown = actionQ;
+
+    if (isLockedDown)
+        return;
+
+    bool jumpEdge = jump && !jumpKeyWasDown;
+    jumpKeyWasDown = jump;
+
+    bool slamPressed = actionF && !slamKeyWasDown;
+    slamKeyWasDown = actionF;
+
+    prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
+
+    float len = sqrtf(moveX * moveX + moveZ * moveZ);
+    if (len > 1.0f) {
+        moveX /= len;
+        moveZ /= len;
+    }
+
+    ApplyMovement(moveX, moveZ, moveSpeed);
+
+    if (jumpEdge && grounded) {
+        PerformJump(jumpImpulse);
+    }
+
+    if (slamPressed && !grounded) {
+        slamActivated = true;
+        bodyInterface.AddImpulse(bodyID,
+            JPH::Vec3(0, -settings::Theta::SlamImpulse, 0));
+    }
+
+    if (grounded && slamActivated) {
+        slamActivated = false;
+        PerformGroundSlam();
+    }
 }
 
 // ── Update ─────────────────────────────────────────────────────────────────

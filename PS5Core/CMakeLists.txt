@@ -5,24 +5,22 @@ project(PS5Core LANGUAGES CXX)
 ################################################################################
 set(Header_Files
  "AGCBuffer.h"
- "AGCShader.h"
  "AGCTexture.h"
  "AGCRenderer.h"
  "PS5Window.h"
  "PS5memoryAllocator.h"
  "PS5Controller.h"
+ "imgui_impl_ps5.h"
 )
 source_group("Header Files" FILES ${Header_Files})
 
 set(Source_Files
- "AGCBuffer.cpp"
- "AGCShader.cpp"
  "AGCTexture.cpp"
  "AGCRenderer.cpp"
  "AGCResourceManagment.cpp"
  "PS5Window.cpp"
- "PS5memoryAllocator.cpp"
  "PS5Controller.cpp"
+ "imgui_impl_ps5.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})
 
@@ -81,3 +79,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   CSC8503::CSC8503
 )
 
+target_compile_definitions(${PROJECT_NAME} PUBLIC
+  PS5_LOG_LEVEL=LOG_LEVEL_TRACE
+  $<$<CONFIG:DEBUG>:SCE_AGC_DEBUG>
+)

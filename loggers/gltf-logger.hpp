@@ -1,5 +1,7 @@
 #pragma once
 
+#include "defs.hpp"
+
 #ifndef _PS5
 #include <spdlog/spdlog.h>
 #else
@@ -7,10 +9,10 @@
 #endif
 
 #ifndef GLTF_LOG_LEVEL
-#define GLTF_LOG_LEVEL SPDLOG_ACTIVE_LEVEL
+#define GLTF_LOG_LEVEL ACTIVE_LOG_LEVEL
 #endif
 
-#if GLTF_LOG_LEVEL <= SPDLOG_LEVEL_TRACE
+#if GLTF_LOG_LEVEL <= LOG_LEVEL_TRACE
 #ifdef _PS5
 #define GLTF_TRACE(...)                                                        \
   NCL::utils::log("GLTF", "T", __FILE__, __LINE__, __VA_ARGS__)
@@ -23,7 +25,7 @@
 #define GLTF_TRACE(...) (void)0
 #endif
 
-#if GLTF_LOG_LEVEL <= SPDLOG_LEVEL_DEBUG
+#if GLTF_LOG_LEVEL <= LOG_LEVEL_DEBUG
 #ifdef _PS5
 #define GLTF_DEBUG(...)                                                        \
   NCL::utils::log("GLTF", "D", __FILE__, __LINE__, __VA_ARGS__)
@@ -36,7 +38,7 @@
 #define GLTF_DEBUG(...) (void)0
 #endif
 
-#if GLTF_LOG_LEVEL <= SPDLOG_LEVEL_INFO
+#if GLTF_LOG_LEVEL <= LOG_LEVEL_INFO
 #ifdef _PS5
 #define GLTF_INFO(...)                                                         \
   NCL::utils::log("GLTF", "I", __FILE__, __LINE__, __VA_ARGS__)
@@ -49,7 +51,7 @@
 #define GLTF_INFO(...) (void)0
 #endif
 
-#if GLTF_LOG_LEVEL <= SPDLOG_LEVEL_WARN
+#if GLTF_LOG_LEVEL <= LOG_LEVEL_WARN
 #ifdef _PS5
 #define GLTF_WARN(...)                                                         \
   NCL::utils::log("GLTF", "W", __FILE__, __LINE__, __VA_ARGS__)
@@ -62,7 +64,7 @@
 #define GLTF_WARN(...) (void)0
 #endif
 
-#if GLTF_LOG_LEVEL <= SPDLOG_LEVEL_ERROR
+#if GLTF_LOG_LEVEL <= LOG_LEVEL_ERROR
 #ifdef _PS5
 #define GLTF_ERROR(...)                                                        \
   NCL::utils::log("GLTF", "E", __FILE__, __LINE__, __VA_ARGS__)
@@ -75,7 +77,7 @@
 #define GLTF_ERROR(...) (void)0
 #endif
 
-#if GLTF_LOG_LEVEL <= SPDLOG_LEVEL_CRITICAL
+#if GLTF_LOG_LEVEL <= LOG_LEVEL_CRITICAL
 #ifdef _PS5
 #define GLTF_CRITICAL(...)                                                     \
   NCL::utils::log("GLTF", "C", __FILE__, __LINE__, __VA_ARGS__)

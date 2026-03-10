@@ -40,9 +40,6 @@ namespace NCL {
       void RenderFrame();
       void UpdateObjectList();
 
-      NCL::PS5::AGCTexture*
-      CreateFrameBufferTextureSlot(const std::string& name);
-
       vector<const RenderObject*> activeObjects;
 
       void WriteRenderPassConstants();
@@ -133,15 +130,6 @@ namespace NCL {
       FrameData* currentFrame;
       int currentFrameIndex;
 
-      sce::Agc::Core::Texture* bindlessTextures;
-      sce::Agc::Core::Buffer* bindlessBuffers;
-      uint32_t bufferCount;
-
-      sce::Agc::Core::Buffer textureBuffer;
-      std::map<std::string, std::shared_ptr<NCL::PS5::AGCTexture>> textureMap;
-
-      sce::Agc::Core::Buffer arrayBuffer;
-
       std::shared_ptr<NCL::PS5::AGCTexture> defaultTexture;
       std::shared_ptr<NCL::PS5::AGCTexture> skyboxTexture;
 
@@ -167,9 +155,6 @@ namespace NCL {
       sce::Agc::CxDepthRenderTarget shadowTarget;
       NCL::PS5::AGCTexture* shadowMap; // ptr into bindless array
       sce::Agc::Core::Sampler shadowSampler;
-
-      sce::Agc::CxRenderTarget screenTarget;
-      NCL::PS5::AGCTexture* screenTex; // ptr into bindless array
 
       std::vector<SkinningJob> frameJobs;
     };
