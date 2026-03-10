@@ -440,7 +440,9 @@ void ZetaGame::SpawnRandomObjects() {
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax), 1.0f});
     e.addComponent<components::NetworkObj>();
 
-    BodyCreationSettings ss(new SphereShape(radius), RVec3(x, groundY, z),
+	JPH::Ref<JPH::Shape> shape = new SphereShape(radius);
+
+    BodyCreationSettings ss(shape, RVec3(x, groundY, z),
                             Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
     ss.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
     ss.mMassPropertiesOverride.mMass = radius*radius*radius;
@@ -493,7 +495,10 @@ void ZetaGame::SpawnWaterEnemies() {
     e.addComponent<Rendering::Mesh>(sphereMesh);
     e.addComponent<components::Color>(settings::Zeta::WaterEnemyColor);
     e.addComponent<EnemyTag>(EnemyTag{.element=ElementType::Water, .health=50.0f, .alive=true});
-    BodyCreationSettings bs(new SphereShape(r), RVec3(spawns[i].x, r, spawns[i].z),
+
+	JPH::Ref<JPH::Shape> shape = new SphereShape(r);
+
+    BodyCreationSettings bs(shape, RVec3(spawns[i].x, r, spawns[i].z),
                             Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
@@ -515,7 +520,10 @@ void ZetaGame::SpawnRockEnemies() {
     e.addComponent<Rendering::Mesh>(sphereMesh);
     e.addComponent<components::Color>(NCL::Maths::Vector4{0.6f, 0.4f, 0.2f, 1.0f});
     e.addComponent<EnemyTag>(EnemyTag{.element=ElementType::Rock, .health=80.0f, .alive=true});
-    BodyCreationSettings bs(new SphereShape(r), RVec3(spawns[i].x, r, spawns[i].z),
+
+    JPH::Ref<JPH::Shape> shape = new SphereShape(r);
+
+    BodyCreationSettings bs(shape, RVec3(spawns[i].x, r, spawns[i].z),
                             Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);

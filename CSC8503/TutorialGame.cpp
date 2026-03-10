@@ -351,7 +351,9 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
 
   auto layer = isStatic ? NCL::Physics::Layers::NON_MOVING : NCL::Physics::Layers::MOVING;
 
-  BodyCreationSettings sphereSettings(new SphereShape(radius),
+  JPH::Ref<JPH::Shape> sphereShape = new SphereShape(radius);
+
+  BodyCreationSettings sphereSettings(sphereShape,
                                       RVec3(position.x, position.y, position.z),
                                       Quat::sIdentity(), motionType, layer);
 
