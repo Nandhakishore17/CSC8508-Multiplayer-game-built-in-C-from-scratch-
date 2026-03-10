@@ -2,6 +2,7 @@
 #include "PlayerCharacter.h"
 #include "ZetaCharacter.h"
 #include "ThetaCharacter.h"
+#include "NavigationMesh.h"
 
 #include "components/camera.hpp"
 #include "components/color.hpp"
@@ -1099,6 +1100,9 @@ void TestGame::InitLevel_1() {
   // Build signal maps for puzzle elements
   if (doorSystem)
     doorSystem->BuildSignalMap();
+
+  // Load navigation mesh
+  navMesh = std::make_unique<NavigationMesh>("NavMesh1.navmesh");
 
   //SpawnRandomObjects();
   SpawnEnemies();

@@ -6,6 +6,7 @@
 #include "EnemyGameObject.h"
 #include "ZetaComponents.h"
 #include "MainMenu.h"
+#include "NavigationMesh.h"
 
 #include <ecs/entity.hpp>
 #include <vector>
@@ -168,5 +169,8 @@ namespace NCL::CSC8503 {
         float maxLifetime;
       };
       std::vector<ParticleInfo> particles;
+
+      //Nav mesh
+      std::unique_ptr<NavigationMesh> navMesh;
     };
 } // namespace NCL::CSC8503

@@ -14,11 +14,19 @@ NavigationMesh::NavigationMesh(const std::string&filename)
 {
 	ifstream file(Assets::DATADIR + filename);
 
+	if (!file.is_open()) {
+		std::cout << "Failed to open navigation mesh file: " << Assets::DATADIR + filename << std::endl;
+		return;
+	}
+
 	int numVertices = 0;
 	int numIndices	= 0;
 
 	file >> numVertices;
 	file >> numIndices;
+
+	std::cout << "Loading navigation mesh: " << filename << std::endl;
+	std::cout << "Vertices: " << numVertices << ", Indices: " << numIndices << std::endl;
 
 	for (int i = 0; i < numVertices; ++i) {
 		Vector3 vert;
@@ -59,6 +67,8 @@ NavigationMesh::NavigationMesh(const std::string&filename)
 			}
 		}
 	}
+
+	std::cout << "Successfully loaded " << allTris.size() << " triangles" << std::endl;
 }
 
 NavigationMesh::~NavigationMesh()
