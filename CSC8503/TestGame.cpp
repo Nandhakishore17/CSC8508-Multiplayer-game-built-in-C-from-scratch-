@@ -118,13 +118,6 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
 TestGame::~TestGame() {
   enemySystem.reset();
 
-  ecs::Ecs& registry = scene.getEcs();
-  auto view = registry.view<JPH::BodyID>();
-
-  view.each([&](JPH::BodyID& bodyId) {
-    bodyInterface->RemoveBody(bodyId);
-    bodyInterface->DestroyBody(bodyId);
-  });
   UnregisterTypes();
 
   particles.clear();

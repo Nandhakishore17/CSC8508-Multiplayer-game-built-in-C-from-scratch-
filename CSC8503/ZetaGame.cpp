@@ -166,13 +166,6 @@ ZetaGame::~ZetaGame() {
       delete netcode;
       netcode = nullptr;
   }
-
-  ecs::Ecs& registry = scene.getEcs();
-  auto view = registry.view<JPH::BodyID>();
-  view.each([&](JPH::BodyID& bodyId) {
-    bodyInterface->RemoveBody(bodyId);
-    bodyInterface->DestroyBody(bodyId);
-  });
   UnregisterTypes();
 
 }
