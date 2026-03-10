@@ -31,6 +31,10 @@ using namespace NCL;
 using namespace CSC8503;
 using namespace components;
 
+namespace {
+    struct MarkedForDestroy {};
+}
+
 // ── Construction ───────────────────────────────────────────────────────────
 
 ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
@@ -418,11 +422,10 @@ void ZetaCharacter::CheckProjectileCollisions() {
                         if (enemy.alive && enemy.element == ElementType::Water) {
                             enemy.alive = false;
                             enemy.health = 0;
-                            if (ecs.all_of<components::Transform>(e)) {
-                                ecs.get<components::Transform>(e).getLocalMut().SetScale({ 0, 0, 0 });
-                            }
+                            ecs.emplace_or_replace<MarkedForDestroy>(e);
                         }
                     }
+                    // Check if it's Chargeable (Theta)
                     else if (ecs.all_of<ChargeableTag>(e)) {
                         auto& charge = ecs.get<ChargeableTag>(e);
                         charge.isCharged = true;
@@ -438,9 +441,17 @@ void ZetaCharacter::CheckProjectileCollisions() {
         }
 
         if (destroyed) {
+            ecs.destroy(pi.handle);
+            projectiles.erase(projectiles.begin() + i);
             DestroyProjectile(i);
 
         }
+    }
+
+
+    auto destroyView = ecs.view<MarkedForDestroy>();
+    for (auto [e] : destroyView.each()) {
+        ecs.destroy(e);
     }
 }
 

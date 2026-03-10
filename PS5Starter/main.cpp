@@ -71,6 +71,8 @@ int main() {
 
   NCL::Scene scene{};
 
+  scene.enablePhysicsCleanup(joltPhysics->GetBodyInterface());
+
   NCL::Rendering::RendererResourceInfo rendererInfo{
 
   };
