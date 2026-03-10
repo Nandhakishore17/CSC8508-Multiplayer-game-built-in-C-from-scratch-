@@ -64,23 +64,6 @@ namespace {
   }
 } // namespace
 
-
-void ZetaGame::SyncPhysicsToTransforms() {
-  ecs::Ecs& registry = scene.getEcs();
-  auto view = registry.view<JPH::BodyID, components::Transform>();
-  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
-    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
-    if (!lock.Succeeded()) return;
-    const JPH::Body& body = lock.GetBody();
-    JPH::Vec3 jPos = body.GetPosition();
-    JPH::Quat jRot = body.GetRotation();
-    compTransform.getLocalMut()
-        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
-        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
-                                               jRot.GetZ(), jRot.GetW()));
-  });
-}
-
 // == Construction / Destruction ===============================================
 
 ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
