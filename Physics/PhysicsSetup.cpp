@@ -157,10 +157,13 @@ namespace NCL::Physics {
           JPH::Vec3 interpolatedPos = jPos + jVel * currentAccumulator;
 
           JPH::Quat jRot = body->GetRotation();
+		  JPH::Vec3 jAngVel = body->GetAngularVelocity();
+
+		  JPH::Quat interpolatedRot = jRot.SLERP(JPH::Quat::sIdentity(), jAngVel.Length() * currentAccumulator);
 
           Vector3 worldPos(interpolatedPos.GetX(), interpolatedPos.GetY(),
               interpolatedPos.GetZ());
-          Quaternion worldRot(jRot.GetX(), jRot.GetY(), jRot.GetZ(), jRot.GetW());
+          Quaternion worldRot(interpolatedRot.GetX(), interpolatedRot.GetY(), interpolatedRot.GetZ(), interpolatedRot.GetW());
 
           ecs::Entity parentEntity = compTransform->getParent();
 
