@@ -19,16 +19,13 @@
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 
+#include "PhysicsSetup.h"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
-
-namespace Layers {
-static constexpr ObjectLayer NON_MOVING = 0;
-static constexpr ObjectLayer MOVING = 1;
-} // namespace Layers
 
 // ── Construction ───────────────────────────────────────────────────────────
 
@@ -64,7 +61,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
   BodyCreationSettings bodySettings(
       new CapsuleShape(0.5f, 1.0f),
       RVec3(position.x, settings::Zeta::GroundY, position.y), Quat::sIdentity(),
-      EMotionType::Dynamic, Layers::MOVING);
+      EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   bodySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   bodySettings.mMassPropertiesOverride.mMass = mass;
@@ -250,7 +247,7 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
 
   BodyCreationSettings projSettings(
       new SphereShape(r), RVec3(spawnPos.x, spawnPos.y, spawnPos.z),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+      Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   projSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   projSettings.mMassPropertiesOverride.mMass = 0.1f;
