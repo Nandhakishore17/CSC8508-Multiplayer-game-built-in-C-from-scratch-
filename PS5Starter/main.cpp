@@ -240,6 +240,16 @@ int main() {
         }
     } else if (state == GameState::Paused) {
       menu.UpdatePauseMenu(dt);
+
+      if (zetaGame && menu.IsPaused() && zetaGame->IsNetworkValid()) { // needs to keep updating per tech reqs
+          if (zetaGame->HasServerShutdown()) {
+              zetaGame.reset();
+              menu.ReturnToMainMenu();
+          }
+          else {
+              zetaGame->UpdateGame(dt);
+          }
+      } 
     } else if (state == GameState::TestMode || state == GameState::GraphicDesign) {
       if (!testGame) {
         game.reset();

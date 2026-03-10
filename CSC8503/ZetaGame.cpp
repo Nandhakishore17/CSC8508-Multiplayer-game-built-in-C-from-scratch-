@@ -745,16 +745,23 @@ void ZetaGame::DrawHUD() {
 void ZetaGame::UpdateGame(float dt) {
   damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
 
-  HandleCharacterSwitch();
+  bool paused = menu.IsPaused();
 
-  InputTracker currentInputs = GatherInputs();
+  if (!paused) {
+      HandleCharacterSwitch();
+  }
+
+  InputTracker currentInputs = paused ? InputTracker() : GatherInputs();
 
   if (netcode) {
       netcode->Update(dt, currentInputs);
   }
 
   if (mode != NetworkRole::Client) {
-      if (activeCharacter) activeCharacter->HandleInput(dt);
+      if ((!paused && IsNetworkValid()) || mode == NetworkRole::None) {
+          if (activeCharacter) activeCharacter->HandleInput(dt);
+      }
+
       if (zeta)  zeta->Update(dt);
       if (theta) {
           theta->Update(dt);
@@ -776,7 +783,6 @@ void ZetaGame::UpdateGame(float dt) {
   }
   else {
       if (theta) { theta->Update(dt); theta->CheckPressurePlates(); };
-      
   }
 
   CheckEnemyCollisions();
