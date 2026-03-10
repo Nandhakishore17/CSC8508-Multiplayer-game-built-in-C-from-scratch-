@@ -51,12 +51,6 @@ using namespace components;
 using namespace NCL;
 using namespace CSC8503;
 
-namespace Layers {
-  static constexpr ObjectLayer NON_MOVING = 0;
-  static constexpr ObjectLayer MOVING = 1;
-  static constexpr ObjectLayer NUM_LAYERS = 2;
-} // namespace Layers
-
 namespace {
   float RandF(float lo, float hi) {
     return lo + static_cast<float>(rand()) /
@@ -287,7 +281,7 @@ void ZetaGame::InitWorld() {
   ShapeSettings::ShapeResult floorShapeResult = floorShapeSettings.Create();
   BodyCreationSettings floorSettings(
       floorShapeResult.Get(), RVec3(0, settings::World::FloorPosY, 0),
-      Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+      Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   Body* floor = bodyInterface->CreateBody(floorSettings);
   bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
   floorEntity.addComponent<JPH::BodyID>(floor->GetID());
@@ -405,7 +399,7 @@ void ZetaGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
 
   BodyCreationSettings wallSettings(
       wallShapeResult.Get(), RVec3(wallCenter.x, wallCenter.y, wallCenter.z),
-      jphRot, EMotionType::Static, Layers::NON_MOVING);
+      jphRot, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* wall = bodyInterface->CreateBody(wallSettings);
 
@@ -463,7 +457,7 @@ void ZetaGame::SpawnRandomObjects() {
     css.SetEmbedded();
     auto csr = css.Create();
     BodyCreationSettings cs(csr.Get(), RVec3(x, groundY, z),
-                            Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+                            Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
     cs.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
     cs.mMassPropertiesOverride.mMass = size*size*size;
     cs.mGravityFactor = settings::World::ObjectGravityScale;
@@ -500,7 +494,7 @@ void ZetaGame::SpawnRandomObjects() {
     e.getComponents<components::NetworkObj>().mesh = MeshType::Sphere;
 
     BodyCreationSettings ss(new SphereShape(radius), RVec3(x, groundY, z),
-                            Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+                            Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
     ss.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
     ss.mMassPropertiesOverride.mMass = radius*radius*radius;
     ss.mRestitution = settings::Physics::Restitution;
@@ -531,7 +525,7 @@ void ZetaGame::SpawnGenerators() {
     ss.SetEmbedded();
     auto sr = ss.Create();
     BodyCreationSettings bs(sr.Get(), RVec3(spawns[i].x, size*0.5f, spawns[i].z),
-                            Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+                            Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
     e.addComponent<JPH::BodyID>(body->GetID());
@@ -554,7 +548,7 @@ void ZetaGame::SpawnWaterEnemies() {
     e.addComponent<components::Color>(settings::Zeta::WaterEnemyColor);
     e.addComponent<EnemyTag>(EnemyTag{.element=ElementType::Water, .health=50.0f, .alive=true});
     BodyCreationSettings bs(new SphereShape(r), RVec3(spawns[i].x, r, spawns[i].z),
-                            Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+                            Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
     e.addComponent<JPH::BodyID>(body->GetID());
@@ -577,7 +571,7 @@ void ZetaGame::SpawnRockEnemies() {
     e.addComponent<components::Color>(NCL::Maths::Vector4{0.6f, 0.4f, 0.2f, 1.0f});
     e.addComponent<EnemyTag>(EnemyTag{.element=ElementType::Rock, .health=80.0f, .alive=true});
     BodyCreationSettings bs(new SphereShape(r), RVec3(spawns[i].x, r, spawns[i].z),
-                            Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+                            Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
     e.addComponent<JPH::BodyID>(body->GetID());
@@ -623,7 +617,7 @@ void ZetaGame::SpawnPressurePlates(vector<Vector2> spawns) {
     ss.SetEmbedded();
     auto sr = ss.Create();
     BodyCreationSettings bs(sr.Get(), RVec3(spawns[i].x, h*0.5f, spawns[i].y),
-                            Quat::sIdentity(), EMotionType::Static, Layers::NON_MOVING);
+                            Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
     e.addComponent<JPH::BodyID>(body->GetID());

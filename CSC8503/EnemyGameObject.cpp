@@ -6,12 +6,18 @@
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/Body.h>
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/CastResult.h>
 
 using namespace NCL;
 using namespace CSC8503;
+using namespace JPH;
 
-EnemySystem::EnemySystem(NCL::Scene& scene, JPH::BodyInterface& bodyInterface)
-    : scene(scene), bodyInterface(bodyInterface) {}
+EnemySystem::EnemySystem(NCL::Scene& scene, JPH::BodyInterface& bodyInterface,
+                         JPH::PhysicsSystem& inPhysics)
+    : scene(scene), bodyInterface(bodyInterface), physics(inPhysics) {}
 
 EnemySystem::~EnemySystem() {
   // Clean up all state machines
@@ -40,7 +46,7 @@ ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
   auto& transform = enemyEntity.addComponent<components::Transform>();
   transform.getLocalMut().SetPosition(position).SetScale({0.8f, 1.5f, 0.8f});
 
-  // Add visual components (assuming you have mesh loading in TestGame)
+  // Add visual components
   enemyEntity.addComponent<components::Color>(
       NCL::Maths::Vector4{1.0f, 0.2f, 0.2f, 1.0f}); // Red color
 
@@ -114,21 +120,42 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
         if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyAI>(enemyHandle))
           return false;
 
-        const auto& ai = ecs.get<EnemyAI>(enemyHandle);
+        auto& ai = ecs.get<EnemyAI>(enemyHandle);
         float dist = GetDistanceToPlayer(enemyHandle, ai);
-        return dist < ai.chaseRange && CanSeePlayer(enemyHandle, ai);
+        bool canSee = CanSeePlayer(enemyHandle, ai);
+        
+        if (canSee) {
+          ai.hasLineOfSight = true;
+          ai.lostSightTimer = 0.0f;
+        }
+        
+        return dist < ai.chaseRange && canSee;
       }));
 
-  // Chase -> Patrol: Player leaves chase range
+  // Chase -> Patrol: Player leaves chase range OR lost sight for too long
   ai.stateMachine->AddTransition(
       new StateTransition(chaseState, patrolState, [this, enemyHandle]() {
         auto& ecs = scene.getEcs();
         if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyAI>(enemyHandle))
           return false;
 
-        const auto& ai = ecs.get<EnemyAI>(enemyHandle);
+        auto& ai = ecs.get<EnemyAI>(enemyHandle);
         float dist = GetDistanceToPlayer(enemyHandle, ai);
-        return dist > ai.chaseRange * 1.5f;
+        
+        // Player escaped too far
+        if (dist > ai.chaseRange * 1.5f) {
+          ai.lostSightTimer = 0.0f;
+          ai.hasLineOfSight = false;
+          return true;
+        }
+        
+        // Lost sight for too long
+        if (!ai.hasLineOfSight && ai.lostSightTimer >= ai.lostSightDelay) {
+          ai.lostSightTimer = 0.0f;
+          return true;
+        }
+        
+        return false;
       }));
 
   // Chase -> Attack: Player enters attack range
@@ -162,9 +189,16 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
         if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyAI>(enemyHandle))
           return false;
 
-        const auto& ai = ecs.get<EnemyAI>(enemyHandle);
+        auto& ai = ecs.get<EnemyAI>(enemyHandle);
         float dist = GetDistanceToPlayer(enemyHandle, ai);
-        return dist > ai.chaseRange * 1.5f;
+        
+        if (dist > ai.chaseRange * 1.5f) {
+          ai.lostSightTimer = 0.0f;
+          ai.hasLineOfSight = false;
+          return true;
+        }
+        
+        return false;
       }));
 }
 
@@ -229,7 +263,23 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
   Vector3 playerPos = playerTransform.getLocal().GetPosition();
 
-  Vector3 direction = playerPos - enemyPos;
+  // Check line of sight
+  bool canSeeNow = CanSeePlayer(enemyHandle, ai);
+  
+  if (canSeeNow) {
+    // Can see player, reset timer and update last known position
+    ai.hasLineOfSight = true;
+    ai.lostSightTimer = 0.0f;
+    ai.lastKnownPlayerPosition = playerPos;
+  } else {
+    // Lost sight, start/increment timer
+    ai.hasLineOfSight = false;
+    ai.lostSightTimer += dt;
+  }
+
+  // Chase towards current or last known position
+  Vector3 targetPos = ai.hasLineOfSight ? playerPos : ai.lastKnownPlayerPosition;
+  Vector3 direction = targetPos - enemyPos;
   direction = NCL::Maths::Vector::Normalise(direction);
 
   auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
@@ -282,7 +332,113 @@ float EnemySystem::GetDistanceToPlayer(const ecs::EntityHandle& enemyHandle,
 
 bool EnemySystem::CanSeePlayer(const ecs::EntityHandle& enemyHandle,
                                const EnemyAI& ai) const {
-  // Basic line-of-sight check
-  // TODO: Implement raycasting for proper line-of-sight
-  return true;
+  auto& ecs = scene.getEcs();
+
+  // Validate entities and components
+  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
+    return false;
+  if (!ecs.all_of<components::Transform>(enemyHandle))
+    return false;
+  if (!ecs.all_of<components::Transform>(ai.playerHandle))
+    return false;
+
+  // Get positions
+  auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+  auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+
+  Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+  Vector3 playerPos = playerTransform.getLocal().GetPosition();
+
+  // Calculate direction and distance
+  Vector3 directionToPlayer = playerPos - enemyPos;
+  float distanceToPlayer = NCL::Maths::Vector::Length(directionToPlayer);
+
+  if (distanceToPlayer < 0.1f) {
+    return true; // Player is practically at the same position
+  }
+
+  // Normalize direction
+  Vector3 rayDirection = NCL::Maths::Vector::Normalise(directionToPlayer);
+
+  // Perform raycast (ignore the enemy's own collider)
+  JPH::Vec3 rayOrigin(enemyPos.x, enemyPos.y, enemyPos.z);
+  ecs::Entity hitEntity = const_cast<EnemySystem*>(this)->RaycastFind(
+      rayOrigin, rayDirection, distanceToPlayer, enemyHandle);
+
+  // If no hit, line of sight is clear
+  if (!hitEntity.isValid()) {
+    return true;
+  }
+
+  // If we hit something, check if it's the player
+  return hitEntity.getHandle() == ai.playerHandle;
+}
+
+ecs::Entity
+NCL::CSC8503::EnemySystem::RaycastFind(
+    const Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
+    const float rayLength, const ecs::EntityHandle& ignoreEntity) {
+
+  RayCast ray{rayOrigin, JPH::Vec3(dir.x * rayLength, dir.y * rayLength,
+                                   dir.z * rayLength)};
+  AllHitCollisionCollector<RayCastBodyCollector> collector;
+  physics.GetBroadPhaseQuery().CastRay(ray, collector);
+
+  int numHits = static_cast<int>(collector.mHits.size());
+  BroadPhaseCastResult* results = collector.mHits.data();
+
+  if (numHits == 0) {
+    return ecs::Entity::null();
+  }
+
+  ecs::Ecs& registry = scene.getEcs();
+
+  // Get the BodyID to ignore if valid
+  JPH::BodyID ignoreBodyID;
+  bool hasIgnoreBody = false;
+  if (registry.valid(ignoreEntity) &&
+      registry.all_of<JPH::BodyID>(ignoreEntity)) {
+    ignoreBodyID = registry.get<JPH::BodyID>(ignoreEntity);
+    hasIgnoreBody = true;
+  }
+
+  // Find the closest hit that isn't the ignored entity
+  const BroadPhaseCastResult* closestHit = nullptr;
+
+  for (int i = 0; i < numHits; ++i) {
+    // Skip if this is the entity we want to ignore
+    if (hasIgnoreBody && results[i].mBodyID == ignoreBodyID) {
+      continue;
+    }
+
+    // Update closest hit
+    if (closestHit == nullptr || results[i].mFraction < closestHit->mFraction) {
+      closestHit = &results[i];
+    }
+  }
+
+  // If no valid hit found (all hits were ignored entity)
+  if (closestHit == nullptr) {
+    return ecs::Entity::null();
+  }
+
+  JPH::BodyID hitBodyId = closestHit->mBodyID;
+
+  ecs::Entity hitEntity;
+  bool found = false;
+
+  auto view = registry.view<JPH::BodyID>();
+  for (auto entity : view) {
+    if (view.get<JPH::BodyID>(entity) == hitBodyId) {
+      hitEntity = ecs::Entity(entity, registry);
+      found = true;
+      break;
+    }
+  }
+
+  if (found) {
+    return hitEntity;
+  }
+
+  return ecs::Entity::null();
 }

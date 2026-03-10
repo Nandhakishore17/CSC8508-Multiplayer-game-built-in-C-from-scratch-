@@ -146,7 +146,7 @@ namespace NCL::Physics {
       for (size_t i = 0; i < bodyIds.size(); ++i) {
 
           const JPH::Body* body = lock.GetBody(static_cast<int>(i));
-          if (!body && !body->IsActive())
+          if (!body || !body->IsActive())
               continue;
 
           auto& compTransform = transforms[i];
