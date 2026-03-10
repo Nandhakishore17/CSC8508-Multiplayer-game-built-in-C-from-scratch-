@@ -757,7 +757,8 @@ void ZetaGame::UpdateGame(float dt) {
       netcode->Update(dt, currentInputs);
   }
 
-  if (mode != NetworkRole::Client) {
+  switch (mode) {
+  case NetworkRole::Host:
       if ((!paused && IsNetworkValid()) || mode == NetworkRole::None) {
           if (activeCharacter) activeCharacter->HandleInput(dt);
       }
@@ -768,7 +769,7 @@ void ZetaGame::UpdateGame(float dt) {
           theta->CheckPressurePlates();
       }
 
-	  constexpr float fixedTimestep = 1.0f / 60.0f;
+      constexpr float fixedTimestep = 1.0f / 60.0f;
 
       const int cCollisionSteps = 1;
       static float accumalator = 0.0f;
@@ -780,9 +781,32 @@ void ZetaGame::UpdateGame(float dt) {
           accumalator -= fixedTimestep;
       }
       NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
-  }
-  else {
+      break;
+  case NetworkRole::Client:
       if (theta) { theta->Update(dt); theta->CheckPressurePlates(); };
+      break;
+  case NetworkRole::None:
+      if (!paused) {
+          if (activeCharacter) activeCharacter->HandleInput(dt);
+          if (zeta)  zeta->Update(dt);
+          if (theta) {
+              theta->Update(dt);
+              theta->CheckPressurePlates();
+          }
+          constexpr float fixedTimestep = 1.0f / 60.0f;
+
+          const int cCollisionSteps = 1;
+          static float accumalator = 0.0f;
+          accumalator += dt;
+
+          while (accumalator >= fixedTimestep) {
+              physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
+                  &jobSystem);
+              accumalator -= fixedTimestep;
+          }
+          NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
+      }
+      break;
   }
 
   CheckEnemyCollisions();
