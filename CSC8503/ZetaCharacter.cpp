@@ -24,6 +24,7 @@ JPH_SUPPRESS_WARNINGS
 using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
+using namespace components;
 
 namespace Layers {
 static constexpr ObjectLayer NON_MOVING = 0;
@@ -59,6 +60,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
   entity.addComponent<components::PlayerTag>(
       components::PlayerTag{.playerIndex = 0});
   entity.addComponent<components::NetworkObj>();
+  entity.getComponents<components::NetworkObj>().mesh = MeshType::Zeta;
 
   // Create physics body
   BodyCreationSettings bodySettings(

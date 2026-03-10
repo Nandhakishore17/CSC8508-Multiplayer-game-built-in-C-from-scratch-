@@ -23,6 +23,7 @@ JPH_SUPPRESS_WARNINGS
 using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
+using namespace components;
 
 namespace Layers {
   static constexpr ObjectLayer NON_MOVING = 0;
@@ -56,6 +57,7 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity.addComponent<components::PlayerTag>(components::PlayerTag{.playerIndex = 1});
   entity.addComponent<ChargeableTag>(ChargeableTag{.isCharged = false});
   entity.addComponent<components::NetworkObj>();
+  entity.getComponents<components::NetworkObj>().mesh = MeshType::Theta;
 
   // Create physics body — bigger, heavier capsule
   BodyCreationSettings bodySettings(
