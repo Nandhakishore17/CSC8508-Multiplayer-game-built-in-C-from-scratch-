@@ -2,6 +2,8 @@
 
 #extension GL_ARB_bindless_texture : require
 
+#include "glsl/bindings.h"
+
 layout(location = 0) in V2F {
   vec4 color;
   vec2 uv;
@@ -11,7 +13,7 @@ layout(location = 0) in V2F {
   flat uint materialIndex;
 } v2f;
 
-layout(std430, binding = 1) readonly buffer Textures {
+layout(std430, binding = TEXTURE_BIND_POINT) readonly buffer Textures {
   uvec2 t[];
 } textures;
 
@@ -31,7 +33,7 @@ struct MaterialData {
   float padding;
 };
 
-layout(std430, binding = 2) readonly buffer MaterialBuffer {
+layout(std430, binding = MATERIAL_BIND_POINT) readonly buffer MaterialBuffer {
   MaterialData materials[];
 };
 

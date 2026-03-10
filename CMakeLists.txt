@@ -100,7 +100,6 @@ endif()
 add_subdirectory(CSC8503)
 
 add_subdirectory(PS5Starter)
-add_subdirectory(networktest)
 
 if(NOT PS5)
   add_subdirectory(editor)

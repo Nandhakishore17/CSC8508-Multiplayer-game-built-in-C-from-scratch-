@@ -17,7 +17,8 @@ namespace components {
       NCL::Maths::Matrix4 invProjectionMatrix;
       NCL::Maths::Matrix4 invViewMatrix;
       NCL::Maths::Matrix4 invViewProjectionMatrix;
-      NCL::Maths::Vector2 resolution;
+      NCL::Maths::Vector2 viewportSize;
+      NCL::Maths::Vector2 viewportOffset;
     };
 
     virtual void recalculateProjectionMatrix() = 0;
@@ -96,24 +97,8 @@ namespace components {
     PerspectiveCameraZO(const Params& params) : PerspectiveCamera(params) {}
 
     void recalculateProjectionMatrix() final {
-      // glm::perspectiveLH_ZO
-      // https://github.com/g-truc/glm/blob/e7970a8b26732f1b0df9690f7180546f8c30e48e/glm/ext/matrix_clip_space.inl#L265
-      NCL_ASSERT(abs(params.aspect - std::numeric_limits<float>::epsilon()) >
-                     0.0f,
-                 "Aspect ratio cannot be zero!");
-
-      float tanHalfFov = tanf(NCL::Maths::DegreesToRadians(params.fov) / 2.0f);
-
-      projectionMatrix = NCL::Maths::Matrix4{};
-      projectionMatrix[0][0] = 1.f / (params.aspect * tanHalfFov);
-      // -1 to flip Y axis, since I set glClipControl to top left.
-      projectionMatrix[1][1] = -1.f / tanHalfFov;
-      projectionMatrix[2][2] =
-          params.farPlane / (params.farPlane - params.nearPlane);
-      projectionMatrix[2][3] = 1.f;
-      projectionMatrix[3][2] = -(params.nearPlane * params.farPlane) /
-                               (params.farPlane - params.nearPlane);
-      projectionMatrix[3][3] = 0.f;
+      projectionMatrix = NCL::Maths::Matrix::PerspectiveLH_ZO(
+          params.nearPlane, params.farPlane, params.aspect, params.fov);
     }
   };
 } // namespace components

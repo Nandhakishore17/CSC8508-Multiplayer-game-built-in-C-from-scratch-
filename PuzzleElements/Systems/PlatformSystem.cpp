@@ -150,11 +150,11 @@ void PlatformSystem::Update(float dt) {
         transform.getLocalMut().SetPosition(p.currentPosition);
 
         // update Jolt Body position
-        bodyInterface.SetPositionAndRotation(
+        bodyInterface.MoveKinematic(
             bodyID,
             JPH::RVec3(p.currentPosition.x, p.currentPosition.y,p.currentPosition.z),
             JPH::Quat::sIdentity(),
-            JPH::EActivation::Activate // activate the body to apply the new position
+            dt 
         );
       }
     }

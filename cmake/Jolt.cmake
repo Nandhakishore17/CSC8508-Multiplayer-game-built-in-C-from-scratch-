@@ -57,6 +57,8 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JoltPhysics)
 
+target_include_directories(Jolt PUBLIC $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/Physics>)
+
 # Get compile and link options
 get_target_property(JOLT_COMPILE_OPTIONS Jolt::Jolt COMPILE_OPTIONS)
 get_target_property(JOLT_INTERFACE_COMPILE_OPTIONS Jolt::Jolt INTERFACE_COMPILE_OPTIONS)
@@ -97,6 +99,8 @@ set_target_properties(Jolt PROPERTIES
 )
 
 if (PS5)
+  target_compile_definitions(Jolt PUBLIC JPH_PLATFORM_BLUE)
+
   target_link_libraries(Jolt PUBLIC
     ScePosix_stub_weak
   )

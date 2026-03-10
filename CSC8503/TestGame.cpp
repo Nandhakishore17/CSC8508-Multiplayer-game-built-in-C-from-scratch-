@@ -8,6 +8,7 @@
 #include "components/lights.hpp"
 #include "components/player.hpp"
 #include "components/transform.hpp"
+#include "components/networkObj.hpp"
 
 #include "settings/InputSettings.hpp"
 #include "settings/ParticleSettings.hpp"
@@ -30,6 +31,10 @@
 #include "State.h"
 #include "StateTransition.h"
 
+#ifdef JPH_PLATFORM_BLUE
+#include "Jolt/Core/PlatformBlue.h" 
+#endif
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -43,6 +48,10 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
+
+#include "NetworkSync.h"
+#include "MainMenu.h"
+#include "PhysicsSetup.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -92,46 +101,23 @@ namespace {
   }
 } // namespace
 
-// iterate ECS entities with a Jolt BodyID
-void TestGame::SyncPhysicsToTransforms() {
-  ecs::Ecs& registry = scene.getEcs();
-
-  auto view = registry.view<JPH::BodyID, components::Transform>();
-
-  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
-    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
-    if (!lock.Succeeded()) {
-      return;
-    }
-
-    const JPH::Body& body = lock.GetBody();
-
-    JPH::Vec3 jPos = body.GetPosition();
-    JPH::Quat jRot = body.GetRotation();
-
-    compTransform.getLocalMut()
-        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
-        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
-                                               jRot.GetZ(), jRot.GetW()));
-  });
-}
-
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics)
-    : scene(scene), renderer(inRenderer), physics(inPhysics) {
+                   PhysicsSystem& inPhysics, GameState state)
+    : scene(scene), renderer(inRenderer), physics(inPhysics), currentState(state) {
   srand(static_cast<unsigned>(time(nullptr)));
 
   auto& joltBodyInterface = physics.GetBodyInterface();
   // puzzleElements Systems
   doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
   buttonSystem = std::make_unique<systems::ButtonSystem>(scene.getEcs(), dispatcher);
-  platformSystem = std::make_unique<systems::PlatformSystem>(scene.getEcs(), dispatcher,joltBodyInterface);
-  pressurePlateSystem = std::make_unique<systems::PressurePlateSystem>(scene.getEcs(), dispatcher,joltBodyInterface,physics);
+  platformSystem = std::make_unique<systems::PlatformSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
+  pressurePlateSystem = std::make_unique<systems::PressurePlateSystem>(scene.getEcs(), dispatcher, joltBodyInterface, physics);
   generatorSystem = std::make_unique<systems::GeneratorSystem>(scene.getEcs(), dispatcher);
   cableSystem = std::make_unique<systems::CableSystem>(scene.getEcs(), dispatcher,joltBodyInterface);
   poolsSystem = std::make_unique<systems::PoolsSystem>( scene.getEcs(), dispatcher, joltBodyInterface);
 
   InitialiseAssets();
+  renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 }
 
 TestGame::~TestGame() {
@@ -144,7 +130,6 @@ TestGame::~TestGame() {
     bodyInterface->RemoveBody(bodyId);
     bodyInterface->DestroyBody(bodyId);
   });
-
   UnregisterTypes();
 
   particles.clear();
@@ -164,9 +149,17 @@ void TestGame::InitialiseAssets() {
 }
 
 void TestGame::InitWorld() { 
-    InitLevel_1(); 
-    //InitLevel_2();
-    //InitLevel_3();
+    switch (currentState) {
+        case GameState::TestLevel1:
+        InitLevel_1();
+          break;
+        case GameState::TestLevel2:
+            InitLevel_2();
+          break;
+        case GameState::TestLevel3:
+          InitLevel_3();
+            break;
+    }
 }
 
   
@@ -485,7 +478,8 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
 
   poolEntity.addComponent<JPH::BodyID>(poolBody->GetID());
 
-  ECS_INFO("Spawned Pool {} at position {},damage {}", poolName, position,damagePerSecond);
+  ECS_INFO("Spawned Pool ", poolName, " at position ", format_as(position),
+           ",damage ", damagePerSecond);
 }
 
 void TestGame::SpawnEnemies() {
@@ -549,6 +543,7 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
   e.addComponent<components::Color>(color);
   BoxShapeSettings cubeShapeSettings(
       Vec3(scale.x * 0.5f, scale.y * 0.5f, scale.z * 0.5f));
+  cubeShapeSettings.SetEmbedded();
   ShapeSettings::ShapeResult cubeShapeResult = cubeShapeSettings.Create();
   ShapeRefC cubeShape = cubeShapeResult.Get();
 
@@ -571,9 +566,12 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
   }
 
   Body* body = bodyInterface->CreateBody(cubeSettings);
-  bodyInterface->AddBody(body->GetID(), isStatic ? EActivation::DontActivate
-                                                 : EActivation::Activate);
-
+  if (isStatic) {
+    bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
+  } else {
+    bodyInterface->AddBody(body->GetID(), EActivation::Activate);
+    bodyInterface->ActivateBody(body->GetID());
+  }
   e.addComponent<JPH::BodyID>(body->GetID());
 }
 
@@ -630,6 +628,7 @@ void TestGame::SpawnRandomObjects() {
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         1.0f});
+    e.addComponent<components::NetworkObj>();
 
     BoxShapeSettings cubeShapeSettings(
         Vec3(size * 0.5f, size * 0.5f, size * 0.5f));
@@ -921,7 +920,7 @@ void TestGame::UpdateGame(float dt) {
     accumulator -= fixedTimestep;
   }
 
-  SyncPhysicsToTransforms();
+  NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, NetworkRole::None);
 }
 // == Spawn Wall ===============================================================
 
@@ -1351,9 +1350,9 @@ void TestGame::InitLevel_3() {
              1, {102}, 1, // playerID, powerIDs, signalNums
              NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
   // Locked Door
-  SpawnDoors("Locked_Door", {0, 0, 12.5f}, {20, 5, 0.1f},{0, 90, 0},   // position, scale, rotation
+  SpawnDoors("Locked_Door", {0, 0, 12.5f}, {25, 5, 0.1f},{0, 90, 0},   // position, scale, rotation
              true, true,  // isExit, isRepeatable
-             2, {102}, 1, // playerID, powerIDs, signalNums
+             2, {101,102}, 2, // playerID, powerIDs, signalNums
              NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
   //Generator
   SpawnGenerators("Generator", {-12.5f, 0.5f, 20}, {2.0f, 2.0f, 2.0f},
@@ -1363,17 +1362,24 @@ void TestGame::InitLevel_3() {
   //Pressure Plate
   SpawnPressurePlates("Level_3_PressurePlate", {12.5f, 0.1f, -5}, {5, 0.2f, 5},
                       {0, 0, 0}, // position, scale, rotation
-                      8.0f, false,
+                      8.0f, true,
                       102, // weightThreshold, isRepeatable, outputSignalID
                       NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f)); // color
   //Rising platform
-  SpawnPlatforms("Rising_Platform", {12.5, 0.5f, 0}, {3, 0.5f, 3}, {0, 0, 0},
+  SpawnPlatforms("Rising_Platform", {12.5, 10, 0}, {3, 0.5f, 3}, {0, 0, 0},
           true, // isFixedTrack
           3.0f,
-          {{12.5f, 0.5f, 0}, {12.5, 10, 0}}, // trackPoints
-          false, true, true, // loop,pingpong,forward
-          false, {101}, 1,   // haspower, powerIDs, signalNums
+          {{12.5f, 10, 0}, {12.5, 0.5, 0}}, // trackPoints
+          false, false, true, // loop,pingpong,forward
+          false, {101,102}, 2,   // haspower, powerIDs, signalNums
           NCL::Maths::Vector4(0.8f, 0.1f, 0.1f, 1.0f)); // color
+  // Cube on a platform
+  SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {1, 1, 1}, {0, 0, 0},
+            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
+            false);       // isStatic
+  SpawnCube("testCube", {-20.0f, 8, 7.5f}, {1, 1, 1}, {0, 0, 0},
+            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
+            false);    
   //systems signal map
   if (doorSystem)
     doorSystem->BuildSignalMap();

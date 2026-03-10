@@ -45,6 +45,8 @@ namespace NCL::CSC8503 {
     void UpdatePauseMenu(float dt);
 
     GameState GetState() const { return currentState; }
+    void SetRole(NetworkRole setSP) { networkRole = setSP; }
+
     bool ShouldExit() const { return currentState == GameState::ExitGame; }
     bool IsPaused() const { return currentState == GameState::Paused; }
 
@@ -62,6 +64,8 @@ namespace NCL::CSC8503 {
 
     /// Set remote player's ready state (called by networking layer)
     void SetRemoteReady(bool ready) { remoteReady = ready; }
+    void SetRemoteName(const std::string& name) { remotePlayerName = name; }
+    const std::string& GetRemoteName() const { return remotePlayerName; }
 
     /// Call when ESC is pressed during gameplay to toggle pause
     void TogglePause(GameState returnState);
@@ -69,11 +73,14 @@ namespace NCL::CSC8503 {
     /// Reset to main menu (e.g. when "Back" is pressed)
     void ReturnToMainMenu();
 
+    void SetToPlay() { currentState = GameState::Playing; } //TODO replace with being able to click the button
+
   private:
     /// Detect local IP addresses (cached after first call)
     void RefreshLocalIPs();
 
     GameState currentState = GameState::MainMenu;
+
     /// The gameplay state to resume when un-pausing
     GameState stateBeforePause = GameState::TestMode;
 
@@ -89,9 +96,9 @@ namespace NCL::CSC8503 {
 
     // Network multiplayer data
     NetworkRole networkRole = NetworkRole::None;
-    char portBuffer[8] = "12345";
+    char portBuffer[8] = "1234";
     char ipBuffer[64] = {};
-    int hostPort = 12345;
+    int hostPort = 1234;
     std::string hostIP;
 
     // Local IP detection (cached)
@@ -101,6 +108,7 @@ namespace NCL::CSC8503 {
     // WaitingRoom ready states
     bool localReady = false;
     bool remoteReady = false;
+    std::string remotePlayerName;
   };
 
 } // namespace NCL::CSC8503

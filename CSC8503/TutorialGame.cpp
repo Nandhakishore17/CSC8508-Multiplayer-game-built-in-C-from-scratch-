@@ -18,6 +18,10 @@
 #include "StateGameObject.h"
 #include "Window.h"
 
+#ifdef JPH_PLATFORM_BLUE
+#include "Jolt/Core/PlatformBlue.h" 
+#endif
+
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
@@ -33,14 +37,18 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
-#include <Jolt/Physics/Collision/GroupFilterTable.h>
 #include <Jolt/Physics/Constraints/HingeConstraint.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Body/BodyLockMulti.h>
 
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
+
+#include "PhysicsSetup.h"
+
+#include "MainMenu.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -103,6 +111,7 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
   forceMagnitude = 10.0f;
   useGravity = true;
   inSelectionMode = false;
+  slowMotion = false;
 
   physics.SetGravity({0, -9.81f, 0});
 
@@ -170,7 +179,7 @@ void TutorialGame::InitialiseAssets() {
 void TutorialGame::UpdateGame(float dt) {
   UpdateKeys();
 
-  constexpr float fixedTimestep = 1.0f / 60.0f;
+  constexpr float fixedTimestep =  1.0f / 60.0f;
 
   if (useGravity) {
     Debug::Print("(G)ravity on", Vector2(5, 95), Debug::RED);
@@ -182,9 +191,11 @@ void TutorialGame::UpdateGame(float dt) {
   Debug::DrawLine(Vector3(), Vector3(0, 100, 0), Vector4(0, 1, 0, 1));
   Debug::DrawLine(Vector3(), Vector3(0, 0, 100), Vector4(0, 0, 1, 1));
 
+  float slowMotionFactor = slowMotion ? 0.25f : 1.0f;
+
   const int cCollisionSteps = 1;
   static float accumalator = 0.0f;
-  accumalator += dt;
+  accumalator += dt * slowMotionFactor;
 
   while (accumalator >= fixedTimestep) {
     physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
@@ -192,31 +203,7 @@ void TutorialGame::UpdateGame(float dt) {
     accumalator -= fixedTimestep;
   }
 
-  SyncPhysicsToTransforms();
-}
-
-// iterate ECS entities with a Jolt BodyID
-void TutorialGame::SyncPhysicsToTransforms() {
-  ecs::Ecs& registry = scene.getEcs();
-
-  auto view = registry.view<JPH::BodyID, components::Transform>();
-
-  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
-    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
-    if (!lock.Succeeded()) {
-      return;
-    }
-
-    const JPH::Body& body = lock.GetBody();
-
-    JPH::Vec3 jPos = body.GetPosition();
-    JPH::Quat jRot = body.GetRotation();
-
-    compTransform.getLocalMut()
-        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
-        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
-                                               jRot.GetZ(), jRot.GetW()));
-  });
+  NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, NetworkRole::None);
 }
 
 void TutorialGame::UpdateKeys() {
@@ -260,6 +247,12 @@ void TutorialGame::UpdateKeys() {
     else {
         std::cout << "No entity hit" << std::endl;
     }
+  }
+
+  if (Window::GetKeyboard()->KeyDown(KeyCodes::SHIFT)) {
+    slowMotion = true;
+  } else {
+    slowMotion = false;
   }
 }
 
