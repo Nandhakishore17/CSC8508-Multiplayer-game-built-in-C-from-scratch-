@@ -6,6 +6,11 @@ project(CSC8503 LANGUAGES CXX)
 
 set(Header_Files
     "MainMenu.h"
+    "NetTypes.h"
+    "InputCommand.h"
+    "NetSerialize.h"
+    "NetPackets.h"
+    "InputToCommand.h"
     "NetworkedGame.h"
     "NetworkPlayer.h"
     "StateGameObject.h"
@@ -67,6 +72,10 @@ if (WIN32)
     target_sources(${PROJECT_NAME} PRIVATE "Gamepad_Win32.cpp")
     target_compile_definitions(${PROJECT_NAME} PUBLIC CSC8503_GAMEPAD_XINPUT=1)
     target_link_libraries(${PROJECT_NAME} PRIVATE Xinput)
+elseif(ORBIS OR PROSPERO)
+    target_sources(${PROJECT_NAME} PRIVATE "Gamepad_PS5.cpp")
+    target_compile_definitions(${PROJECT_NAME} PUBLIC CSC8503_GAMEPAD_PS5=1)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ScePad SceUserService)
 else()
     target_sources(${PROJECT_NAME} PRIVATE "Gamepad.cpp")
 endif()
