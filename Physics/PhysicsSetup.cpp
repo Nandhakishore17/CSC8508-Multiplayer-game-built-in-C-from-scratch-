@@ -159,7 +159,16 @@ namespace NCL::Physics {
           JPH::Quat jRot = body->GetRotation();
 		  JPH::Vec3 jAngVel = body->GetAngularVelocity();
 
-		  JPH::Quat interpolatedRot = jRot.SLERP(JPH::Quat::sIdentity(), jAngVel.Length() * currentAccumulator);
+		  JPH::Quat interpolatedRot;
+
+          float angSpeed = jAngVel.Length();
+          if (angSpeed > 0.0001f) {
+              JPH::Quat deltaRot = JPH::Quat::sRotation(jAngVel.Normalized(), angSpeed * currentAccumulator);
+              interpolatedRot = deltaRot * jRot;
+          }
+          else {
+              interpolatedRot = jRot;
+          }
 
           Vector3 worldPos(interpolatedPos.GetX(), interpolatedPos.GetY(),
               interpolatedPos.GetZ());
