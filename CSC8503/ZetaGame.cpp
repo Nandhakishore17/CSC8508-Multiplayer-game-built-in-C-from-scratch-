@@ -757,6 +757,10 @@ void ZetaGame::UpdateGame(float dt) {
       netcode->Update(dt, currentInputs);
   }
 
+  constexpr float fixedTimestep = 1.0f / 60.0f;
+  const int cCollisionSteps = 1;
+  static float accumalator = 0.0f;
+
   switch (mode) {
   case NetworkRole::Host:
       if ((!paused && IsNetworkValid()) || mode == NetworkRole::None) {
@@ -769,10 +773,6 @@ void ZetaGame::UpdateGame(float dt) {
           theta->CheckPressurePlates();
       }
 
-      constexpr float fixedTimestep = 1.0f / 60.0f;
-
-      const int cCollisionSteps = 1;
-      static float accumalator = 0.0f;
       accumalator += dt;
 
       while (accumalator >= fixedTimestep) {
@@ -793,10 +793,7 @@ void ZetaGame::UpdateGame(float dt) {
               theta->Update(dt);
               theta->CheckPressurePlates();
           }
-          constexpr float fixedTimestep = 1.0f / 60.0f;
 
-          const int cCollisionSteps = 1;
-          static float accumalator = 0.0f;
           accumalator += dt;
 
           while (accumalator >= fixedTimestep) {
