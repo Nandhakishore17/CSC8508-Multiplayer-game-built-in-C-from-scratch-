@@ -355,8 +355,6 @@ void ZetaCharacter::DestroyProjectile(int index) {
         netID = ecs.get<components::NetworkObj>(pi.handle).networkID;
     }
 
-    bodyInterface.RemoveBody(pi.bodyID);
-    bodyInterface.DestroyBody(pi.bodyID);
     ecs.destroy(pi.handle);
     projectiles.erase(projectiles.begin() + index);
 
@@ -441,10 +439,7 @@ void ZetaCharacter::CheckProjectileCollisions() {
         }
 
         if (destroyed) {
-            ecs.destroy(pi.handle);
-            projectiles.erase(projectiles.begin() + i);
             DestroyProjectile(i);
-
         }
     }
 
