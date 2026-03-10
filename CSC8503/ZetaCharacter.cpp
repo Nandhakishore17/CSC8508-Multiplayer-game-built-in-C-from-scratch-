@@ -8,7 +8,7 @@
 
 #include "settings/PhysicsSettings.hpp"
 #include "settings/ZetaSettings.hpp"
-
+#include "NetworkSync.h"
 #include "Debug.h"
 #include "Window.h"
 
@@ -250,6 +250,11 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
       .direction = dir,
   });
 
+  // Register for network replication so remote clients can see the projectile
+  auto& netObj = proj.addComponent<components::NetworkObj>();
+  netObj.networkID = nextProjectileNetID++;
+  netObj.mesh = components::MeshType::Sphere;
+
   BodyCreationSettings projSettings(
       new SphereShape(r), RVec3(spawnPos.x, spawnPos.y, spawnPos.z),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
@@ -269,6 +274,17 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
       .handle = proj.getHandle(),
       .bodyID = projBody->GetID(),
   });
+
+  if (netcode) {
+      SpawnPacket sp;
+      sp.networkID = netObj.networkID;
+      sp.position = spawnPos;
+      sp.orientation = NCL::Maths::Quaternion();
+      sp.scale = { r, r, r };
+      sp.color = settings::Zeta::ProjectileColor;
+      sp.meshType = components::MeshType::Sphere;
+      netcode->BroadcastSpawn(sp);
+  }
 }
 
 // ── Cable Teleport ─────────────────────────────────────────────────────────
@@ -321,12 +337,28 @@ void ZetaCharacter::UpdateProjectiles(float dt) {
     proj.lifetime += dt;
 
     if (proj.lifetime >= proj.maxLifetime) {
-      bodyInterface.RemoveBody(pi.bodyID);
-      bodyInterface.DestroyBody(pi.bodyID);
-      ecs.destroy(pi.handle);
-      projectiles.erase(projectiles.begin() + i);
+        DestroyProjectile(i);
     }
   }
+}
+
+void ZetaCharacter::DestroyProjectile(int index) {
+    auto& ecs = scene.getEcs();
+    auto& pi = projectiles[index];
+
+    int netID = -1;
+    if (ecs.all_of<components::NetworkObj>(pi.handle)) {
+        netID = ecs.get<components::NetworkObj>(pi.handle).networkID;
+    }
+
+    bodyInterface.RemoveBody(pi.bodyID);
+    bodyInterface.DestroyBody(pi.bodyID);
+    ecs.destroy(pi.handle);
+    projectiles.erase(projectiles.begin() + index);
+
+    if (netcode && netID >= 0) {
+        netcode->BroadcastDestroy(netID);
+    }
 }
 
 // ── Projectile collisions (Generator + Water enemies) ──────────────────────
@@ -359,10 +391,7 @@ void ZetaCharacter::CheckProjectileCollisions() {
           ecs.get<components::Color>(genEntity).color =
               settings::Zeta::GeneratorOnColor;
         }
-        bodyInterface.RemoveBody(pi.bodyID);
-        bodyInterface.DestroyBody(pi.bodyID);
-        ecs.destroy(pi.handle);
-        projectiles.erase(projectiles.begin() + i);
+        DestroyProjectile(i);
         destroyed = true;
         break;
       }
@@ -387,10 +416,7 @@ void ZetaCharacter::CheckProjectileCollisions() {
         enemy.alive = false;
         enemy.health = 0;
         enemyT.getLocalMut().SetScale({0, 0, 0});
-        bodyInterface.RemoveBody(pi.bodyID);
-        bodyInterface.DestroyBody(pi.bodyID);
-        ecs.destroy(pi.handle);
-        projectiles.erase(projectiles.begin() + i);
+        DestroyProjectile(i);
         destroyed = true;
         break;
       }
@@ -415,10 +441,7 @@ void ZetaCharacter::CheckProjectileCollisions() {
           ecs.get<components::Color>(ce).color =
               NCL::Maths::Vector4{0.3f, 0.8f, 1.0f, 1.0f}; // electric blue
         }
-        bodyInterface.RemoveBody(pi.bodyID);
-        bodyInterface.DestroyBody(pi.bodyID);
-        ecs.destroy(pi.handle);
-        projectiles.erase(projectiles.begin() + i);
+        DestroyProjectile(i);
         destroyed = true;
         break;
       }
