@@ -484,7 +484,7 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
 
 void TestGame::SpawnEnemies() {
   // Initialize enemy system
-  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface);
+  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics);
 
   constexpr int NUM_ENEMIES = 3;
   constexpr float FLOOR_HALF = settings::World::FloorHalfX * 0.8f;
@@ -1101,7 +1101,7 @@ void TestGame::InitLevel_1() {
     doorSystem->BuildSignalMap();
 
   //SpawnRandomObjects();
-  //SpawnEnemies();
+  SpawnEnemies();
 }
 
 void TestGame::InitLevel_2() {
