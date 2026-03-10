@@ -8,10 +8,11 @@
 namespace NCL::CSC8503 {
 	class NetworkState {
 	public:
-		NetworkState() : stateID(0) {}
+		NetworkState() : stateID(0), color(1, 1, 1, 1) {}
 
 		NCL::Maths::Vector3 position;
 		NCL::Maths::Quaternion orientation;
+		NCL::Maths::Vector4 color;
 		int stateID;
 	};
 }
