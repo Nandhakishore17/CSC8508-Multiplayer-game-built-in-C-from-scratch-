@@ -395,18 +395,15 @@ void ZetaCharacter::CheckProjectileCollisions() {
 
         bool destroyed = false;
 
-        // Destroy on ANY collision
         if (!collector.mHits.empty()) {
             for (const JPH::CollideShapeResult& hit : collector.mHits) {
                 JPH::BodyID hitBodyID = hit.mBodyID2;
 
-                // Find the entity with this body ID and apply effects
                 auto bodyView = ecs.view<JPH::BodyID>();
                 for (auto [e, bodyId] : bodyView.each()) {
                     if (bodyId != hitBodyID)
                         continue;
 
-                    // Check if it's a Generator
                     if (ecs.all_of<Generator>(e)) {
                         auto& gen = ecs.get<Generator>(e);
                         if (!gen.isOn) {
@@ -416,7 +413,6 @@ void ZetaCharacter::CheckProjectileCollisions() {
                             }
                         }
                     }
-                    // Check if it's a Water enemy
                     else if (ecs.all_of<EnemyTag>(e)) {
                         auto& enemy = ecs.get<EnemyTag>(e);
                         if (enemy.alive && enemy.element == ElementType::Water) {
@@ -427,7 +423,6 @@ void ZetaCharacter::CheckProjectileCollisions() {
                             }
                         }
                     }
-                    // Check if it's Chargeable (Theta)
                     else if (ecs.all_of<ChargeableTag>(e)) {
                         auto& charge = ecs.get<ChargeableTag>(e);
                         charge.isCharged = true;
@@ -439,15 +434,12 @@ void ZetaCharacter::CheckProjectileCollisions() {
                     break;
                 }
             }
-            // Always destroy on any hit
             destroyed = true;
         }
 
         if (destroyed) {
-            bodyInterface.RemoveBody(pi.bodyID);
-            bodyInterface.DestroyBody(pi.bodyID);
-            ecs.destroy(pi.handle);
-            projectiles.erase(projectiles.begin() + i);
+            DestroyProjectile(i);
+
         }
     }
 }
