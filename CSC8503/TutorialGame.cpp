@@ -94,8 +94,8 @@ public:
 
 TutorialGame::TutorialGame(NCL::Scene& scene,
                            GameTechRendererInterface& inRenderer,
-                           JPH::PhysicsSystem& inPhysics)
-    : scene(scene), renderer(inRenderer), physics(inPhysics),
+                           JPH::PhysicsSystem& inPhysics, JPH::TempAllocatorImpl& inTempAllocator, JPH::JobSystemThreadPool& inJobSystem)
+    : scene(scene), renderer(inRenderer), physics(inPhysics), tempAllocator(inTempAllocator), jobSystem(inJobSystem),
       bodyInterface(&inPhysics.GetBodyInterface()) {
   forceMagnitude = 10.0f;
   useGravity = true;
