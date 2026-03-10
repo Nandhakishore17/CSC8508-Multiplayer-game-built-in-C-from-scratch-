@@ -52,8 +52,6 @@ namespace NCL::CSC8503 {
 
       void UpdateKeys();
 
-      void SyncPhysicsToTransforms();
-
       void InitWorld();
 
       /*
@@ -110,6 +108,7 @@ namespace NCL::CSC8503 {
 
       bool useGravity;
       bool inSelectionMode;
+      bool slowMotion;
 
       float forceMagnitude;
 

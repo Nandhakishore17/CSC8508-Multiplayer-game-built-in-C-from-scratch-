@@ -50,6 +50,8 @@
 #include <Jolt/RegisterTypes.h>
 
 #include "NetworkSync.h"
+#include "MainMenu.h"
+#include "PhysicsSetup.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -98,30 +100,6 @@ namespace {
     return gp;
   }
 } // namespace
-
-// iterate ECS entities with a Jolt BodyID
-void TestGame::SyncPhysicsToTransforms() {
-  ecs::Ecs& registry = scene.getEcs();
-
-  auto view = registry.view<JPH::BodyID, components::Transform>();
-
-  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
-    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
-    if (!lock.Succeeded()) {
-      return;
-    }
-
-    const JPH::Body& body = lock.GetBody();
-
-    JPH::Vec3 jPos = body.GetPosition();
-    JPH::Quat jRot = body.GetRotation();
-
-    compTransform.getLocalMut()
-        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
-        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
-                                               jRot.GetZ(), jRot.GetW()));
-  });
-}
 
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics, GameState state)
@@ -942,7 +920,7 @@ void TestGame::UpdateGame(float dt) {
     accumulator -= fixedTimestep;
   }
 
-  SyncPhysicsToTransforms();
+  NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, NetworkRole::None);
 }
 // == Spawn Wall ===============================================================
 

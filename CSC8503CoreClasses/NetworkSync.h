@@ -76,6 +76,8 @@ struct ClientPacket : public GamePacket {
 	}
 };
 
+enum class NetMeshType : uint8_t {None = 0, Cube, Capsule, Sphere};
+
 struct EntityData {
 	int networkID;
 	char nameLength;

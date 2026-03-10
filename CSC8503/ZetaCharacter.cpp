@@ -1,10 +1,10 @@
 #include "ZetaCharacter.h"
 
 #include "components/color.hpp"
+#include "components/lights.hpp"
+#include "components/networkObj.hpp"
 #include "components/player.hpp"
 #include "components/transform.hpp"
-#include "components/networkObj.hpp"
-#include "components/lights.hpp"
 
 #include "settings/PhysicsSettings.hpp"
 #include "settings/ZetaSettings.hpp"
@@ -26,16 +26,17 @@ using namespace NCL;
 using namespace CSC8503;
 
 namespace Layers {
-  static constexpr ObjectLayer NON_MOVING = 0;
-  static constexpr ObjectLayer MOVING = 1;
+static constexpr ObjectLayer NON_MOVING = 0;
+static constexpr ObjectLayer MOVING = 1;
 } // namespace Layers
 
 // ── Construction ───────────────────────────────────────────────────────────
 
-ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
-                             JPH::BodyInterface& bi,
-                             const NCL::Rendering::Mesh& capsuleMesh,
-                             const NCL::Rendering::Mesh& inSphereMesh, const Vector2& position)
+ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
+                             JPH::BodyInterface &bi,
+                             const NCL::Rendering::Mesh &capsuleMesh,
+                             const NCL::Rendering::Mesh &inSphereMesh,
+                             const Vector2 &position)
     : PlayerCharacter(scene, physics, bi), sphereMesh(inSphereMesh) {
   // Configure base-class fields
   health = settings::Zeta::MaxHealth;
@@ -48,21 +49,22 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
 
   // Create entity
   entity = scene.createEntity("Zeta");
-  auto& t = entity.addComponent<components::Transform>();
+  auto &t = entity.addComponent<components::Transform>();
   t.getLocalMut()
       .SetPosition({position.x, settings::Zeta::GroundY, position.y})
       .SetScale({settings::Zeta::ScaleX, settings::Zeta::ScaleY,
                  settings::Zeta::ScaleZ});
   entity.addComponent<Rendering::Mesh>(capsuleMesh);
   entity.addComponent<components::Color>(settings::Zeta::Color);
-  entity.addComponent<components::PlayerTag>(components::PlayerTag{ .playerIndex = 0 });
+  entity.addComponent<components::PlayerTag>(
+      components::PlayerTag{.playerIndex = 0});
   entity.addComponent<components::NetworkObj>();
 
   // Create physics body
   BodyCreationSettings bodySettings(
       new CapsuleShape(0.5f, 1.0f),
-      RVec3(position.x, settings::Zeta::GroundY, position.y),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+      RVec3(position.x, settings::Zeta::GroundY, position.y), Quat::sIdentity(),
+      EMotionType::Dynamic, Layers::MOVING);
   bodySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   bodySettings.mMassPropertiesOverride.mMass = mass;
@@ -72,11 +74,18 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
       EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
       EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
 
-  Body* body = bodyInterface.CreateBody(bodySettings);
+  Body *body = bodyInterface.CreateBody(bodySettings);
   bodyInterface.AddBody(body->GetID(), EActivation::Activate);
   bodyID = body->GetID();
   entity.addComponent<JPH::BodyID>(bodyID);
-  entity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f, 10.0f);
+
+  auto lEntity = scene.createEntity("Zeta Light");
+  auto &lT = lEntity.addComponent<components::Transform>();
+  lT.getLocalMut().SetPosition({0, 4.0f, 0});
+  lT.setParent(entity);
+
+  lEntity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f,
+                                               10.0f);
 }
 
 // ── HandleInput ────────────────────────────────────────────────────────────
@@ -92,16 +101,18 @@ void ZetaCharacter::HandleInput(float dt) {
   jumpKeyWasDown = input.jumpPressed;
 
   // Fire edge detection (F key)
-  const Keyboard* kb = Window::GetKeyboard();
+  const Keyboard *kb = Window::GetKeyboard();
   bool firePressed = false;
   bool interactPressed = false;
   if (kb) {
     bool fDown = kb->KeyDown(KeyCodes::F);
-    if (fDown && !fireKeyWasDown) firePressed = true;
+    if (fDown && !fireKeyWasDown)
+      firePressed = true;
     fireKeyWasDown = fDown;
 
     bool eDown = kb->KeyDown(KeyCodes::E);
-    if (eDown && !interactKeyWasDown) interactPressed = true;
+    if (eDown && !interactKeyWasDown)
+      interactPressed = true;
     interactKeyWasDown = eDown;
   }
 
@@ -134,40 +145,42 @@ void ZetaCharacter::HandleInput(float dt) {
   }
 }
 
-void ZetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) {
-    if (!entity.isValid())
-        return;
+void ZetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump,
+                                      bool actionF, bool actionQ) {
+  if (!entity.isValid())
+    return;
 
-    float len = sqrtf(moveX * moveX + moveZ * moveZ);
-    if (len > 1.0f) {
-        moveX /= len;
-        moveZ /= len;
+  float len = sqrtf(moveX * moveX + moveZ * moveZ);
+  if (len > 1.0f) {
+    moveX /= len;
+    moveZ /= len;
+  }
+  ApplyMovement(moveX, moveZ, moveSpeed);
+
+  if (grounded) {
+    jumpCount = 0;
+  }
+
+  bool jumpEdge = jump && !jumpKeyWasDown;
+  jumpKeyWasDown = jump;
+
+  if (jumpEdge && jumpCount < maxJumps) {
+    if (jumpCount > 0) {
+      JPH::Vec3 v = bodyInterface.GetLinearVelocity(bodyID);
+      bodyInterface.SetLinearVelocity(bodyID,
+                                      JPH::Vec3(v.GetX(), 0.0f, v.GetZ()));
     }
-    ApplyMovement(moveX, moveZ, moveSpeed);
+    PerformJump(jumpImpulse);
+    jumpCount++;
+  }
 
-    if (grounded) {
-        jumpCount = 0;
-    }
+  if (actionF) {
+    FireZap(moveX, moveZ);
+  }
 
-    bool jumpEdge = jump && !jumpKeyWasDown;
-    jumpKeyWasDown = jump;
-
-    if (jumpEdge && jumpCount < maxJumps) {
-        if (jumpCount > 0) {
-            JPH::Vec3 v = bodyInterface.GetLinearVelocity(bodyID);
-            bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3(v.GetX(), 0.0f, v.GetZ()));
-        }
-        PerformJump(jumpImpulse);
-        jumpCount++;
-    }
-
-    if (actionF) {
-        FireZap(moveX, moveZ);
-    }
-
-    if (actionQ) {
-        CheckCableTeleport();
-    }
+  if (actionQ) {
+    CheckCableTeleport();
+  }
 }
 // ── Update ─────────────────────────────────────────────────────────────────
 
@@ -188,18 +201,16 @@ void ZetaCharacter::TakeDamage(float amount, ElementType type) {
 
 // ── HUD ────────────────────────────────────────────────────────────────────
 
-void ZetaCharacter::DrawHUD(float& yOffset) {
+void ZetaCharacter::DrawHUD(float &yOffset) {
   if (!entity.isValid())
     return;
 
-  auto pos = entity.getComponents<components::Transform>()
-                 .getLocal()
-                 .GetPosition();
+  auto pos =
+      entity.getComponents<components::Transform>().getLocal().GetPosition();
   char buf[128];
   snprintf(buf, sizeof(buf),
-           "Zeta HP: %.0f/%.0f | Jumps: %d/%d | Pos: %.1f, %.1f, %.1f",
-           health, maxHealth, jumpCount, maxJumps,
-           pos.x, pos.y, pos.z);
+           "Zeta HP: %.0f/%.0f | Jumps: %d/%d | Pos: %.1f, %.1f, %.1f", health,
+           maxHealth, jumpCount, maxJumps, pos.x, pos.y, pos.z);
   Debug::Print(buf, Vector2(5, yOffset), Debug::CYAN);
   yOffset += 5.0f;
 }
@@ -207,9 +218,8 @@ void ZetaCharacter::DrawHUD(float& yOffset) {
 // ── Fire Zap ───────────────────────────────────────────────────────────────
 
 void ZetaCharacter::FireZap(float moveX, float moveZ) {
-  auto playerPos = entity.getComponents<components::Transform>()
-                       .getLocal()
-                       .GetPosition();
+  auto playerPos =
+      entity.getComponents<components::Transform>().getLocal().GetPosition();
 
   float dirX = (fabsf(moveX) > 0.01f) ? moveX : 0.0f;
   float dirZ = (fabsf(moveZ) > 0.01f) ? moveZ : 1.0f;
@@ -223,7 +233,7 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
   float r = settings::Zeta::ProjectileRadius;
 
   auto proj = scene.createEntity("Zap");
-  auto& pt = proj.addComponent<components::Transform>();
+  auto &pt = proj.addComponent<components::Transform>();
   NCL::Maths::Vector3 spawnPos = playerPos;
   spawnPos.x += dir.x * 1.5f;
   spawnPos.z += dir.z * 1.5f;
@@ -239,20 +249,18 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
   });
 
   BodyCreationSettings projSettings(
-      new SphereShape(r),
-      RVec3(spawnPos.x, spawnPos.y, spawnPos.z),
+      new SphereShape(r), RVec3(spawnPos.x, spawnPos.y, spawnPos.z),
       Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
   projSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   projSettings.mMassPropertiesOverride.mMass = 0.1f;
   projSettings.mGravityFactor = 0.0f;
 
-  Body* projBody = bodyInterface.CreateBody(projSettings);
+  Body *projBody = bodyInterface.CreateBody(projSettings);
   bodyInterface.AddBody(projBody->GetID(), EActivation::Activate);
   bodyInterface.SetLinearVelocity(
-      projBody->GetID(),
-      Vec3(dir.x * settings::Zeta::ProjectileSpeed, 0,
-           dir.z * settings::Zeta::ProjectileSpeed));
+      projBody->GetID(), Vec3(dir.x * settings::Zeta::ProjectileSpeed, 0,
+                              dir.z * settings::Zeta::ProjectileSpeed));
   proj.addComponent<JPH::BodyID>(projBody->GetID());
 
   projectiles.push_back(ProjectileInfo{
@@ -267,11 +275,10 @@ void ZetaCharacter::CheckCableTeleport() {
   if (!entity.isValid())
     return;
 
-  auto playerPos = entity.getComponents<components::Transform>()
-                       .getLocal()
-                       .GetPosition();
+  auto playerPos =
+      entity.getComponents<components::Transform>().getLocal().GetPosition();
 
-  auto& ecs = scene.getEcs();
+  auto &ecs = scene.getEcs();
   auto cableView = ecs.view<CableNode, components::Transform>();
 
   for (auto [e, cable, cableT] : cableView.each()) {
@@ -286,9 +293,9 @@ void ZetaCharacter::CheckCableTeleport() {
         auto destPos = ecs.get<components::Transform>(cable.linkedNode)
                            .getLocal()
                            .GetPosition();
-        bodyInterface.SetPosition(
-            bodyID, RVec3(destPos.x, destPos.y + 1.0f, destPos.z),
-            EActivation::Activate);
+        bodyInterface.SetPosition(bodyID,
+                                  RVec3(destPos.x, destPos.y + 1.0f, destPos.z),
+                                  EActivation::Activate);
         bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
       }
       break;
@@ -299,16 +306,16 @@ void ZetaCharacter::CheckCableTeleport() {
 // ── Projectile lifetime ────────────────────────────────────────────────────
 
 void ZetaCharacter::UpdateProjectiles(float dt) {
-  auto& ecs = scene.getEcs();
+  auto &ecs = scene.getEcs();
 
   for (int i = static_cast<int>(projectiles.size()) - 1; i >= 0; --i) {
-    auto& pi = projectiles[i];
+    auto &pi = projectiles[i];
     if (!ecs.valid(pi.handle)) {
       projectiles.erase(projectiles.begin() + i);
       continue;
     }
 
-    auto& proj = ecs.get<Projectile>(pi.handle);
+    auto &proj = ecs.get<Projectile>(pi.handle);
     proj.lifetime += dt;
 
     if (proj.lifetime >= proj.maxLifetime) {
@@ -323,17 +330,16 @@ void ZetaCharacter::UpdateProjectiles(float dt) {
 // ── Projectile collisions (Generator + Water enemies) ──────────────────────
 
 void ZetaCharacter::CheckProjectileCollisions() {
-  auto& ecs = scene.getEcs();
+  auto &ecs = scene.getEcs();
 
   for (int i = static_cast<int>(projectiles.size()) - 1; i >= 0; --i) {
-    auto& pi = projectiles[i];
+    auto &pi = projectiles[i];
     if (!ecs.valid(pi.handle))
       continue;
 
-    auto projPos = ecs.get<components::Transform>(pi.handle)
-                       .getLocal()
-                       .GetPosition();
-    auto& proj = ecs.get<Projectile>(pi.handle);
+    auto projPos =
+        ecs.get<components::Transform>(pi.handle).getLocal().GetPosition();
+    auto &proj = ecs.get<Projectile>(pi.handle);
     bool destroyed = false;
 
     // Generators
@@ -359,12 +365,14 @@ void ZetaCharacter::CheckProjectileCollisions() {
         break;
       }
     }
-    if (destroyed) continue;
+    if (destroyed)
+      continue;
 
     // Water enemies
     auto enemyView = ecs.view<EnemyTag, components::Transform>();
     for (auto [enemyEntity, enemy, enemyT] : enemyView.each()) {
-      if (!enemy.alive) continue;
+      if (!enemy.alive)
+        continue;
 
       auto enemyPos = enemyT.getLocal().GetPosition();
       float dx = projPos.x - enemyPos.x;
@@ -385,7 +393,8 @@ void ZetaCharacter::CheckProjectileCollisions() {
         break;
       }
     }
-    if (destroyed) continue;
+    if (destroyed)
+      continue;
 
     // Chargeable entities (Theta)
     auto chargeView = ecs.view<ChargeableTag, components::Transform>();

@@ -114,8 +114,6 @@ namespace NCL::CSC8503 {
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
 
-      void SyncPhysicsToTransforms();
-
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;

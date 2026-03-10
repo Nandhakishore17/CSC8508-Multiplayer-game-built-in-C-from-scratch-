@@ -41,6 +41,8 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "PhysicsSetup.h"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -62,19 +64,11 @@ namespace {
   }
 } // namespace
 
-// == Sync physics ============================================================
 
 void ZetaGame::SyncPhysicsToTransforms() {
   ecs::Ecs& registry = scene.getEcs();
   auto view = registry.view<JPH::BodyID, components::Transform>();
-  view.each([&](entt::entity e, JPH::BodyID& bodyId, components::Transform& compTransform) {
-    if (mode == NetworkRole::Client && registry.all_of<components::NetworkObj>(e)) {
-      auto& netObj = registry.get<components::NetworkObj>(e);
-      if (netObj.networkID != -1) {
-        return; 
-      }
-    }
-
+  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
     JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
     if (!lock.Succeeded()) return;
     const JPH::Body& body = lock.GetBody();
@@ -749,9 +743,18 @@ void ZetaGame::UpdateGame(float dt) {
           theta->CheckPressurePlates();
       }
 
+	  constexpr float fixedTimestep = 1.0f / 60.0f;
+
       const int cCollisionSteps = 1;
-      physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
-      SyncPhysicsToTransforms();
+      static float accumalator = 0.0f;
+      accumalator += dt;
+
+      while (accumalator >= fixedTimestep) {
+          physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
+              &jobSystem);
+          accumalator -= fixedTimestep;
+      }
+      NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
   }
   else {
       if (theta) { theta->Update(dt); theta->CheckPressurePlates(); };
@@ -789,6 +792,7 @@ InputTracker ZetaGame::GatherInputs() {
         inputs.moveZ /= len;
     }
 
+
     // Action inputs
     inputs.jump = kb->KeyDown(KeyCodes::SPACE);
     inputs.f = kb->KeyDown(KeyCodes::F);
@@ -796,3 +800,4 @@ InputTracker ZetaGame::GatherInputs() {
 
     return inputs;
 }
+

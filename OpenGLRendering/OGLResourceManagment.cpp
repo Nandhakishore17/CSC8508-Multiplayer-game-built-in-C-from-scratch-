@@ -447,6 +447,39 @@ void Renderer::recreateLightBuffer() {
   lightBuffer = std::move(lBuf);
 }
 
+void Renderer::recreatePostProcessBuffer() {
+  std::array<TexFbo, 2> ppBufs{};
+  for (size_t i = 0; i < ppBufs.size(); ++i) {
+    ppBufs[i].texture.init();
+    ppBufs[i].fbo.init();
+
+    ppBufs[i].texture.label("Post Process Buffer Texture " + std::to_string(i));
+    ppBufs[i].fbo.label("Post Process Buffer FBO " + std::to_string(i));
+
+    ppBufs[i].texture.storage(1, GL_RGBA8, {windowSize.x, windowSize.y});
+
+    ppBufs[i].fbo.attachTexture(GL_COLOR_ATTACHMENT0, ppBufs[i].texture);
+
+    ppBufs[i].fbo.drawBuffers(GL_COLOR_ATTACHMENT0);
+  }
+  postProcessBuffers = std::move(ppBufs);
+
+#ifndef NDEBUG
+
+  TexFbo out{};
+  out.texture.init();
+  out.fbo.init();
+
+  out.texture.label("Post Process Debug Buffer Texture");
+  out.fbo.label("Post Process Debug Buffer FBO");
+  out.texture.storage(1, GL_RGBA8, {windowSize.x, windowSize.y});
+  out.fbo.attachTexture(GL_COLOR_ATTACHMENT0, out.texture);
+  out.fbo.drawBuffers(GL_COLOR_ATTACHMENT0);
+
+  finalOut = std::move(out);
+#endif
+}
+
 void Renderer::recreateLightCombineBuffer() {
   TexFbo lBuf{};
   lBuf.texture.init();
@@ -464,6 +497,102 @@ void Renderer::recreateLightCombineBuffer() {
   lightCombineBuffer = std::move(lBuf);
 }
 
+void Renderer::recreateBloomMips() {
+  Vector2 mipSize{static_cast<float>(windowSize.x),
+                  static_cast<float>(windowSize.y)};
+  Vector2i mipSizei = windowSize;
+  bloomMips = {};
+  for (size_t i = 0; i < bloomMips.size(); ++i) {
+    auto& b = bloomMips[i];
+    b.tf.texture.init();
+    b.tf.fbo.init();
+
+    b.tf.texture.label("Bloom Mip " + std::to_string(i));
+    b.tf.fbo.label("Bloom Mip FBO " + std::to_string(i));
+
+    mipSize *= 0.5f;
+    mipSizei /= 2;
+
+    b.size = mipSize;
+    b.sizei = mipSizei;
+
+    b.tf.texture.storage(1, GL_R11F_G11F_B10F, {b.sizei.x, b.sizei.y});
+    b.tf.texture.setParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    b.tf.texture.setParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    b.tf.texture.setParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    b.tf.texture.setParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    b.tf.fbo.attachTexture(GL_COLOR_ATTACHMENT0, b.tf.texture);
+    b.tf.fbo.drawBuffers(GL_COLOR_ATTACHMENT0);
+  }
+}
+
+void Renderer::createShaders() {
+  auto loadComputeShader = [this](const std::string& path,
+                                  gl::Program& program) {
+    std::string computeShaderSource{};
+    OGL_ASSERT(
+        Assets::ReadTextFile(Assets::SHADERDIR + path, computeShaderSource),
+        "Failed to read compute shader file {}!", path);
+    OGLShader::Preprocessor(computeShaderSource);
+    auto res =
+        gl::Shader::fromSource(computeShaderSource, gl::Shader::Type::COMPUTE);
+    OGL_ASSERT(res.has_value(), "Failed to compile compute shader {}!", path);
+    auto progRes = gl::Program::create(res.value());
+    OGL_ASSERT(progRes.has_value(), "Failed to link compute shader {}!", path);
+    program = std::move(progRes.value());
+  };
+  defaultShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("default.vert.glsl", "default.frag.glsl"));
+  pointLightShader = std::static_pointer_cast<OGLShader>(LoadShader(
+      "lighting/pointLight.vert.glsl", "lighting/pointLight.frag.glsl"));
+  pointLightShadowShader =
+      std::make_shared<OGLShader>("lighting/pointLightShadows.vert.glsl",
+                                  "lighting/depth_to_linear.frag.glsl",
+                                  "lighting/pointLightShadows.geom.glsl");
+  lightCombineShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("fullscreen.vert.glsl", "lighting/combine.frag.glsl"));
+  skyboxShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("fullscreen.vert.glsl", "skybox.frag.glsl"));
+  downsampleShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("fullscreen.vert.glsl", "postprocess/downsample.frag.glsl"));
+  upsampleShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("fullscreen.vert.glsl", "postprocess/upsample.frag.glsl"));
+  bloomShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("fullscreen.vert.glsl", "postprocess/bloom.frag.glsl"));
+  fxaaShader = std::static_pointer_cast<OGLShader>(
+      LoadShader("fullscreen.vert.glsl", "postprocess/fxaa.frag.glsl"));
+
+  OGL_ASSERT(defaultShader->isValid(), "Failed to load default shader!");
+  OGL_ASSERT(pointLightShader->isValid(), "Failed to load point light shader!");
+  OGL_ASSERT(pointLightShadowShader->isValid(),
+             "Failed to load point light shadow shader!");
+  OGL_ASSERT(lightCombineShader->isValid(),
+             "Failed to load light combine shader!");
+  OGL_ASSERT(skyboxShader->isValid(), "Failed to load skybox shader!");
+  OGL_ASSERT(downsampleShader->isValid(), "Failed to load downsample shader!");
+  OGL_ASSERT(upsampleShader->isValid(), "Failed to load upsample shader!");
+  OGL_ASSERT(bloomShader->isValid(), "Failed to load bloom shader!");
+  OGL_ASSERT(fxaaShader->isValid(), "Failed to load FXAA shader!");
+
+  loadComputeShader("glsl/cull.comp.glsl", cullComputeShader);
+  loadComputeShader("glsl/lighting/pointLightCull.comp.glsl",
+                    pointLightCullShader);
+
+  defaultShader->label("Deferred");
+  pointLightShader->label("Point Light");
+  lightCombineShader->label("Light Combine");
+  skyboxShader->label("Skybox");
+  downsampleShader->label("Downsample");
+  upsampleShader->label("Upsample");
+
+  bloomShader->label("Bloom");
+  fxaaShader->label("FXAA");
+
+  cullComputeShader.label("Cull Compute");
+  pointLightCullShader.label("Point Light Cull Compute");
+}
+
 Renderer::Renderer(Window& w, NCL::Scene& scene,
                    const RendererResourceInfo& info)
     : RendererBase(w, scene) {
@@ -479,6 +608,8 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   glClipControl(GL_UPPER_LEFT, GL_ZERO_TO_ONE);
 
   windowSize = w.GetScreenSize();
+
+  createShaders();
 
   buffers.vertices.init();
   buffers.indices.init();
@@ -513,62 +644,6 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
 
   GLTFLoader::SetTextureConstructionFunction(
       [this](const std::string& str) { return LoadTexture(str); });
-
-  defaultShader = std::static_pointer_cast<OGLShader>(
-      LoadShader("default.vert.glsl", "default.frag.glsl"));
-  defaultShader->label("Deferred");
-  OGL_ASSERT(defaultShader->isValid(), "Failed to load default shader!");
-
-  pointLightShader = std::static_pointer_cast<OGLShader>(LoadShader(
-      "lighting/pointLight.vert.glsl", "lighting/pointLight.frag.glsl"));
-  pointLightShader->label("Point Light");
-  OGL_ASSERT(pointLightShader->isValid(), "Failed to load point light shader!");
-
-  pointLightShadowShader =
-      std::make_shared<OGLShader>("lighting/pointLightShadows.vert.glsl",
-                                  "lighting/depth_to_linear.frag.glsl",
-                                  "lighting/pointLightShadows.geom.glsl");
-  OGL_ASSERT(pointLightShadowShader->isValid(),
-             "Failed to load point light shadow shader!");
-
-  std::string cullComputeShaderSource{};
-  OGL_ASSERT(Assets::ReadTextFile(Assets::SHADERDIR + "glsl/cull.comp.glsl",
-                                  cullComputeShaderSource),
-             "Failed to read cull compute shader file!");
-  OGLShader::Preprocessor(cullComputeShaderSource);
-  auto res = gl::Shader::fromSource(cullComputeShaderSource,
-                                    gl::Shader::Type::COMPUTE);
-  OGL_ASSERT(res.has_value(), "Failed to compile cull compute shader!");
-  auto progRes = gl::Program::create(res.value());
-  OGL_ASSERT(progRes.has_value(), "Failed to link cull compute shader!");
-  cullComputeShader = std::move(progRes.value());
-  cullComputeShader.label("Cull Compute");
-
-  cullComputeShaderSource.clear();
-  OGL_ASSERT(Assets::ReadTextFile(Assets::SHADERDIR +
-                                      "glsl/lighting/pointLightCull.comp.glsl",
-                                  cullComputeShaderSource),
-             "Failed to read cull compute shader file!");
-  OGLShader::Preprocessor(cullComputeShaderSource);
-  res = gl::Shader::fromSource(cullComputeShaderSource,
-                               gl::Shader::Type::COMPUTE);
-  OGL_ASSERT(res.has_value(),
-             "Failed to compile point light cull compute shader!");
-  progRes = gl::Program::create(res.value());
-  OGL_ASSERT(progRes.has_value(),
-             "Failed to link point light cull compute shader!");
-  pointLightCullShader = std::move(progRes.value());
-  pointLightCullShader.label("Point Light Cull Compute");
-
-  lightCombineShader = std::static_pointer_cast<OGLShader>(
-      LoadShader("fullscreen.vert.glsl", "lighting/combine.frag.glsl"));
-  lightCombineShader->label("Light Combine");
-  OGL_ASSERT(lightCombineShader->isValid(),
-             "Failed to load light combine shader!");
-  skyboxShader = std::static_pointer_cast<OGLShader>(
-      LoadShader("fullscreen.vert.glsl", "skybox.frag.glsl"));
-  skyboxShader->label("Skybox");
-  OGL_ASSERT(skyboxShader->isValid(), "Failed to load skybox shader!");
 
   blankVao.init();
 
@@ -669,7 +744,7 @@ Renderer::~Renderer() {
 void Renderer::OnWindowResize(int w, int h) {
   windowSize = Vector2i(w, h);
 
-  recreateGBuffer();
+  recreateFrameBuffers();
 }
 
 #ifdef _WIN32
@@ -794,8 +869,6 @@ void Renderer::InitWithWin32(Window& w) {
                                  // more!
 
   OGL_DEBUG("Initialised OpenGL {}.{}", major, minor);
-
-  glEnable(GL_FRAMEBUFFER_SRGB);
 
 #ifdef OPENGL_DEBUGGING
   glDebugMessageCallback(DebugCallback, NULL);

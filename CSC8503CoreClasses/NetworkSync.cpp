@@ -22,12 +22,12 @@ using namespace NCL::Maths;
 using namespace components;
 
 bool IPTokenise(std::string& rawList, std::vector<unsigned int>& ipreference) {
-	std::vector<unsigned int> tokens(4, 0);
+    std::vector<unsigned int> tokens(4, 0);
 	if (sscanf_s(rawList.c_str(), "%u.%u.%u.%u", &tokens[0], &tokens[1], &tokens[2], &tokens[3]) == 4) {
 		if ((tokens[0] < 1000 && tokens[1] < 1000 && tokens[2] < 1000 && tokens[3] < 1000)) {
 			ipreference = tokens;
 			return true;
-		}
+}
 	}
 	return false;
 }
@@ -54,18 +54,19 @@ bool GameClientWrapper::AttemptConnection(std::string charIP) {
 	std::vector<unsigned int> ipSegments;
 		
 	if (IPTokenise(charIP, ipSegments)) {
-		if (ipSegments.size() != 4) {
+	if (ipSegments.size() != 4) {
 			NET_INFO("IP Segments are incorrect!");
-			return false;
-		}
-		else {
-			return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
-		}
+
+	}
+	else {
+		return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
+	}
 	}
 	return false;
 }
 
 bool GameClientWrapper::AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
+	//bool success = client.Connect(127, 0, 0, 1, port, 5000);
 	constexpr int maxRetries = 10;
 	constexpr int retryDelayMs = 1000;
 
@@ -548,11 +549,9 @@ void NetCodeSession::Update(float dt, InputTracker inputList) {
 			bool actionQ = lastClientInput.buttonstates[7] != 0;
 			clientCharacter->ApplyNetworkInput(moveX, moveZ, jump, actionF, actionQ);
 		}
-		/*snapshotTimer += dt;
-		if (snapshotTimer >= snapshotInterval) {
-			snapshotTimer -= snapshotInterval;*/
-			BroadcastSnapshot();
-		//}
+
+		BroadcastSnapshot();
+
 	}
 	Gclient.Update();
 	if (!runningServer) {
