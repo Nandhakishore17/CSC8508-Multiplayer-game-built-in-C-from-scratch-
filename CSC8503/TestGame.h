@@ -114,6 +114,7 @@ namespace NCL::CSC8503 {
     //void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
+    void DrawNavigationMesh();
 
 
     NCL::Scene& scene;

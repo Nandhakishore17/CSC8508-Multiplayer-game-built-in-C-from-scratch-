@@ -69,6 +69,19 @@ NavigationMesh::NavigationMesh(const std::string&filename)
 	}
 
 	std::cout << "Successfully loaded " << allTris.size() << " triangles" << std::endl;
+
+	// After loading all vertices, apply offset
+	for (auto& vert : allVerts) {
+		vert += meshOffset;
+	}
+
+	// Recalculate centroids with offset
+	for (auto& tri : allTris) {
+		tri.centroid = allVerts[tri.indices[0]] +
+			allVerts[tri.indices[1]] +
+			allVerts[tri.indices[2]];
+		tri.centroid = tri.centroid / 3.0f;
+	}
 }
 
 NavigationMesh::~NavigationMesh()

@@ -851,6 +851,73 @@ void TestGame::UpdateCamera(float dt) {
                                        settings::World::CameraFollowPitch));
 }
 
+void TestGame::DrawNavigationMesh() {
+    if (!navMesh) return;
+
+    const auto& triangles = navMesh->GetAllTris();
+    const auto& vertices = navMesh->GetAllVerts();
+    Vector3 navMeshOffset = navMesh->GetOffset();
+
+    float yOffset = 0.15f;
+
+    bool drawEdges = false;          // Triangle edges
+    bool drawCentroids = true;      // Centroid markers
+    bool drawNeighbors = false;     // Neighbor connections (can be cluttered)
+    bool drawVertices = true;      // Vertex markers (can be cluttered)
+
+    for (const auto& tri : triangles) {
+        Vector3 v0 = vertices[tri.indices[0]] + navMeshOffset;
+        Vector3 v1 = vertices[tri.indices[1]] + navMeshOffset;
+        Vector3 v2 = vertices[tri.indices[2]] + navMeshOffset;
+
+        v0.y += yOffset;
+        v1.y += yOffset;
+        v2.y += yOffset;
+
+        if (drawEdges) {
+            Debug::DrawLine(v0, v1, Debug::GREEN);
+            Debug::DrawLine(v1, v2, Debug::GREEN);
+            Debug::DrawLine(v2, v0, Debug::GREEN);
+        }
+
+        if (drawCentroids) {
+            Vector3 centroid = tri.centroid + navMeshOffset;
+            centroid.y += yOffset;
+
+            float crossSize = 0.3f;
+            Debug::DrawLine(centroid + Vector3(-crossSize, 0, 0),
+                centroid + Vector3(crossSize, 0, 0), Debug::YELLOW);
+            Debug::DrawLine(centroid + Vector3(0, 0, -crossSize),
+                centroid + Vector3(0, 0, crossSize), Debug::YELLOW);
+        }
+
+        if (drawNeighbors) {
+            Vector3 centroid = tri.centroid + navMeshOffset;
+            centroid.y += yOffset;
+
+            for (int i = 0; i < 3; ++i) {
+                if (tri.neighbours[i] != nullptr) {
+                    Vector3 neighborCentroid = tri.neighbours[i]->centroid;
+                    neighborCentroid.y += yOffset;
+                    Debug::DrawLine(centroid, neighborCentroid, Debug::CYAN);
+                }
+            }
+        }
+    }
+
+    if (drawVertices) {
+        for (const auto& vert : vertices) {
+            Vector3 v = vert + navMeshOffset;
+            v.y += yOffset;
+
+            float size = 0.15f;
+            Debug::DrawLine(v + Vector3(-size, 0, 0), v + Vector3(size, 0, 0), Debug::MAGENTA);
+            Debug::DrawLine(v + Vector3(0, -size, 0), v + Vector3(0, size, 0), Debug::MAGENTA);
+            Debug::DrawLine(v + Vector3(0, 0, -size), v + Vector3(0, 0, size), Debug::MAGENTA);
+        }
+    }
+}
+
 void TestGame::UpdateGame(float dt) {
   //HandlePlayerInput(dt);
   damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
@@ -869,6 +936,8 @@ void TestGame::UpdateGame(float dt) {
   }
   UpdateCamera(dt);
 
+  // Draw navigation mesh visualization
+  DrawNavigationMesh();
 
   Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
   //Puzzle Systems
@@ -1102,7 +1171,8 @@ void TestGame::InitLevel_1() {
     doorSystem->BuildSignalMap();
 
   // Load navigation mesh
-  navMesh = std::make_unique<NavigationMesh>("NavMesh1.navmesh");
+  navMesh = std::make_unique<NavigationMesh>("NavMesh1");
+  navMesh->SetOffset(Vector3(-50.0f, -0.5f, 30.0f)); // offset for navmesh
 
   //SpawnRandomObjects();
   SpawnEnemies();
