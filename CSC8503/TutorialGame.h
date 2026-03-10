@@ -42,7 +42,7 @@ namespace NCL::CSC8503 {
     class TutorialGame {
     public:
       TutorialGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-                   JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem);
+                   JPH::PhysicsSystem& physics);
       virtual ~TutorialGame();
 
       virtual void UpdateGame(float dt);
@@ -127,9 +127,11 @@ namespace NCL::CSC8503 {
       NCL::Rendering::MeshAnimation* enemyAnim = nullptr;
 
     private:
-      JPH::TempAllocatorImpl& tempAllocator;
+      JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-      JPH::JobSystemThreadPool& jobSystem;
+      JPH::JobSystemThreadPool jobSystem{
+          JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+          static_cast<int>(std::thread::hardware_concurrency() - 1)};
 
       JPH::BodyInterface* bodyInterface;
 
