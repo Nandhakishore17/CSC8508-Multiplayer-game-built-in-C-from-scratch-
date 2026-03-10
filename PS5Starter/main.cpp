@@ -66,10 +66,6 @@ int main() {
   NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
   JPH::PhysicsSystem* joltPhysics = NCL::Physics::CreatePhysicsSystem(
       {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
-  JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024 };
-  JPH::JobSystemThreadPool jobSystem{
-          JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
-          static_cast<int>(std::thread::hardware_concurrency() - 1) };
 
   NetworkBase::Initialise();
 
@@ -121,8 +117,6 @@ int main() {
   GameTechRendererInterface& rendererInterface = renderer;
 
   MainMenu menu;
-
-  constexpr size_t tempAllocatorSize = 10 * 1024 * 1024;
 
   std::unique_ptr<LobbySession> lobbySession = nullptr;
   std::unique_ptr<TutorialGame> game = nullptr;
@@ -251,7 +245,7 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
       }
       testGame->UpdateGame(dt);
 
@@ -260,7 +254,7 @@ int main() {
               lobbySession.reset();
                 game.reset();
                 testGame.reset();
-                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu, tempAllocator, jobSystem);
+                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu);
 
                 if (!zetaGame->IsNetworkValid()) {
                         zetaGame.reset(); 
@@ -283,7 +277,7 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem, state);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics,state);
       }
       testGame->UpdateGame(dt);
     } else {
@@ -291,7 +285,7 @@ int main() {
         testGame.reset();
         zetaGame.reset();
         game = std::make_unique<TutorialGame>(scene, rendererInterface,
-                                              *joltPhysics, tempAllocator, jobSystem);
+                                              *joltPhysics);
       }
       game->UpdateGame(dt);
     }

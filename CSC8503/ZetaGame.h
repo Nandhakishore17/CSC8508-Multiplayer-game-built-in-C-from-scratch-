@@ -37,7 +37,7 @@ namespace NCL::CSC8503 {
   class ZetaGame {
   public:
     ZetaGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics, MainMenu& menuRef, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem);
+             JPH::PhysicsSystem& physics, MainMenu& menuRef);
     ~ZetaGame();
 
       void UpdateGame(float dt);
@@ -73,9 +73,11 @@ namespace NCL::CSC8503 {
     JPH::PhysicsSystem& physics;
     MainMenu& menu;
 
-    JPH::TempAllocatorImpl& tempAllocator;
+    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-      JPH::JobSystemThreadPool& jobSystem;
+      JPH::JobSystemThreadPool jobSystem{
+          JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+          static_cast<int>(std::thread::hardware_concurrency() - 1)};
 
       JPH::BodyInterface* bodyInterface = nullptr;
 
