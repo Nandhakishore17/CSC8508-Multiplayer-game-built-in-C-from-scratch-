@@ -41,12 +41,16 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 	fullPcktReceiver(new FullPacketReceiver(name, scene)),
 	shutdownReceiver(new ShutdownPacketReceiver(name)),
 	scene(scene),
-	wrldReceiver(new WorldDataReceiver(scene))
+	wrldReceiver(new WorldDataReceiver(scene)),
+	spwnReceiver(new SpawnPacketReceiver(scene)),
+	dstryReceiver(new DestroyPacketReceiver(scene))
 {
 	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
 	client.RegisterPacketHandler(Delta_State, fullPcktReceiver);
 	client.RegisterPacketHandler(Shutdown, shutdownReceiver);
 	client.RegisterPacketHandler(Hello, wrldReceiver);
+	client.RegisterPacketHandler(Spawn_Object, spwnReceiver);
+	client.RegisterPacketHandler(Destroy_Object, dstryReceiver);
 	latestPacketID = 0;
 }
 
@@ -54,19 +58,17 @@ bool GameClientWrapper::AttemptConnection(std::string charIP) {
 	std::vector<unsigned int> ipSegments;
 		
 	if (IPTokenise(charIP, ipSegments)) {
-	if (ipSegments.size() != 4) {
-			NET_INFO("IP Segments are incorrect!");
-
-	}
-	else {
-		return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
-	}
+		if (ipSegments.size() != 4) {
+				NET_INFO("IP Segments are incorrect!");
+		}
+		else {
+			return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
+		}
 	}
 	return false;
 }
 
 bool GameClientWrapper::AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
-	//bool success = client.Connect(127, 0, 0, 1, port, 5000);
 	constexpr int maxRetries = 10;
 	constexpr int retryDelayMs = 1000;
 
@@ -256,6 +258,10 @@ bool NetworkSync::ReadFullPacket(ecs::Entity entity, FullPacket& p) {
 		localTransform.SetOrientation(netObj.lastFullState.orientation);
 	}
 
+	if (entity.hasAllComponents<components::Color>()) {
+		entity.getComponents<components::Color>().color = netObj.lastFullState.color;
+	}
+
 	netObj.stateHistory.emplace_back(netObj.lastFullState);
 
 	return true;
@@ -315,6 +321,10 @@ bool NetworkSync::WriteFullPacket(ecs::Entity entity, GamePacket** p) {
 	fp->fullState.position = localTransform.GetPosition();
 	fp->fullState.orientation = localTransform.GetOrientation();
 	fp->fullState.stateID = netObj.lastFullState.stateID++;
+
+	if (entity.hasAllComponents<components::Color>()) {
+		fp->fullState.color = entity.getComponents<components::Color>().color;
+	}
 
 	*p = fp;
 	return true;
@@ -409,6 +419,25 @@ void NetCodeSession::BroadcastSnapshot() {
     if (Gserver && Gserver->GetCount() > 0) {
         Gserver->Flush();
     }
+}
+
+void NetCodeSession::BroadcastSpawn(const SpawnPacket& spawnPacket) {
+	if (!Gserver) return;
+	SpawnPacket pkt = spawnPacket;
+	for (int i = 0; i < Gserver->GetCount(); i++) {
+		Gserver->SendPacket(pkt, i);
+	}
+	Gserver->Flush();
+}
+
+void NetCodeSession::BroadcastDestroy(int networkID) {
+	if (!Gserver) return;
+	DestroyPacket pkt;
+	pkt.networkID = networkID;
+	for (int i = 0; i < Gserver->GetCount(); i++) {
+		Gserver->SendPacket(pkt, i);
+	}
+	Gserver->Flush();
 }
 
 void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {

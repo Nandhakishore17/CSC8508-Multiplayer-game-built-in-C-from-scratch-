@@ -19,6 +19,8 @@ enum BasicNetworkMessages {
 	Lobby_PlayerReady,
 	Lobby_StartGame,
 	Lobby_ShareName,
+	Spawn_Object,
+	Destroy_Object,
 	Shutdown
 };
 
