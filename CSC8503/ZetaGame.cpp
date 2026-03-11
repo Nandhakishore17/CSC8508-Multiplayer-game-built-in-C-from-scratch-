@@ -1,5 +1,6 @@
 #include "ZetaGame.h"
 #include "PlayerCharacter.h"
+#include "ScoreHUD.h"
 #include "ZetaCharacter.h"
 #include "ThetaCharacter.h"
 
@@ -593,6 +594,8 @@ void ZetaGame::UpdateGame(float dt) {
 
   CheckEnemyCollisions();
   UpdateCamera(dt);
+
+  ScoreHUD::Update(dt);
   DrawHUD();
 
   constexpr float fixedTimestep = 1.0f / 60.0f;

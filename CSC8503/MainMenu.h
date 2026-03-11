@@ -21,6 +21,7 @@ namespace NCL::CSC8503 {
     TypeName,            // Enter player name
     SelectCharacter,     // Choose Zeta or Theta
     WaitingRoom,         // Both players ready up before starting
+    Loading,             // Animated loading screen before heavy init
     Paused,
     ExitGame
   };
@@ -69,6 +70,23 @@ namespace NCL::CSC8503 {
     /// Reset to main menu (e.g. when "Back" is pressed)
     void ReturnToMainMenu();
 
+    void SetToPlay() { currentState = GameState::Playing; } //TODO replace with being able to click the button
+
+    /// Transition to the Loading screen, then automatically enter targetState.
+    /// @param targetState  The state to enter after the loading frame (e.g. Playing).
+    /// @param message      Text shown on the loading screen.
+    /// @param tip          Optional hint / tip text.
+    void BeginLoading(GameState targetState,
+                      const std::string& message = "Loading...",
+                      const std::string& tip = "");
+
+    /// The state that Loading will transition to when the loading frame completes.
+    GameState GetLoadingTarget() const { return loadingTarget; }
+
+    /// How many frames the Loading state has been active (used by main loop).
+    int  GetLoadingFrameCount() const { return loadingFrameCount; }
+    void TickLoadingFrame()           { ++loadingFrameCount; }
+
   private:
     /// Detect local IP addresses (cached after first call)
     void RefreshLocalIPs();
@@ -101,6 +119,11 @@ namespace NCL::CSC8503 {
     // WaitingRoom ready states
     bool localReady = false;
     bool remoteReady = false;
+    std::string remotePlayerName;
+
+    // Loading screen state
+    GameState loadingTarget = GameState::Playing;
+    int       loadingFrameCount = 0;
   };
 
 } // namespace NCL::CSC8503

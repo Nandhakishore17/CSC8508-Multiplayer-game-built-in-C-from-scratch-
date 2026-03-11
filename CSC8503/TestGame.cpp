@@ -1,4 +1,8 @@
 #include "TestGame.h"
+#include "PlayerCharacter.h"
+#include "ScoreHUD.h"
+#include "ZetaCharacter.h"
+#include "ThetaCharacter.h"
 
 #include "components/camera.hpp"
 #include "components/color.hpp"
@@ -118,6 +122,18 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
   srand(static_cast<unsigned>(time(nullptr)));
   InitialiseAssets();
+  renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
+
+  // Start the score timer with the correct level name
+  ScoreHUD::Reset();
+  if (currentState == GameState::TestLevel1)
+    ScoreHUD::BeginLevel("Level 1");
+  else if (currentState == GameState::TestLevel2)
+    ScoreHUD::BeginLevel("Level 2");
+  else if (currentState == GameState::TestLevel3)
+    ScoreHUD::BeginLevel("Level 3");
+  else
+    ScoreHUD::BeginLevel("Test");
 }
 
 TestGame::~TestGame() {
@@ -661,6 +677,9 @@ void TestGame::UpdateGame(float dt) {
     enemySystem->UpdateEnemies(dt);
   }
   UpdateCamera(dt);
+
+  ScoreHUD::Update(dt);
+
 
   Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
 

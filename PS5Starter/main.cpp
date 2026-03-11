@@ -23,6 +23,8 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include "GameTechRendererInterface.h"
 #include "GameWorld.h"
 #include "MainMenu.h"
+#include "LoadingScreen.h"
+#include "ScoreHUD.h"
 #include "PhysicsSetup.h"
 #include "PhysicsSystem.h"
 #include "TestGame.h"
@@ -147,6 +149,47 @@ int main() {
       } else if (state == GameState::WaitingRoom) {
         menu.ReturnToMainMenu();
       }
+        switch (state) {
+        case GameState::Playing:
+            menu.TogglePause(GameState::Playing);
+            // Singleplayer: freeze timer while paused; Multiplayer: keep ticking
+            if (menu.GetGameMode() == GameMode::Singleplayer) {
+                ScoreHUD::Pause();
+            }
+            break;
+        case GameState::Paused:
+            menu.TogglePause(GameState::Paused);
+            // Resume timer when un-pausing
+            ScoreHUD::Resume();
+            break;
+        case GameState::TestLevelSelect:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::ModeSelect:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::MultiplayerLobby:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::TypeName:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::SelectCharacter:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::WaitingRoom:
+            menu.ReturnToMainMenu();
+            break;
+        case GameState::Loading:
+            LoadingScreen::Hide();
+            menu.ReturnToMainMenu();
+            break;
+        default:// TestMode, GraphicsDesign, CharacterDesign, TestLevel1, TestLevel2, testLevel3
+            menu.TogglePause(state);
+            // Test levels are singleplayer — freeze timer while paused
+            ScoreHUD::Pause();
+            break;
+        }
     }
 
     // Background input device detection (hot-switching)
@@ -183,8 +226,60 @@ int main() {
       menu.UpdateSelectCharacter(dt);
     } else if (state == GameState::WaitingRoom) {
       menu.UpdateWaitingRoom(dt);
+        if (!lobbySession) {
+            bool isHost = (menu.GetNetworkRole() == NetworkRole::Host);
+            lastLocalReady = false;
+            const int lobbyPort = menu.GetHostPort() + 1;
+            lobbySession = std::make_unique<LobbySession>(isHost, lobbyPort, menu.GetHostIP());
+            lobbySession->SendName(menu.GetPlayerName());
+        }
+
+        if (lobbySession) {
+            lobbySession->Update();
+
+            menu.SetRemoteReady(lobbySession->RemoteIsReady());
+            menu.SetRemoteName(lobbySession->GetRemoteName());
+
+            if (menu.IsLocalReady() != lastLocalReady) {
+                lastLocalReady = menu.IsLocalReady();
+                lobbySession->SendReady(lastLocalReady);
+            }
+
+            menu.UpdateWaitingRoom(dt);
+
+            if (menu.GetNetworkRole() == NetworkRole::Host
+                && menu.IsLocalReady()
+                && lobbySession->RemoteIsReady()) {
+                lobbySession->SendStart();
+                lobbySession->Update();
+            }
+
+            if (lobbySession->WantsToStart()
+                || (menu.GetNetworkRole() == NetworkRole::Host
+                    && menu.IsLocalReady()
+                    && lobbySession->RemoteIsReady())) {
+                lobbySession.reset();
+                menu.BeginLoading(GameState::Playing, "Entering Game...",
+                                  "Both players connected!");
+            }
+        } else {
+            menu.UpdateWaitingRoom(dt);
+        }
+    } else if (state == GameState::Loading) {
+      // Render the animated loading overlay
+      LoadingScreen::Render(dt);
+      menu.TickLoadingFrame();
+
+      // After at least one visible frame, transition to the real target state
+      if (menu.GetLoadingFrameCount() > 1) {
+        LoadingScreen::Hide();
+        // Transition to the target state set by BeginLoading()
+        menu.SetToPlay();  // currently always Playing
+      }
     } else if (state == GameState::Paused) {
       // Game is paused: render the scene but don't update game logic
+      // Multiplayer timer keeps ticking (ScoreHUD::Update respects paused flag)
+      ScoreHUD::Update(dt);
       menu.UpdatePauseMenu(dt);
     } else if (state == GameState::TestMode || state == GameState::GraphicDesign) {
       if (!testGame) {
