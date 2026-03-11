@@ -367,6 +367,22 @@ protected:
 	InputApplyCallback onInputReceived;
 };
 
+class DCPacketReceiver : public PacketReceiver {
+public:
+	DCPacketReceiver() {}
+
+	void ReceivePacket(int type, GamePacket* payload, int source) {
+		if (type == Player_Disconnected) {
+			receivedDC = true;
+		}
+	}
+
+	bool GetReceivedDC() { return receivedDC; }
+
+protected:
+	bool receivedDC = false;
+};
+
 class GameClientWrapper {
 public:
 	GameClientWrapper(std::string name, int clientID, NCL::Scene& scene);

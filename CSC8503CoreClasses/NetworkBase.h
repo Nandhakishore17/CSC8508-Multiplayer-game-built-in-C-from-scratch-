@@ -109,6 +109,13 @@ struct LobbyNamePacket : public GamePacket {
 	}
 };
 
+struct PlayerDCPacket : public GamePacket {
+	PlayerDCPacket() {
+		type = BasicNetworkMessages::Player_Disconnected;
+		size = sizeof(PlayerDCPacket) - sizeof(GamePacket);
+	}
+};
+
 class PacketReceiver {
 public:
 	virtual void ReceivePacket(int type, GamePacket* payload, int source = -1) = 0;
