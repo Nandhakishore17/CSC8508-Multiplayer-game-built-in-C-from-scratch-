@@ -97,8 +97,8 @@ namespace {
 } // namespace
 
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics, GameState state)
-    : scene(scene), renderer(inRenderer), physics(inPhysics), currentState(state) {
+                   PhysicsSystem& inPhysics, JPH::TempAllocatorImpl& inTempAllocator, JPH::JobSystemThreadPool& inJobSystem, GameState state)
+    : scene(scene), renderer(inRenderer), physics(inPhysics), tempAllocator(inTempAllocator), jobSystem(inJobSystem), currentState(state) {
   srand(static_cast<unsigned>(time(nullptr)));
 
   auto& joltBodyInterface = physics.GetBodyInterface();
