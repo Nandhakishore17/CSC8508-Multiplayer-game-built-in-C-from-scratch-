@@ -123,18 +123,26 @@ namespace NCL::Physics {
   void SyncPhysicsToTransforms(float currentAccumulator, Scene& scene, JPH::PhysicsSystem& physics, NetworkRole mode) {
       ecs::Ecs& registry = scene.getEcs();
       auto view = registry.view<JPH::BodyID, components::Transform>();
-      std::vector<JPH::BodyID> bodyIds;
-      std::vector<components::Transform*> transforms;
+
+      static std::vector<JPH::BodyID> bodyIds;
+      static std::vector<components::Transform*> transforms;
+
+	  bodyIds.clear();
+	  transforms.clear();
+
+	  const size_t sizeHint = view.size_hint();
+	  bodyIds.reserve(sizeHint);
+	  transforms.reserve(sizeHint);
 
       view.each([&](entt::entity e, JPH::BodyID& bodyId, components::Transform& transform) {
-          bodyIds.push_back(bodyId);
-          transforms.push_back(&transform);
           if (mode == NetworkRole::Client && registry.all_of<components::NetworkObj>(e)) {
               auto& netObj = registry.get<components::NetworkObj>(e);
               if (netObj.networkID != -1) {
                   return;
               }
           }
+          bodyIds.push_back(bodyId);
+          transforms.push_back(&transform);
       });
 
       if (bodyIds.empty())
