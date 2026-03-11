@@ -321,10 +321,10 @@ void EnemySystem::PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 
             // Debug output
             if (pathFound) {
-                std::cout << "Enemy Patrol: Found path with " << ai.currentPath.size() << " waypoints" << std::endl;
+                //std::cout << "Enemy Patrol: Found path with " << ai.currentPath.size() << " waypoints" << std::endl;
             }
             else {
-                std::cout << "Enemy Patrol: Failed to find path!" << std::endl;
+                //std::cout << "Enemy Patrol: Failed to find path!" << std::endl;
             }
         }
     }
@@ -393,10 +393,10 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 
       // Debug output
       if (pathFound) {
-          std::cout << "Enemy Chase: Recalculated path with " << ai.currentPath.size() << " waypoints" << std::endl;
+          //std::cout << "Enemy Chase: Recalculated path with " << ai.currentPath.size() << " waypoints" << std::endl;
       }
       else {
-          std::cout << "Enemy Chase: Failed to find path to player!" << std::endl;
+          //std::cout << "Enemy Chase: Failed to find path to player!" << std::endl;
       }
   }
 
@@ -444,16 +444,16 @@ void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
     std::vector<Vector3>& outPath) {
     if (!navigationMesh) {
-        std::cout << "FindPath: No navigation mesh!" << std::endl;
+       // std::cout << "FindPath: No navigation mesh!" << std::endl;
         return false;
     }
 
     NavigationPath navPath;
     bool foundPath = navigationMesh->FindPath(start, end, navPath);
 
-    std::cout << "FindPath from (" << start.x << "," << start.y << "," << start.z << ") to ("
-        << end.x << "," << end.y << "," << end.z << "): "
-        << (foundPath ? "SUCCESS" : "FAILED") << std::endl;
+    //std::cout << "FindPath from (" << start.x << "," << start.y << "," << start.z << ") to ("
+     //   << end.x << "," << end.y << "," << end.z << "): "
+     //   << (foundPath ? "SUCCESS" : "FAILED") << std::endl;
 
     if (foundPath) {
         // Convert NavigationPath to vector of Vector3
@@ -463,7 +463,7 @@ bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
             outPath.push_back(waypoint);
         }
 
-        std::cout << "Path has " << outPath.size() << " waypoints" << std::endl;
+        //std::cout << "Path has " << outPath.size() << " waypoints" << std::endl;
         return !outPath.empty();
     }
 
@@ -489,7 +489,7 @@ void EnemySystem::FollowPath(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         // Reached end of path
         ai.currentPath.clear();
         ai.currentPathIndex = 0;
-        std::cout << "Enemy reached end of path!" << std::endl;
+        //std::cout << "Enemy reached end of path!" << std::endl;
         return;
     }
 
@@ -500,7 +500,7 @@ void EnemySystem::FollowPath(ecs::EntityHandle enemyHandle, EnemyAI& ai,
     // Check if we've reached this waypoint
     if (distanceToWaypoint < 1.0f) {
         ai.currentPathIndex++;
-        std::cout << "Enemy reached waypoint " << ai.currentPathIndex << "/" << ai.currentPath.size() << std::endl;
+        //std::cout << "Enemy reached waypoint " << ai.currentPathIndex << "/" << ai.currentPath.size() << std::endl;
         return; // Wait for next frame to start moving to next waypoint
     }
 
