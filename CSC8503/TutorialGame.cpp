@@ -116,9 +116,6 @@ TutorialGame::~TutorialGame() {
 
   UnregisterTypes();
 
-  delete Factory::sInstance;
-  Factory::sInstance = nullptr;
-
   physics.SetContactListener(nullptr);
 
   delete contactListener;

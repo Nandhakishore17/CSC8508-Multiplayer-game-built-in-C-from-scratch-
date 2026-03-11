@@ -298,6 +298,9 @@ int main() {
 
   NetworkBase::Destroy();
 
+  delete Factory::sInstance;
+  Factory::sInstance = nullptr;
+
   NCL_DEBUG("Shutting Down");
 
   return 0;
