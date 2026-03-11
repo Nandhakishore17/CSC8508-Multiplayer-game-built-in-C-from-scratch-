@@ -174,16 +174,15 @@ void TutorialGame::UpdateGame(float dt) {
   float slowMotionFactor = slowMotion ? 0.25f : 1.0f;
 
   const int cCollisionSteps = 1;
-  static float accumalator = 0.0f;
-  accumalator += dt * slowMotionFactor;
+  accumulator += dt * slowMotionFactor;
 
-  while (accumalator >= fixedTimestep) {
+  while (accumulator >= fixedTimestep) {
     physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
                    &jobSystem);
-    accumalator -= fixedTimestep;
+    accumulator -= fixedTimestep;
   }
 
-  NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, NetworkRole::None);
+  NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, NetworkRole::None);
 }
 
 void TutorialGame::UpdateKeys() {

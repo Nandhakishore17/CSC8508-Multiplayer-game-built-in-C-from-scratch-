@@ -902,7 +902,6 @@ void TestGame::UpdateGame(float dt) {
   constexpr float fixedTimestep = 1.0f / 60.0f;
 
   const int cCollisionSteps = 1;
-  static float accumulator = 0.0f;
   accumulator += dt;
 
   while (accumulator >= fixedTimestep) {

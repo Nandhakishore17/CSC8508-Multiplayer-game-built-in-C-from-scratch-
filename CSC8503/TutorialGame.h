@@ -111,6 +111,7 @@ namespace NCL::CSC8503 {
       bool slowMotion;
 
       float forceMagnitude;
+      float accumulator = 0.0f;
 
       NCL::Rendering::Mesh capsuleMesh{};
       NCL::Rendering::Mesh cubeMesh{};

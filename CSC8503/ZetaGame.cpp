@@ -111,6 +111,9 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
             else if (data.meshType == NetMeshType::Cube) {
                 shape = new JPH::BoxShape(JPH::Vec3(data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
             }
+            else {
+                shape = new JPH::BoxShape(JPH::Vec3(0.5f, 0.5f, 0.5f));
+            }
 
             JPH::Quat jRot(data.orientation.x, data.orientation.y, data.orientation.z, data.orientation.w);
 
@@ -716,15 +719,14 @@ void ZetaGame::UpdateGame(float dt) {
 	  constexpr float fixedTimestep = 1.0f / 60.0f;
 
       const int cCollisionSteps = 1;
-      static float accumalator = 0.0f;
-      accumalator += dt;
+      accumulator += dt;
 
-      while (accumalator >= fixedTimestep) {
+      while (accumulator >= fixedTimestep) {
           physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
               &jobSystem);
-          accumalator -= fixedTimestep;
+          accumulator -= fixedTimestep;
       }
-      NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
+      NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, mode);
   }
   else {
       if (theta) { theta->Update(dt); theta->CheckPressurePlates(); };
