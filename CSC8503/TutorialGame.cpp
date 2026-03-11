@@ -37,14 +37,18 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
-#include <Jolt/Physics/Collision/GroupFilterTable.h>
 #include <Jolt/Physics/Constraints/HingeConstraint.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Body/BodyLockMulti.h>
 
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
+
+#include "PhysicsSetup.h"
+
+#include "MainMenu.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -56,17 +60,6 @@ using namespace std;
 
 using namespace NCL;
 using namespace CSC8503;
-
-// Layer that objects can be in, determines which other objects it can collide
-// with Typically you at least want to have 1 layer for moving bodies and 1
-// layer for static bodies, but you can have more layers if you want. E.g. you
-// could have a layer for high detail collision (which is not used by the
-// physics simulation but only if you do collision testing).
-namespace Layers {
-  static constexpr ObjectLayer NON_MOVING = 0;
-  static constexpr ObjectLayer MOVING = 1;
-  static constexpr ObjectLayer NUM_LAYERS = 2;
-}; // namespace Layers
 
 class MyContactListener : public ContactListener {
 public:
@@ -107,6 +100,7 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
   forceMagnitude = 10.0f;
   useGravity = true;
   inSelectionMode = false;
+  slowMotion = false;
 
   physics.SetGravity({0, -9.81f, 0});
 
@@ -114,20 +108,11 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
 }
 
 TutorialGame::~TutorialGame() {
-  ecs::Ecs& registry = scene.getEcs();
-
   auto constraints = physics.GetConstraints();
   for (JPH::Ref<JPH::Constraint>& constraintRef : constraints) {
     physics.RemoveConstraint(constraintRef.GetPtr());
   }
   constraints.clear();
-
-  auto view = registry.view<JPH::BodyID>();
-
-  view.each([&](JPH::BodyID& bodyId) {
-    bodyInterface->RemoveBody(bodyId);
-    bodyInterface->DestroyBody(bodyId);
-  });
 
   UnregisterTypes();
 
@@ -174,7 +159,7 @@ void TutorialGame::InitialiseAssets() {
 void TutorialGame::UpdateGame(float dt) {
   UpdateKeys();
 
-  constexpr float fixedTimestep = 1.0f / 60.0f;
+  constexpr float fixedTimestep =  1.0f / 60.0f;
 
   if (useGravity) {
     Debug::Print("(G)ravity on", Vector2(5, 95), Debug::RED);
@@ -186,41 +171,18 @@ void TutorialGame::UpdateGame(float dt) {
   Debug::DrawLine(Vector3(), Vector3(0, 100, 0), Vector4(0, 1, 0, 1));
   Debug::DrawLine(Vector3(), Vector3(0, 0, 100), Vector4(0, 0, 1, 1));
 
-  const int cCollisionSteps = 1;
-  static float accumalator = 0.0f;
-  accumalator += dt;
+  float slowMotionFactor = slowMotion ? 0.25f : 1.0f;
 
-  while (accumalator >= fixedTimestep) {
+  const int cCollisionSteps = 1;
+  accumulator += dt * slowMotionFactor;
+
+  while (accumulator >= fixedTimestep) {
     physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
                    &jobSystem);
-    accumalator -= fixedTimestep;
+    accumulator -= fixedTimestep;
   }
 
-  SyncPhysicsToTransforms();
-}
-
-// iterate ECS entities with a Jolt BodyID
-void TutorialGame::SyncPhysicsToTransforms() {
-  ecs::Ecs& registry = scene.getEcs();
-
-  auto view = registry.view<JPH::BodyID, components::Transform>();
-
-  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
-    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
-    if (!lock.Succeeded()) {
-      return;
-    }
-
-    const JPH::Body& body = lock.GetBody();
-
-    JPH::Vec3 jPos = body.GetPosition();
-    JPH::Quat jRot = body.GetRotation();
-
-    compTransform.getLocalMut()
-        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
-        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
-                                               jRot.GetZ(), jRot.GetW()));
-  });
+  NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, NetworkRole::None);
 }
 
 void TutorialGame::UpdateKeys() {
@@ -264,6 +226,12 @@ void TutorialGame::UpdateKeys() {
     else {
         std::cout << "No entity hit" << std::endl;
     }
+  }
+
+  if (Window::GetKeyboard()->KeyDown(KeyCodes::SHIFT)) {
+    slowMotion = true;
+  } else {
+    slowMotion = false;
   }
 }
 
@@ -341,7 +309,7 @@ ecs::Entity TutorialGame::AddFloorToWorld(std::string name,
 
   BodyCreationSettings floorSettings(
       floorShape, RVec3(position.x, position.y, position.z), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* floor = bodyInterface->CreateBody(floorSettings);
 
@@ -380,9 +348,11 @@ ecs::Entity TutorialGame::AddSphereToWorld(std::string name,
   EMotionType motionType =
       isStatic ? EMotionType::Static : EMotionType::Dynamic;
 
-  auto layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+  auto layer = isStatic ? NCL::Physics::Layers::NON_MOVING : NCL::Physics::Layers::MOVING;
 
-  BodyCreationSettings sphereSettings(new SphereShape(radius),
+  JPH::Ref<JPH::Shape> sphereShape = new SphereShape(radius);
+
+  BodyCreationSettings sphereSettings(sphereShape,
                                       RVec3(position.x, position.y, position.z),
                                       Quat::sIdentity(), motionType, layer);
 
@@ -433,7 +403,7 @@ ecs::Entity TutorialGame::AddCubeToWorld(std::string name,
   EMotionType motionType =
       isStatic ? EMotionType::Static : EMotionType::Dynamic;
 
-  auto layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+  auto layer = isStatic ? NCL::Physics::Layers::NON_MOVING : NCL::Physics::Layers::MOVING;
 
   BodyCreationSettings cubeSettings(
       cubeShape, RVec3(position.x, position.y, position.z), Quat::sIdentity(),
@@ -478,7 +448,7 @@ ecs::Entity TutorialGame::AddPlayerToWorld(std::string name,
 
   BodyCreationSettings playerSettings(
       new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+      Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
 
   playerSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
@@ -509,7 +479,7 @@ ecs::Entity TutorialGame::AddEnemyToWorld(std::string name,
 
   BodyCreationSettings enemySettings(
       new CapsuleShape(0.5f, 1.0f), RVec3(position.x, position.y, position.z),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+      Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
 
   enemySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;

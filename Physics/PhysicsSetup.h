@@ -18,6 +18,10 @@
 #include <Jolt/Physics/Body/BodyActivationListener.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h>
 
+#include "../CSC8503CoreClasses/scene.hpp"
+
+#include "../CSC8503/MainMenu.h"
+
 namespace NCL::Physics {
 
     // Layer definitions
@@ -83,4 +87,5 @@ namespace NCL::Physics {
                         ObjectVsBroadPhaseLayerFilterImpl& objVsBpFilter,
                         ObjectLayerPairFilterImpl& objVsObjFilter);
 
+  void SyncPhysicsToTransforms(float currentAccumulator, Scene& scene, JPH::PhysicsSystem& physics, NCL::CSC8503::NetworkRole mode);
 } // namespace NCL::Physics

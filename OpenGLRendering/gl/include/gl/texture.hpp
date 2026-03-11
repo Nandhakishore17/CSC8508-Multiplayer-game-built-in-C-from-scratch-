@@ -118,8 +118,8 @@ namespace gl {
     /// Labels the texture for debugging purposes.
     /// </summary>
     /// <param name="name">Texture name</param>
-    inline void label(const char* name) const {
-      glObjectLabel(GL_TEXTURE, m_id, -1, name);
+    inline void label(const std::string& name) const {
+      glObjectLabel(GL_TEXTURE, m_id, -1, name.c_str());
     }
 
     /// <summary>

@@ -10,12 +10,11 @@
 #include "Texture.h"
 #include <Vector.h>
 
-#include <Jolt/Jolt.h>
-
 #ifdef JPH_PLATFORM_BLUE
 #include "Jolt/Core/PlatformBlue.h" 
 #endif
 
+#include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
@@ -51,8 +50,6 @@ namespace NCL::CSC8503 {
       void InitialiseAssets();
 
       void UpdateKeys();
-
-      void SyncPhysicsToTransforms();
 
       void InitWorld();
 
@@ -110,8 +107,10 @@ namespace NCL::CSC8503 {
 
       bool useGravity;
       bool inSelectionMode;
+      bool slowMotion;
 
       float forceMagnitude;
+      float accumulator = 0.0f;
 
       NCL::Rendering::Mesh capsuleMesh{};
       NCL::Rendering::Mesh cubeMesh{};

@@ -42,10 +42,10 @@ bool TextureLoader::LoadTexture(const std::string& filename, char*& outData, uin
 	int stbiHeight = 0;
 	int stbiChannels = 0;
 
-	stbi_uc *texData = stbi_load(realPath.c_str(), &stbiWidth, &stbiHeight, &stbiChannels, 4); //4 forces this to always be rgba!
+	stbi_uc *texData = stbi_load(realPath.c_str(), &stbiWidth, &stbiHeight, &stbiChannels, 0); //4 forces this to always be rgba!
 	width		= stbiWidth;
 	height		= stbiHeight;
-	channels	= 4; //it gets forced, we don't care about the 'real' channel size
+	channels	= stbiChannels; //it gets forced, we don't care about the 'real' channel size
 
 	if (texData) {
 		outData = (char*)texData;
@@ -68,5 +68,7 @@ std::string TextureLoader::GetFileExtension(const std::string& fileExtension) {
 }
 
 void TextureLoader::DeleteTextureData(char* data) {
-	free(data);
+	if (data) {
+		stbi_image_free(static_cast<void*>(data));
+	}
 }

@@ -26,23 +26,32 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "NetworkSync.h"
+#include "MainMenu.h"
+
 namespace NCL::CSC8503 {
     class PlayerCharacter;
     class ZetaCharacter;
     class ThetaCharacter;
 
-    class ZetaGame {
-    public:
-      ZetaGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-               JPH::PhysicsSystem& physics);
-      ~ZetaGame();
+  class ZetaGame {
+  public:
+    ZetaGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
+             JPH::PhysicsSystem& physics, MainMenu& menuRef);
+    ~ZetaGame();
 
       void UpdateGame(float dt);
 
-    private:
-      void InitialiseAssets();
-      void InitWorld();
-      void InitWalls();
+    bool IsNetworkValid() const { return networkValid; }
+
+    bool HasServerShutdown() const {
+        return netcode && netcode->HasServerShutdown();
+    }
+
+  private:
+    void InitialiseAssets();
+    void InitWorld();
+    void InitWalls();
 
       void SpawnRandomObjects();
       void SpawnGenerators();
@@ -55,13 +64,16 @@ namespace NCL::CSC8503 {
       void HandleCharacterSwitch();
       void CheckEnemyCollisions();
       void UpdateCamera(float dt);
-      void SyncPhysicsToTransforms();
       void DrawHUD();
 
-      NCL::Scene& scene;
-      GameTechRendererInterface& renderer;
-      JPH::PhysicsSystem& physics;
-      JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+    InputTracker GatherInputs();
+
+    NCL::Scene& scene;
+    GameTechRendererInterface& renderer;
+    JPH::PhysicsSystem& physics;
+    MainMenu& menu;
+
+    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
       JPH::JobSystemThreadPool jobSystem{
           JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
@@ -80,8 +92,16 @@ namespace NCL::CSC8503 {
 
       ecs::Entity cameraEntity{};
 
-      bool tabKeyWasDown = false;
-      float damageCooldown = 0.0f;
-    };
+    bool tabKeyWasDown = false;
+    float damageCooldown = 0.0f;
+
+    NetCodeSession* netcode = nullptr;
+    NetworkRole mode;
+    CharacterChoice characterChoice = CharacterChoice::None;
+    std::string playerName;
+    bool networkValid = true;
+
+	float accumulator = 0.0f;
+  };
 
 } // namespace NCL::CSC8503

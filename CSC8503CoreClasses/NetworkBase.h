@@ -13,8 +13,12 @@ enum BasicNetworkMessages {
 	Delta_State,	//1 byte per channel since the last state
 	Full_State,		//Full transform etc
 	Received_State, //received from a client, informs that its received packet n
+	Client_State,
 	Player_Connected,
 	Player_Disconnected,
+	Lobby_PlayerReady,
+	Lobby_StartGame,
+	Lobby_ShareName,
 	Shutdown
 };
 
@@ -57,6 +61,49 @@ struct ShutdownPacket : public GamePacket {
 	ShutdownPacket() {
 		type = BasicNetworkMessages::Shutdown;
         size = sizeof(ShutdownPacket) - sizeof(GamePacket);
+	}
+};
+
+struct AckPacket : public GamePacket {
+	int ack;
+
+	AckPacket(int acknowledgement) {
+		type = BasicNetworkMessages::Received_State;
+		size = sizeof(acknowledgement);
+
+		ack = acknowledgement;
+	}
+
+	int GetAcknowledgementID() {
+		return ack;
+	}
+};
+
+struct LobbyReadyPacket : public GamePacket {
+	bool ready;
+
+	LobbyReadyPacket(bool isReady) {
+		type = BasicNetworkMessages::Lobby_PlayerReady;
+		size = sizeof(LobbyReadyPacket) - sizeof(GamePacket);
+		ready = isReady;
+	}
+};
+
+struct LobbyStartPacket : public GamePacket {
+	LobbyStartPacket() {
+		type = BasicNetworkMessages::Lobby_StartGame;
+		size = sizeof(LobbyStartPacket) - sizeof(GamePacket);
+	}
+};
+
+struct LobbyNamePacket : public GamePacket {
+	char name[64];
+
+	LobbyNamePacket(const std::string& playerName) {
+		type = BasicNetworkMessages::Lobby_ShareName;
+		size = sizeof(LobbyNamePacket) - sizeof(GamePacket);
+		memset(name, 0, sizeof(name));
+		strncpy_s(name, playerName.c_str(), sizeof(name) - 1);
 	}
 };
 

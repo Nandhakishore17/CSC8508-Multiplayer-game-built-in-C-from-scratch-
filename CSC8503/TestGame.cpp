@@ -8,6 +8,7 @@
 #include "components/lights.hpp"
 #include "components/player.hpp"
 #include "components/transform.hpp"
+#include "components/networkObj.hpp"
 
 #include "settings/InputSettings.hpp"
 #include "settings/ParticleSettings.hpp"
@@ -48,6 +49,10 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "NetworkSync.h"
+#include "MainMenu.h"
+#include "PhysicsSetup.h"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -57,11 +62,6 @@ using namespace JPH::literals;
 using namespace NCL;
 using namespace CSC8503;
 
-namespace Layers {
-  static constexpr ObjectLayer NON_MOVING = 0;
-  static constexpr ObjectLayer MOVING = 1;
-  static constexpr ObjectLayer NUM_LAYERS = 2;
-} // namespace Layers
 namespace {
   float RandF(float lo, float hi) {
     return lo + static_cast<float>(rand()) /
@@ -96,30 +96,6 @@ namespace {
   }
 } // namespace
 
-// iterate ECS entities with a Jolt BodyID
-void TestGame::SyncPhysicsToTransforms() {
-  ecs::Ecs& registry = scene.getEcs();
-
-  auto view = registry.view<JPH::BodyID, components::Transform>();
-
-  view.each([&](JPH::BodyID& bodyId, components::Transform& compTransform) {
-    JPH::BodyLockRead lock(physics.GetBodyLockInterface(), bodyId);
-    if (!lock.Succeeded()) {
-      return;
-    }
-
-    const JPH::Body& body = lock.GetBody();
-
-    JPH::Vec3 jPos = body.GetPosition();
-    JPH::Quat jRot = body.GetRotation();
-
-    compTransform.getLocalMut()
-        .SetPosition({jPos.GetX(), jPos.GetY(), jPos.GetZ()})
-        .SetOrientation(NCL::Maths::Quaternion(jRot.GetX(), jRot.GetY(),
-                                               jRot.GetZ(), jRot.GetW()));
-  });
-}
-
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                    PhysicsSystem& inPhysics, GameState state)
     : scene(scene), renderer(inRenderer), physics(inPhysics), currentState(state) {
@@ -136,6 +112,7 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   poolsSystem = std::make_unique<systems::PoolsSystem>( scene.getEcs(), dispatcher, joltBodyInterface);
   dispatcher.sink<Events::LevelCompleteEvent>().connect<&TestGame::OnLevelComplete>(*this);
   InitialiseAssets();
+  renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 }
 
 void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
@@ -163,14 +140,6 @@ void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
 
 TestGame::~TestGame() {
   enemySystem.reset();
-
-  ecs::Ecs& registry = scene.getEcs();
-  auto view = registry.view<JPH::BodyID>();
-
-  view.each([&](JPH::BodyID& bodyId) {
-    bodyInterface->RemoveBody(bodyId);
-    bodyInterface->DestroyBody(bodyId);
-  });
 
   UnregisterTypes();
 
@@ -249,7 +218,7 @@ void TestGame::SpawnDoors(const std::string& doorName,const Vector3& position,
 
   RVec3 joltPosition(position.x, position.y + scale.y * 0.5f, position.z);
 
-  BodyCreationSettings doorSettings(doorShape,joltPosition, JoltQuat, EMotionType::Static, Layers::NON_MOVING);
+  BodyCreationSettings doorSettings(doorShape,joltPosition, JoltQuat, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   doorSettings.mIsSensor = true;
   Body* doorBody = bodyInterface->CreateBody(doorSettings);
   bodyInterface->AddBody(doorBody->GetID(), EActivation::DontActivate);
@@ -285,7 +254,7 @@ void TestGame::SpawnGenerators(const std::string& generatorName,
 
   RVec3 joltPosition(position.x, position.y + scale.y * 0.5f, position.z);
 
-  BodyCreationSettings generatorSettings(generatorShape, joltPosition,JoltQuat, EMotionType::Static, Layers::NON_MOVING);
+  BodyCreationSettings generatorSettings(generatorShape, joltPosition,JoltQuat, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   generatorSettings.mIsSensor = false;
   Body* generatorBody = bodyInterface->CreateBody(generatorSettings);
   bodyInterface->AddBody(generatorBody->GetID(), EActivation::DontActivate);
@@ -325,7 +294,7 @@ void TestGame::SpawnPressurePlates(const std::string pressurePlateName,
 
   BodyCreationSettings pressurePlateSettings(
       pressurePlateShape,joltPosition,
-      JoltQuat, EMotionType::Static, Layers::NON_MOVING);
+      JoltQuat, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   pressurePlateSettings.mIsSensor = true;
 
   Body* pressurePlateBody = bodyInterface->CreateBody(pressurePlateSettings);
@@ -363,7 +332,7 @@ void TestGame::SpawnButtons(const std::string& buttonName,
 
     BodyCreationSettings buttonSettings(
         buttonShape, joltPosition,
-        JoltQuat, EMotionType::Static, Layers::NON_MOVING);
+        JoltQuat, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     buttonSettings.mIsSensor = true;
 
     Body* buttonBody = bodyInterface->CreateBody(buttonSettings);
@@ -410,7 +379,7 @@ void TestGame::SpawnPlatforms(const std::string& platformName,
   Quat JoltQuat(nclQuat.x, nclQuat.y, nclQuat.z, nclQuat.w);
   RVec3 joltPosition(position.x, position.y + scale.y * 0.5f, position.z);
   BodyCreationSettings platformSettings(
-      platformShape, joltPosition, JoltQuat,EMotionType::Kinematic,Layers::NON_MOVING);
+      platformShape, joltPosition, JoltQuat,EMotionType::Kinematic, NCL::Physics::Layers::NON_MOVING);
   platformSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   platformSettings.mMassPropertiesOverride.mMass = 100.0f;
@@ -466,7 +435,7 @@ void TestGame::SpawnCables(const std::string& cableName,
   ShapeRefC sphereShape = new SphereShape(0.5f);
   BodyCreationSettings startsettings(sphereShape, RVec3(startPos.x, startPos.y, startPos.z),
                                 Quat::sIdentity(), EMotionType::Static,
-                                Layers::NON_MOVING);
+      NCL::Physics::Layers::NON_MOVING);
   startsettings.mIsSensor = true;
   Body* startbody = bodyInterface->CreateBody(startsettings);
   bodyInterface->AddBody(startbody->GetID(), EActivation::DontActivate);
@@ -474,7 +443,7 @@ void TestGame::SpawnCables(const std::string& cableName,
   // endNode physics body
   BodyCreationSettings endsettings(
       sphereShape, RVec3(endPos.x, endPos.y, endPos.z), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   endsettings.mIsSensor = true;
   Body* endbody = bodyInterface->CreateBody(endsettings);
   bodyInterface->AddBody(endbody->GetID(), EActivation::DontActivate);
@@ -512,7 +481,7 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
   RVec3 joltPosition(position.x, position.y, position.z);
 
   BodyCreationSettings poolSettings(poolShape, joltPosition, Quat::sIdentity(),
-                                    EMotionType::Static, Layers::NON_MOVING);
+                                    EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   poolSettings.mIsSensor = true; 
 
   Body* poolBody = bodyInterface->CreateBody(poolSettings);
@@ -526,7 +495,7 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
 
 void TestGame::SpawnEnemies() {
   // Initialize enemy system
-  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface);
+  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics);
 
   constexpr int NUM_ENEMIES = 3;
   constexpr float FLOOR_HALF = settings::World::FloorHalfX * 0.8f;
@@ -550,9 +519,11 @@ void TestGame::SpawnEnemies() {
     enemy.addComponent<Rendering::Mesh>(capsuleMesh);
 
     // Create physics body
-    BodyCreationSettings enemySettings(new CapsuleShape(0.4f, 0.75f),
+	JPH::Ref<JPH::Shape> enemyShape = new CapsuleShape(0.4f, 0.75f);
+
+    BodyCreationSettings enemySettings(enemyShape,
                                        RVec3(x, y, z), Quat::sIdentity(),
-                                       EMotionType::Dynamic, Layers::MOVING);
+                                       EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
 
     enemySettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
@@ -594,7 +565,7 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
 
   EMotionType motionType =
       isStatic ? EMotionType::Static : EMotionType::Dynamic;
-  ObjectLayer layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+  ObjectLayer layer = isStatic ? NCL::Physics::Layers::NON_MOVING : NCL::Physics::Layers::MOVING;
 
   BodyCreationSettings cubeSettings(cubeShape, joltPos, joltQuat, motionType,
                                     layer);
@@ -671,6 +642,7 @@ void TestGame::SpawnRandomObjects() {
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         1.0f});
+    e.addComponent<components::NetworkObj>();
 
     BoxShapeSettings cubeShapeSettings(
         Vec3(size * 0.5f, size * 0.5f, size * 0.5f));
@@ -680,7 +652,7 @@ void TestGame::SpawnRandomObjects() {
     ShapeRefC cubeShape = cubeShapeResult.Get();
     BodyCreationSettings cubeSettings(cubeShape, RVec3(x, groundY, z),
                                       Quat::sIdentity(), EMotionType::Dynamic,
-                                      Layers::MOVING);
+        NCL::Physics::Layers::MOVING);
 
     cubeSettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
@@ -732,7 +704,7 @@ void TestGame::SpawnRandomObjects() {
 
     BodyCreationSettings sphereSettings(new SphereShape(radius),
                                         RVec3(x, groundY, z), Quat::sIdentity(),
-                                        EMotionType::Dynamic, Layers::MOVING);
+                                        EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
 
     sphereSettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
@@ -799,7 +771,7 @@ void TestGame::UpdateParticles(float dt) {
                             emitter.particleSize * 0.5f,
                             emitter.particleSize * 0.5f)),
           RVec3(spawnPos.x, spawnPos.y, spawnPos.z), Quat::sIdentity(),
-          EMotionType::Dynamic, Layers::MOVING);
+          EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
 
       particleSettings.mOverrideMassProperties =
           EOverrideMassProperties::CalculateInertia;
@@ -954,7 +926,6 @@ void TestGame::UpdateGame(float dt) {
   constexpr float fixedTimestep = 1.0f / 60.0f;
 
   const int cCollisionSteps = 1;
-  static float accumulator = 0.0f;
   accumulator += dt;
 
   while (accumulator >= fixedTimestep) {
@@ -962,7 +933,7 @@ void TestGame::UpdateGame(float dt) {
     accumulator -= fixedTimestep;
   }
 
-  SyncPhysicsToTransforms();
+  NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, NetworkRole::None);
 }
 // == Spawn Wall ===============================================================
 
@@ -1011,7 +982,7 @@ void TestGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
 
   BodyCreationSettings wallSettings(
       wallShapeResult.Get(), RVec3(wallCenter.x, wallCenter.y, wallCenter.z),
-      jphRot, EMotionType::Static, Layers::NON_MOVING);
+      jphRot, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* wall = bodyInterface->CreateBody(wallSettings);
 
@@ -1073,7 +1044,7 @@ void TestGame::InitLevel_1() {
 
   BodyCreationSettings floorSettings(
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* floor = bodyInterface->CreateBody(floorSettings);
 
@@ -1143,7 +1114,7 @@ void TestGame::InitLevel_1() {
     doorSystem->BuildSignalMap();
 
   //SpawnRandomObjects();
-  //SpawnEnemies();
+  SpawnEnemies();
 }
 
 void TestGame::InitLevel_2() {
@@ -1198,7 +1169,7 @@ void TestGame::InitLevel_2() {
 
   BodyCreationSettings floorSettings(
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* floor = bodyInterface->CreateBody(floorSettings);
 
@@ -1340,7 +1311,7 @@ void TestGame::InitLevel_3() {
 
   BodyCreationSettings floorSettings(
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* floor = bodyInterface->CreateBody(floorSettings);
 

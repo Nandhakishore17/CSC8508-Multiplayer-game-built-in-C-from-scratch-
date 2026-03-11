@@ -24,5 +24,8 @@ void main() {
   float exposure = 1.0;
   sky = vec3(1.0) - exp(-sky * exposure);
 
+  // sRGB to linear
+  sky = pow(sky, vec3(2.2));
+
   frag = vec4(sky, 1.0);
 }

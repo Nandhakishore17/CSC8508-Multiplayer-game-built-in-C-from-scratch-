@@ -26,7 +26,6 @@ layout(std430, binding = POINT_LIGHT_BIND_POINT) readonly buffer IData {
   PointLightData lights[];
 };
 
-
 layout(std430, binding = INSTANCE_BIND_POINT) readonly buffer InstanceDataBuffer {
   InstanceData instances[];
 };
@@ -90,20 +89,21 @@ void main() {
   }
 
   MeshData data = meshData[instance.meshIndex];
-  vec4 corners[8] = vec4[](
-      instance.modelMatrix * vec4(data.minBounds, 1.0),
-      instance.modelMatrix * vec4(data.minBounds.x, data.minBounds.y, data.maxBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.minBounds.x, data.maxBounds.y, data.minBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.minBounds.x, data.maxBounds.y, data.maxBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.maxBounds.x, data.minBounds.y, data.minBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.maxBounds.x, data.minBounds.y, data.maxBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.maxBounds.x, data.maxBounds.y, data.minBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.maxBounds, 1.0));
+  mat3 rotScale = mat3(instance.modelMatrix);
 
-  vec4 maxExtent = max(corners[0], max(corners[1], max(corners[2], max(corners[3], max(corners[4], max(corners[5], max(corners[6], corners[7])))))));
-  float radius = length(maxExtent);
+  vec3 xCol = rotScale[0];
+  vec3 yCol = rotScale[1];
+  vec3 zCol = rotScale[2];
 
-  vec3 center = (instance.modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec3 scale = vec3(length(xCol), length(yCol), length(zCol));
+
+  float maxScale = max(max(scale.x, scale.y), scale.z);
+
+  vec3 modelCenter = data.minBounds + (data.maxBounds - data.minBounds) * 0.5;
+  vec3 center = (instance.modelMatrix * vec4(modelCenter, 1.0)).xyz;
+
+  vec3 maxExtent = max(abs(data.minBounds), abs(data.maxBounds));
+  float radius = length(maxExtent) * maxScale;
 
   vec3 toLight = light.position - center;
 
@@ -123,7 +123,7 @@ void main() {
     wipeDrawCall(globalIndex);
     return;
   }
-  
+
   DrawElementsIndirectCommand cmd;
   cmd.count = data.indexCount;
   cmd.instanceCount = 1;

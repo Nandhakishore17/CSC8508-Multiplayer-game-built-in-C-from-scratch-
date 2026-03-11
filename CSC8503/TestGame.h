@@ -47,6 +47,10 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "NetworkSync.h"
+#include "GameServer.h"
+#include "GameClient.h"
+
 namespace NCL::CSC8503 {
 
   class PlayerCharacter;
@@ -111,8 +115,6 @@ namespace NCL::CSC8503 {
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
 
-      void SyncPhysicsToTransforms();
-
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
@@ -141,6 +143,8 @@ namespace NCL::CSC8503 {
 
     bool tabKeyWasDown = false;
     float damageCooldown = 0.0f;
+
+    float accumulator = 0.0f;
 
     //puzzleElements System
       entt::dispatcher dispatcher;

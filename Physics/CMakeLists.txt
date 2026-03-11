@@ -10,5 +10,5 @@ target_sources(${PROJECT_NAME}
     PhysicsSetup.cpp
 )
 
-target_link_libraries(${PROJECT_NAME} PUBLIC Jolt NCL::Loggers)
+target_link_libraries(${PROJECT_NAME} PUBLIC Jolt NCL::Loggers CSC8503::Core NCL::Core)
 target_include_directories(${PROJECT_NAME} PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
