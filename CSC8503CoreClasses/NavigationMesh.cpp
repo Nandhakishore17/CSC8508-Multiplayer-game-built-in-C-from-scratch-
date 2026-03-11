@@ -124,7 +124,8 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 	};
 
 	auto heuristic = [](const NavTri* a, const NavTri* b) -> float {
-		return Maths::Vector::Length(a->centroid - b->centroid);
+		// Reduce heuristic weight to make A* explore more paths
+		return Maths::Vector::Length(a->centroid - b->centroid) * 0.5f;
 		};
 
 	auto compare = [](const NodeData& a, const NodeData& b) {
@@ -222,7 +223,6 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 	return false;
 }
 
-// Add this method after the constructor
 void NavigationMesh::PrintDebugInfo() const {
 	if (allVerts.empty()) {
 		std::cout << "NavMesh: No vertices loaded!" << std::endl;
@@ -293,7 +293,7 @@ const NavigationMesh::NavTri* NavigationMesh::GetTriForPosition(const Vector3& p
 		}
 	}
 
-	// If we didn't find exact match, use closest triangle if it's reasonably close
+	// no exact match?, use closest triangle if it's reasonably close
 	if (closestTri && closestDist < 10.0f) {
 		std::cout << "NavMesh: Using closest triangle (dist=" << closestDist << ") for position ("
 			<< pos.x << "," << pos.y << "," << pos.z << ")" << std::endl;

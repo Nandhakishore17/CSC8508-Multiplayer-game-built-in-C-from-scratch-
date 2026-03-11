@@ -490,17 +490,37 @@ void TestGame::SpawnEnemies() {
   constexpr int NUM_ENEMIES = 3;
   constexpr float FLOOR_HALF = settings::World::FloorHalfX * 0.8f;
 
+  std::vector<std::pair<Vector3, Vector3>> patrolZones = {
+      {{-15.0f, 1.0f, -15.0f}, {-5.0f, 1.0f, -5.0f}},   // Southwest zone
+      {{5.0f, 1.0f, -15.0f}, {15.0f, 1.0f, -5.0f}},     // Southeast zone
+      {{-15.0f, 1.0f, 5.0f}, {-5.0f, 1.0f, 15.0f}},     // Northwest zone
+      {{5.0f, 1.0f, 5.0f}, {15.0f, 1.0f, 15.0f}},       // Northeast zone
+  };
+
   for (int i = 0; i < NUM_ENEMIES; ++i) {
-    // Random spawn position
-    float x = RandF(-FLOOR_HALF, FLOOR_HALF);
-    float z = RandF(-FLOOR_HALF, FLOOR_HALF);
-    float y = 1.0f;
-    Vector3 spawnPos(x, y, z);
+      // Pick a random patrol zone
+      int zoneIndex = rand() % patrolZones.size();
+      auto& zone = patrolZones[zoneIndex];
 
-    // Random patrol points around spawn
-    Vector3 patrolA(x - RandF(5, 10), y, z - RandF(5, 10));
-    Vector3 patrolB(x + RandF(5, 10), y, z + RandF(5, 10));
+      // Spawn in the middle of the zone
+      Vector3 spawnPos(
+          (zone.first.x + zone.second.x) / 2.0f,
+          1.0f,
+          (zone.first.z + zone.second.z) / 2.0f
+      );
 
+      // Patrol points within the same zone
+      Vector3 patrolA(
+          RandF(zone.first.x, zone.second.x),
+          1.0f,
+          RandF(zone.first.z, zone.second.z)
+      );
+
+      Vector3 patrolB(
+          RandF(zone.first.x, zone.second.x),
+          1.0f,
+          RandF(zone.first.z, zone.second.z)
+      );
     // Spawn enemy through the system
     auto enemy = enemySystem->SpawnEnemy(spawnPos, patrolA, patrolB,
                                          activeCharacter->GetEntity().getHandle());
@@ -508,10 +528,17 @@ void TestGame::SpawnEnemies() {
     // Add mesh
     enemy.addComponent<Rendering::Mesh>(capsuleMesh);
 
+    float px = spawnPos.x;
+    float py = spawnPos.y;
+    float pz = spawnPos.z;
+
     // Create physics body
-    BodyCreationSettings enemySettings(new CapsuleShape(0.4f, 0.75f),
-                                       RVec3(x, y, z), Quat::sIdentity(),
-                                       EMotionType::Dynamic, Layers::MOVING);
+    BodyCreationSettings enemySettings(
+        new CapsuleShape(0.4f, 0.75f),
+        RVec3(px, py, pz),
+        Quat::sIdentity(),
+        EMotionType::Dynamic,
+        Layers::MOVING);
 
     enemySettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
