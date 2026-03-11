@@ -446,6 +446,12 @@ void ZetaCharacter::CheckProjectileCollisions() {
 
     auto destroyView = ecs.view<MarkedForDestroy>();
     for (auto [e] : destroyView.each()) {
+        if (netcode && ecs.all_of<components::NetworkObj>(e)) {
+            auto& netObj = ecs.get<components::NetworkObj>(e);
+            if (netObj.networkID >= 0) {
+                netcode->BroadcastDestroy(netObj.networkID);
+            }
+        }
         ecs.destroy(e);
     }
 }
