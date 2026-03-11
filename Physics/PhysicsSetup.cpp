@@ -5,6 +5,7 @@
 #include <thread>
 #include "../CSC8503CoreClasses/scene.hpp"
 #include "../CSC8503CoreClasses/components/transform.hpp"
+#include "../CSC8503CoreClasses/components/networkObj.hpp"
 #include "../ecs/include/ecs/entity.hpp"
 
 #ifdef JPH_PLATFORM_BLUE
@@ -127,14 +128,14 @@ namespace NCL::Physics {
       std::vector<components::Transform*> transforms;
 
       view.each([&](entt::entity e, JPH::BodyID& bodyId, components::Transform& transform) {
-          bodyIds.push_back(bodyId);
-          transforms.push_back(&transform);
           if (mode == NetworkRole::Client && registry.all_of<components::NetworkObj>(e)) {
               auto& netObj = registry.get<components::NetworkObj>(e);
               if (netObj.networkID != -1) {
                   return;
               }
           }
+          bodyIds.push_back(bodyId);
+          transforms.push_back(&transform);
       });
 
       if (bodyIds.empty())
