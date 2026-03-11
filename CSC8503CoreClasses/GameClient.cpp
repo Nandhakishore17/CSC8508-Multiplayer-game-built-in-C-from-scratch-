@@ -40,6 +40,8 @@ bool GameClient::Connect(uint8_t a, uint8_t b, uint8_t c, uint8_t d, int portNum
 
 bool GameClient::Disconnect() {
 	if (netPeer != nullptr) {
+        PlayerDCPacket pkt;
+        SendPacket(pkt);
 		enet_peer_disconnect(netPeer,0);
         connected = false;
         return true;

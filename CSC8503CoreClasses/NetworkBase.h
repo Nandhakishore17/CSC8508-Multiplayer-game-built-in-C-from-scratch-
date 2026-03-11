@@ -4,6 +4,7 @@ struct _ENetPeer;
 struct _ENetEvent;
 #include <map>
 #include <string>
+#include "../components/networkObj.hpp"
 
 enum BasicNetworkMessages {
 	None,

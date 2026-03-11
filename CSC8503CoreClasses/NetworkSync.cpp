@@ -113,7 +113,9 @@ GameServerWrapper::GameServerWrapper(std::string name) {
 	port = NetworkBase::GetDefaultPort();
 	server = std::make_unique<NCL::CSC8503::GameServer>(port, 2);
 	clientPacketReceiver = std::make_unique<ClientPacketReceiver>(name);
+	dcPacketReceiver = std::make_unique<DCPacketReceiver>();
 	server->RegisterPacketHandler(BasicNetworkMessages::Client_State, clientPacketReceiver.get());
+	server->RegisterPacketHandler(BasicNetworkMessages::Player_Disconnected, dcPacketReceiver.get());
 	highestPacketID = 0;
 	highestAck.assign(2, 0);
 }

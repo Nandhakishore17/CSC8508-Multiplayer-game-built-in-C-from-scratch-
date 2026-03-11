@@ -346,6 +346,7 @@ protected:
 	int port;
 	std::unique_ptr<NCL::CSC8503::GameServer> server;
 	std::unique_ptr<ClientPacketReceiver> clientPacketReceiver;
+	std::unique_ptr<DCPacketReceiver> dcPacketReceiver;
 	int highestPacketID;
 	vector<int> highestAck; // 0 - client 1, 1 - client 2
 };
