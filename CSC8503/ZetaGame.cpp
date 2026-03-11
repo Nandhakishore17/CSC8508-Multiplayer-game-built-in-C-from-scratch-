@@ -191,7 +191,7 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
 
         networkValid = netcode->SetupNetworking();
         if (!networkValid) {
-            std::cout << "ZetaGame: Failed to connect to server. Cannot start game.\n";
+            NET_DEBUG("ZetaGame: Failed to connect to server. Cannot start game.\n");
             return; 
         }
     }

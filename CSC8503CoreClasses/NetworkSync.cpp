@@ -59,7 +59,7 @@ bool GameClientWrapper::AttemptConnection(std::string charIP) {
 		
 	if (IPTokenise(charIP, ipSegments)) {
 		if (ipSegments.size() != 4) {
-				NET_INFO("IP Segments are incorrect!");
+			NET_INFO("IP Segments are incorrect!");
 		}
 		else {
 			return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
@@ -77,10 +77,10 @@ bool GameClientWrapper::AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8
 		if (success) {
 			return true;
 		}
-		std::cout << "CLIENT: Attempt " << (attempt + 1) << "/" << maxRetries
-			<< " failed, retrying...\n";
+		NET_DEBUG("CLIENT: Attempt " + std::to_string(attempt + 1) + "/" + std::to_string(maxRetries)
+			+ " failed, retrying...\n");
 	}
-	std::cout << "CLIENT: All connection attempts exhausted.\n";
+	NET_DEBUG("CLIENT: All connection attempts exhausted.\n");
 	return false;
 }
 
@@ -98,10 +98,10 @@ void GameClientWrapper::ClientDisconnect() {
 	ShutdownPacket end;
 	client.SendPacket(end);
 	if (client.Disconnect()) {
-		std::cout << "Disconnected...\n";
+		NET_DEBUG("Disconnected...\n");
 	}
 	else {
-		std::cout << "Failure: Is not connected\n";
+		NET_DEBUG("Failure: Is not connected\n");
 	}
 }
 
@@ -370,12 +370,12 @@ NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::Physi
 		Gserver->SetCallback([this](int peerID, const ClientPacket& packet) {
 
 			if (peerID == 0) {
-				std::cout << "SERVER: Ignoring packet from host's own client (peerID=0)\n";
+				NET_DEBUG("SERVER: Ignoring packet from host's own client (peerID=0)\n");
 				return;
 			}
 
 			if (clientCharacter == nullptr) {
-				std::cout << "SERVER: clientCharacter is null - was SetPlayerCharacters called?\n";
+				NET_DEBUG("SERVER: clientCharacter is null - was SetPlayerCharacters called?\n");
 				return;
 			}
 			

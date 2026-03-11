@@ -11,7 +11,7 @@
 #include "GameServer.h"
 #include "GameClient.h"
 #include "scene.hpp"
-
+#include "../loggers/net-logger.hpp"
 
 #include <Jolt/Jolt.h>
 
@@ -202,7 +202,7 @@ public:
 					netObj.lastFullState.position = data.position;
 					netObj.lastFullState.orientation = data.orientation;
 					netObj.lastFullState.stateID = 0;
-					std::cout << "CLIENT: Skipped duplicate entity '" << entityName << "', assigned networkID " << data.networkID << std::endl;
+					NET_INFO(std::string("CLIENT: Skipped duplicate entity '") + entityName + "', assigned networkID " + std::to_string(data.networkID));
 					continue;
 				}
 
@@ -229,7 +229,7 @@ public:
 			}
 			receivedSnapshot = true;
 
-			std::cout << "CLIENT: Received world state with " << worldPacket->entityCount << " entities" << std::endl;
+			NET_INFO(std::string("CLIENT: Received world state with " + std::to_string(worldPacket->entityCount) + " entities"));
 		}
 	}
 
