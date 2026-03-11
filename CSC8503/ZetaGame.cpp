@@ -108,7 +108,7 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
             else if (data.meshType == NetMeshType::Capsule) {
                 shape = new JPH::CapsuleShape(0.5f, 1.0f);
             }
-            else if (data.meshType == NetMeshType::Cube){
+            else if (data.meshType == NetMeshType::Cube) {
                 shape = new JPH::BoxShape(JPH::Vec3(data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
             }
 
