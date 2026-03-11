@@ -143,6 +143,8 @@ namespace NCL::CSC8503 {
     bool tabKeyWasDown = false;
     float damageCooldown = 0.0f;
 
+    float accumulator = 0.0f;
+
     //puzzleElements System
       entt::dispatcher dispatcher;
       std::unique_ptr<systems::DoorSystem> doorSystem;

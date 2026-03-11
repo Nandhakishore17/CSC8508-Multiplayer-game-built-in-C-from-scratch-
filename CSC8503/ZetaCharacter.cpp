@@ -67,8 +67,11 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
   entity.getComponents<components::NetworkObj>().mesh = MeshType::Zeta;
 
   // Create physics body
+  JPH::Ref<JPH::Shape> shape =
+	  new CapsuleShape(0.5f, 1.0f); 
+
   BodyCreationSettings bodySettings(
-      new CapsuleShape(0.5f, 1.0f),
+      shape,
       RVec3(position.x, settings::Zeta::GroundY, position.y), Quat::sIdentity(),
       EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   bodySettings.mOverrideMassProperties =
@@ -254,13 +257,15 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
       .direction = dir,
   });
 
+  JPH::Ref<JPH::Shape> shape = new SphereShape(r);
+
   // Register for network replication so remote clients can see the projectile
   auto& netObj = proj.addComponent<components::NetworkObj>();
   netObj.networkID = nextProjectileNetID++;
   netObj.mesh = components::MeshType::Sphere;
 
   BodyCreationSettings projSettings(
-      new SphereShape(r), RVec3(spawnPos.x, spawnPos.y, spawnPos.z),
+      shape, RVec3(spawnPos.x, spawnPos.y, spawnPos.z),
       Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   projSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;

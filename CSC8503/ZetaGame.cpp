@@ -149,6 +149,9 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
             else if (data.meshType == MeshType::Cube){
                 shape = new JPH::BoxShape(JPH::Vec3(data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
             }
+            else {
+                shape = new JPH::BoxShape(JPH::Vec3(0.5f, 0.5f, 0.5f));
+            }
 
             JPH::Quat jRot(data.orientation.x, data.orientation.y, data.orientation.z, data.orientation.w);
 
@@ -486,7 +489,9 @@ void ZetaGame::SpawnRandomObjects() {
     e.addComponent<components::NetworkObj>();
     e.getComponents<components::NetworkObj>().mesh = MeshType::Sphere;
 
-    BodyCreationSettings ss(new SphereShape(radius), RVec3(x, groundY, z),
+	JPH::Ref<JPH::Shape> shape = new SphereShape(radius);
+
+    BodyCreationSettings ss(shape, RVec3(x, groundY, z),
                             Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
     ss.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
     ss.mMassPropertiesOverride.mMass = radius*radius*radius;
@@ -540,7 +545,10 @@ void ZetaGame::SpawnWaterEnemies() {
     e.addComponent<Rendering::Mesh>(sphereMesh);
     e.addComponent<components::Color>(settings::Zeta::WaterEnemyColor);
     e.addComponent<EnemyTag>(EnemyTag{.element=ElementType::Water, .health=50.0f, .alive=true});
-    BodyCreationSettings bs(new SphereShape(r), RVec3(spawns[i].x, r, spawns[i].z),
+
+	JPH::Ref<JPH::Shape> shape = new SphereShape(r);
+
+    BodyCreationSettings bs(shape, RVec3(spawns[i].x, r, spawns[i].z),
                             Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
@@ -563,7 +571,10 @@ void ZetaGame::SpawnRockEnemies() {
     e.addComponent<Rendering::Mesh>(sphereMesh);
     e.addComponent<components::Color>(NCL::Maths::Vector4{0.6f, 0.4f, 0.2f, 1.0f});
     e.addComponent<EnemyTag>(EnemyTag{.element=ElementType::Rock, .health=80.0f, .alive=true});
-    BodyCreationSettings bs(new SphereShape(r), RVec3(spawns[i].x, r, spawns[i].z),
+
+    JPH::Ref<JPH::Shape> shape = new SphereShape(r);
+
+    BodyCreationSettings bs(shape, RVec3(spawns[i].x, r, spawns[i].z),
                             Quat::sIdentity(), EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     Body* body = bodyInterface->CreateBody(bs);
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);

@@ -124,8 +124,16 @@ namespace NCL::Physics {
   void SyncPhysicsToTransforms(float currentAccumulator, Scene& scene, JPH::PhysicsSystem& physics, NetworkRole mode) {
       ecs::Ecs& registry = scene.getEcs();
       auto view = registry.view<JPH::BodyID, components::Transform>();
-      std::vector<JPH::BodyID> bodyIds;
-      std::vector<components::Transform*> transforms;
+
+      static std::vector<JPH::BodyID> bodyIds;
+      static std::vector<components::Transform*> transforms;
+
+	  bodyIds.clear();
+	  transforms.clear();
+
+	  const size_t sizeHint = view.size_hint();
+	  bodyIds.reserve(sizeHint);
+	  transforms.reserve(sizeHint);
 
       view.each([&](entt::entity e, JPH::BodyID& bodyId, components::Transform& transform) {
           if (mode == NetworkRole::Client && registry.all_of<components::NetworkObj>(e)) {
@@ -160,7 +168,16 @@ namespace NCL::Physics {
           JPH::Quat jRot = body->GetRotation();
 		  JPH::Vec3 jAngVel = body->GetAngularVelocity();
 
-		  JPH::Quat interpolatedRot = jRot.SLERP(JPH::Quat::sIdentity(), jAngVel.Length() * currentAccumulator);
+		  JPH::Quat interpolatedRot;
+
+          float angSpeed = jAngVel.Length();
+          if (angSpeed > 0.0001f) {
+              JPH::Quat deltaRot = JPH::Quat::sRotation(jAngVel.Normalized(), angSpeed * currentAccumulator);
+              interpolatedRot = deltaRot * jRot;
+          }
+          else {
+              interpolatedRot = jRot;
+          }
 
           Vector3 worldPos(interpolatedPos.GetX(), interpolatedPos.GetY(),
               interpolatedPos.GetZ());

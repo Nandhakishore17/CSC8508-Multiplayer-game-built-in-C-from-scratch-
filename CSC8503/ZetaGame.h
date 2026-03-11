@@ -100,6 +100,8 @@ namespace NCL::CSC8503 {
     CharacterChoice characterChoice = CharacterChoice::None;
     std::string playerName;
     bool networkValid = true;
+
+	float accumulator = 0.0f;
   };
 
 } // namespace NCL::CSC8503
