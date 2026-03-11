@@ -333,6 +333,7 @@ public:
 
 	int GetCount() { return server->GetClientCount(); }
 	void ServerDisconnect();
+	bool HasPlayerDisconnected();
 
 	int ReturnAck(int player);
 
@@ -395,7 +396,6 @@ public:
 		Gclient.SetEntityCreatedCallback(std::move(cb));
 	}
 
-	// Allows setting a callback for SpawnPacket reception on the client
 	void SetSpawnCallback(SpawnPacketReceiver::SpawnCallback cb) {
 		Gclient.accessSpawn()->SetSpawnCallback(std::move(cb));
 	}
@@ -406,6 +406,8 @@ public:
 		hostCharacter = hostChar;
 		clientCharacter = clientChar;
 	}
+
+	void RenderNotifications(float dt);
 
 	void Update(float dt, InputTracker inputList);
 protected:
@@ -429,4 +431,6 @@ protected:
 
 	float snapshotTimer = 0.0f;
 	float snapshotInterval = 0.05f;
+
+	std::vector<Notification> notifications;
 };

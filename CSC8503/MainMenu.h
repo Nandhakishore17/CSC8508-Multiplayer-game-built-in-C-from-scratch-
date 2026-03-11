@@ -25,6 +25,11 @@ namespace NCL::CSC8503 {
     ExitGame
   };
 
+  struct Notification {
+      std::string message;
+      float timeRemaining;
+  };
+
   enum class GameMode { None, Singleplayer, Multiplayer };
   enum class CharacterChoice { None, Zeta, Theta };
   enum class NetworkRole { None, Host, Client };
