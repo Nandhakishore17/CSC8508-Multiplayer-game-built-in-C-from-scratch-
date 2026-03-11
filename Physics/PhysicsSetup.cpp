@@ -3,6 +3,7 @@
 #include "phys-logger.hpp"
 #include <cstdarg>
 #include <thread>
+#include <unordered_map>
 #include "../CSC8503CoreClasses/scene.hpp"
 #include "../CSC8503CoreClasses/components/transform.hpp"
 #include "../CSC8503CoreClasses/components/networkObj.hpp"
@@ -152,6 +153,9 @@ namespace NCL::Physics {
       JPH::BodyLockMultiRead lock(physics.GetBodyLockInterface(), bodyIds.data(),
           static_cast<int>(bodyIds.size()));
 
+      std::unordered_map<size_t, Matrix4> parentInverseCache;
+	  parentInverseCache.reserve(bodyIds.size());
+
       for (size_t i = 0; i < bodyIds.size(); ++i) {
 
           const JPH::Body* body = lock.GetBody(static_cast<int>(i));
@@ -186,9 +190,16 @@ namespace NCL::Physics {
           ecs::Entity parentEntity = compTransform->getParent();
 
           if (parentEntity.isValid() && parentEntity.hasAllComponents<components::Transform>()) {
-              const Matrix4& parentGlobal =
-                  parentEntity.getComponents<components::Transform>().getGlobal();
-              Matrix4 parentInverse = Matrix::Inverse(parentGlobal);
+              size_t parentKey = static_cast<size_t>(parentEntity.getHandle());
+              auto it = parentInverseCache.find(parentKey);
+              if (it == parentInverseCache.end()) {
+                  const Matrix4& parentGlobal =
+                      parentEntity.getComponents<components::Transform>().getGlobal();
+                  Matrix4 parentInverse = Matrix::Inverse(parentGlobal);
+                  auto res = parentInverseCache.emplace(parentKey, std::move(parentInverse));
+                  it = res.first;
+              }
+              const Matrix4& parentInverse = it->second;
 
               Vector4 localPos4 =
                   parentInverse * Vector4(worldPos.x, worldPos.y, worldPos.z, 1.0f);
