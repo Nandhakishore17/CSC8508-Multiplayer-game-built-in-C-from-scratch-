@@ -856,7 +856,6 @@ void TestGame::DrawNavigationMesh() {
 
     const auto& triangles = navMesh->GetAllTris();
     const auto& vertices = navMesh->GetAllVerts();
-    Vector3 navMeshOffset = navMesh->GetOffset();
 
     float yOffset = 0.15f;
 
@@ -866,9 +865,9 @@ void TestGame::DrawNavigationMesh() {
     bool drawVertices = true;      // Vertex markers (can be cluttered)
 
     for (const auto& tri : triangles) {
-        Vector3 v0 = vertices[tri.indices[0]] + navMeshOffset;
-        Vector3 v1 = vertices[tri.indices[1]] + navMeshOffset;
-        Vector3 v2 = vertices[tri.indices[2]] + navMeshOffset;
+        Vector3 v0 = vertices[tri.indices[0]];
+        Vector3 v1 = vertices[tri.indices[1]];
+        Vector3 v2 = vertices[tri.indices[2]];
 
         v0.y += yOffset;
         v1.y += yOffset;
@@ -881,7 +880,7 @@ void TestGame::DrawNavigationMesh() {
         }
 
         if (drawCentroids) {
-            Vector3 centroid = tri.centroid + navMeshOffset;
+            Vector3 centroid = tri.centroid;
             centroid.y += yOffset;
 
             float crossSize = 0.3f;
@@ -892,7 +891,7 @@ void TestGame::DrawNavigationMesh() {
         }
 
         if (drawNeighbors) {
-            Vector3 centroid = tri.centroid + navMeshOffset;
+            Vector3 centroid = tri.centroid;
             centroid.y += yOffset;
 
             for (int i = 0; i < 3; ++i) {
@@ -907,7 +906,7 @@ void TestGame::DrawNavigationMesh() {
 
     if (drawVertices) {
         for (const auto& vert : vertices) {
-            Vector3 v = vert + navMeshOffset;
+            Vector3 v = vert;
             v.y += yOffset;
 
             float size = 0.15f;
