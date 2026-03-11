@@ -28,10 +28,11 @@ namespace NCL {
 			};
 
 			NavigationMesh();
-			NavigationMesh(const std::string&filename);
+			NavigationMesh(const std::string&filename, const Vector3& offset = Vector3(0, 0, 0));
 			~NavigationMesh();
 
 			bool FindPath(const Vector3& from, const Vector3& to, NavigationPath& outPath) override;
+			void PrintDebugInfo() const;
 
 			// Getters for visualization
 			const std::vector<NavTri>& GetAllTris() const { return allTris; }

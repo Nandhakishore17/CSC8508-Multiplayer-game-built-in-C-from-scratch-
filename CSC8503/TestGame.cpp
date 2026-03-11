@@ -485,7 +485,7 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
 
 void TestGame::SpawnEnemies() {
   // Initialize enemy system
-  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics);
+  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics, navMesh.get());
 
   constexpr int NUM_ENEMIES = 3;
   constexpr float FLOOR_HALF = settings::World::FloorHalfX * 0.8f;
@@ -1171,8 +1171,8 @@ void TestGame::InitLevel_1() {
     doorSystem->BuildSignalMap();
 
   // Load navigation mesh
-  navMesh = std::make_unique<NavigationMesh>("NavMesh1");
-  navMesh->SetOffset(Vector3(-50.0f, -0.5f, 30.0f)); // offset for navmesh
+  navMesh = std::make_unique<NavigationMesh>("NavMesh1", Vector3(-48.0f, -1.36f, 30.0f));
+  navMesh->PrintDebugInfo();
 
   //SpawnRandomObjects();
   SpawnEnemies();
