@@ -119,6 +119,7 @@ int main() {
 
     auto state = menu.GetState();
 
+
     if (menu.ShouldExit()) {
       break;
     }
@@ -154,7 +155,7 @@ int main() {
 
     // Re-read state after potential toggle
     state = menu.GetState();
-
+    
     if (state == GameState::MainMenu) {
       // Destroy game instances when returning to menu
       game.reset();
@@ -224,6 +225,18 @@ int main() {
 
     renderer.Render();
     Debug::UpdateRenderables(dt);
+    if (testGame && testGame->GetNextStateRequest() != GameState::Playing) {
+      GameState next = testGame->GetNextStateRequest();
+      menu.SetState(next);
+      testGame.reset();
+      if (next == GameState::TestLevel1) {
+        ECS_INFO("Transitioning to Test Level 1");
+      } else if (next == GameState::TestLevel2) {
+        ECS_INFO("Transitioning to Test Level 2");
+      } else if (next == GameState::TestLevel3) {
+        ECS_INFO("Transitioning to Test Level 3");
+      }
+    }
   }
 
   NCL_DEBUG("Shutting Down");

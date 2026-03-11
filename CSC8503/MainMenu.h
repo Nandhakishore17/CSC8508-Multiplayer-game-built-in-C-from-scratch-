@@ -62,6 +62,8 @@ namespace NCL::CSC8503 {
 
     /// Set remote player's ready state (called by networking layer)
     void SetRemoteReady(bool ready) { remoteReady = ready; }
+    /// Set the current game state (called by main loop or internally)
+    void SetState(GameState newState) { currentState = newState; }
 
     /// Call when ESC is pressed during gameplay to toggle pause
     void TogglePause(GameState returnState);

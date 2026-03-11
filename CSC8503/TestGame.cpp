@@ -134,8 +134,31 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   generatorSystem = std::make_unique<systems::GeneratorSystem>(scene.getEcs(), dispatcher);
   cableSystem = std::make_unique<systems::CableSystem>(scene.getEcs(), dispatcher,joltBodyInterface);
   poolsSystem = std::make_unique<systems::PoolsSystem>( scene.getEcs(), dispatcher, joltBodyInterface);
-
+  dispatcher.sink<Events::LevelCompleteEvent>().connect<&TestGame::OnLevelComplete>(*this);
   InitialiseAssets();
+}
+
+void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
+  if (e.playerIndex == 0) {
+    zetaExited = true;
+    ECS_INFO("Zeta has reached the exit!");
+  } else if (e.playerIndex == 1) {
+    thetaExited = true;
+    ECS_INFO("Theta has reached the exit!");
+  }
+
+  if (zetaExited && thetaExited) {
+    if (currentState == GameState::TestLevel1) {
+      nextStateRequest = GameState::TestLevel2;
+    } else if (currentState == GameState::TestLevel2) {
+      nextStateRequest = GameState::TestLevel3;
+    } else if (currentState == GameState::TestLevel3) {
+      nextStateRequest = GameState::MainMenu;
+    }
+  }
+  else {
+    ECS_INFO("Waiting for the other player to exit...");
+  }
 }
 
 TestGame::~TestGame() {
@@ -590,6 +613,7 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
   } else {
     bodyInterface->AddBody(body->GetID(), EActivation::Activate);
     bodyInterface->ActivateBody(body->GetID());
+    cubeSettings.mAllowSleeping = false;
   }
   e.addComponent<JPH::BodyID>(body->GetID());
 }
@@ -1106,7 +1130,7 @@ void TestGame::InitLevel_1() {
   // Test Pressure Plate
   SpawnPressurePlates("TestPressurePlate", {5, 0.1f, -10}, {3, 0.2f, 3},
                       {0, 0, 0}, // position, scale, rotation
-                      1.0f, true,
+                      1.0f, false,
                       101, // weightThreshold, isRepeatable, outputSignalID
                       NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
   // Test Generator
@@ -1395,9 +1419,7 @@ void TestGame::InitLevel_3() {
   SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {1, 1, 1}, {0, 0, 0},
             NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
             false);       // isStatic
-  SpawnCube("testCube", {-20.0f, 8, 7.5f}, {1, 1, 1}, {0, 0, 0},
-            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
-            false);    
+
   //systems signal map
   if (doorSystem)
     doorSystem->BuildSignalMap();

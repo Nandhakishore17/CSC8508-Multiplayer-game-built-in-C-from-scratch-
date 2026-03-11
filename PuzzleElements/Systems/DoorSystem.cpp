@@ -137,6 +137,8 @@ void DoorSystem::OnPlayerTouchDoor(entt::entity doorEntity, int playerIndex) {
       door.PlayerExited = true;
       ECS_INFO("Player {} exited through the door!", playerIndex);
 
+      dispatcher.trigger(LevelCompleteEvent{playerIndex});
+
       if (door.solveSignalID != -1) {
         dispatcher.trigger(PuzzleSignalEvent{door.solveSignalID, true});
         ECS_INFO("Triggered solve signal {} for door {}", door.solveSignalID,(int)doorEntity);

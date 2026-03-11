@@ -13,5 +13,8 @@ namespace Events {
 		int signalID;
 		bool active; 
 	};
+        struct LevelCompleteEvent {
+          int playerIndex;
+        };
 }
 
