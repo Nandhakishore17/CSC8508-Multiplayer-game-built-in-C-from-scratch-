@@ -13,7 +13,7 @@ size_t sceUserMainThreadStackSize = 2 * 1024 * 1024;
 size_t sceLibcStdThreadStackSize = 1 * 1024 * 1024;
 extern const char sceUserMainThreadName[] = "TeamProjectGameMain";
 int sceUserMainThreadPriority = SCE_KERNEL_PRIO_FIFO_DEFAULT;
-extern size_t sceLibcHeapSize;
+extern size_t sceLibcHeapSize = 128 * 1024 * 1024;
 #endif
 
 #ifndef _PS5

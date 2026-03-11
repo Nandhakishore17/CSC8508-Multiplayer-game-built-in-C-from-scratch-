@@ -1,8 +1,8 @@
 #include "TestGame.h"
-#include "NavigationMesh.h"
 #include "PlayerCharacter.h"
-#include "ThetaCharacter.h"
+#include "ScoreHUD.h"
 #include "ZetaCharacter.h"
+#include "ThetaCharacter.h"
 
 #include "components/camera.hpp"
 #include "components/color.hpp"
@@ -55,6 +55,7 @@
 #include "MainMenu.h"
 #include "NetworkSync.h"
 #include "PhysicsSetup.h"
+#include "ScoreHUD.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -385,6 +386,7 @@ void TestGame::HandleCharacterSwitch() {
                 : static_cast<PlayerCharacter*>(zeta.get());
         }
         tabKeyWasDown = tabDown;
+    }
 }
 
 void TestGame::SpawnDoors(const std::string &doorName, const Vector3 &position,
@@ -1361,6 +1363,9 @@ void TestGame::UpdateGame(float dt) {
   // Draw navigation mesh visualization
   DrawNavigationMesh();
   UpdateCamera(dt);
+
+  ScoreHUD::Update(dt);
+
 
   Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
   // Puzzle Systems

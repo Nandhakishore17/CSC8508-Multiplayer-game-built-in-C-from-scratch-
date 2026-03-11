@@ -337,8 +337,6 @@ public:
     wrldReceiver->SetEntityCreatedCallback(std::move(cb));
   }
 
-  std::shared_ptr<SpawnPacketReceiver> accessSpawn() { return spwnReceiver; }
-
 	void SetLevelChangeCallback(LevelChangePacketReceiver::LevelChangeCallback cb) {
 		lvchReceiver->SetCallback(std::move(cb));
 	}
@@ -421,12 +419,6 @@ public:
   NetCodeSession(NCL::Scene &scene, bool runningServer,
                  JPH::PhysicsSystem &physics);
 
-  void UpdateAsClient(
-      float dt,
-      InputTracker
-          inputList); // TODO: Abstract inputsinto one formal struct structure,
-                      // need to do this one Ziyang sends me the list over
-
 	void UpdateAsClient(float dt, InputTracker inputList);
   void BroadcastSnapshot();
 
@@ -440,8 +432,6 @@ public:
 
 	void BroadcastWorldState();
 
-	void SendWorldState(NCL::Scene& scene, int peerID);
-	void SendPeerPacket(GamePacket& packet, int peerID);
   void SetServerStatus(bool state) { runningServer = state; };
   bool GetServerStatus() { return runningServer; };
   bool HasServerShutdown() const { return Gclient.HasServerShutdown(); }
@@ -451,10 +441,6 @@ public:
 
   void SetPort(int port) { connectPort = port; }
   void SetHostIP(const std::string &ip) { connectIP = ip; }
-
-  void SetEntityCreatedCallback(WorldDataReceiver::EntityCreatedCallback cb) {
-    Gclient.SetEntityCreatedCallback(std::move(cb));
-  }
 
 	//callbacks
 	void SetEntityCreatedCallback(WorldDataReceiver::EntityCreatedCallback cb) {
@@ -471,7 +457,6 @@ public:
 	}
 
 
-	bool IsConnected() const;
   void SetPlayerCharacters(NCL::CSC8503::PlayerCharacter *hostChar,
                            NCL::CSC8503::PlayerCharacter *clientChar) {
     hostCharacter = hostChar;

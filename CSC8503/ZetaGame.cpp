@@ -1,7 +1,8 @@
 #include "ZetaGame.h"
 #include "PlayerCharacter.h"
-#include "ThetaCharacter.h"
+#include "ScoreHUD.h"
 #include "ZetaCharacter.h"
+#include "ThetaCharacter.h"
 
 #include "components/camera.hpp"
 #include "components/color.hpp"
@@ -974,6 +975,8 @@ void ZetaGame::UpdateGame(float dt) {
 
   CheckEnemyCollisions();
   UpdateCamera(dt);
+
+  ScoreHUD::Update(dt);
   DrawHUD();
 }
 

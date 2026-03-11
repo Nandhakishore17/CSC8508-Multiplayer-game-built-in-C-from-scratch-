@@ -89,8 +89,6 @@ namespace NCL::CSC8503 {
 
       void ResetLevel();
 
-      GameState GetNextStateRequest() const { return nextStateRequest; }
-
     GameState GetNextStateRequest() const {
         if (nextStateRequest == GameState::TestLevel1 ||
             nextStateRequest == GameState::TestLevel2 ||

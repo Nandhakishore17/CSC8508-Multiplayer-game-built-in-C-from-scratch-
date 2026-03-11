@@ -21,6 +21,7 @@ namespace NCL::CSC8503 {
     TypeName,            // Enter player name
     SelectCharacter,     // Choose Zeta or Theta
     WaitingRoom,         // Both players ready up before starting
+    Loading,             // Animated loading screen before heavy init
     Paused,
     ExitGame
   };
@@ -86,6 +87,10 @@ namespace NCL::CSC8503 {
     std::vector<Notification>& ReferenceGlobalNotifications() { return globalNotifications; };
 
   private:
+      void BeginLoading(GameState targetState,
+          const std::string& message,
+          const std::string& tip = "");
+
     /// Detect local IP addresses (cached after first call)
     void RefreshLocalIPs();
 
@@ -119,6 +124,9 @@ namespace NCL::CSC8503 {
     bool localReady = false;
     bool remoteReady = false;
     std::string remotePlayerName;
+
+    GameState loadingTarget = GameState::Playing;
+	int loadingFrameCount = 0;
 
     std::vector<NCL::CSC8503::Notification> globalNotifications;
   };
