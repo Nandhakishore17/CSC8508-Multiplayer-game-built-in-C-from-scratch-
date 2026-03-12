@@ -111,6 +111,7 @@ set(Header_Files
  "RenderObject.h"
  "Transform.h"
  "scene.hpp"
+ "Notification.h"
 )
 source_group("Headers" FILES ${Header_Files})
 
