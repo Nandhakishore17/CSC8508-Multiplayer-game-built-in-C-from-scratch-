@@ -64,7 +64,15 @@ using namespace CSC8503;
 class MyContactListener : public ContactListener {
 public:
     MyContactListener(FMOD::System* system, FMOD::Channel*& channelRef)
-        : audioSystem(system), channelRef(channelRef) {
+        : audioSystem(system), channelRef(channelRef), impactSound(nullptr) {
+        FMOD_RESULT res = audioSystem->createSound("Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+    }
+
+    ~MyContactListener() override {
+        if (impactSound) {
+            impactSound->release();
+            impactSound = nullptr;
+        }
     }
 
   // See: ContactListener
@@ -84,8 +92,9 @@ public:
                               ContactSettings& ioSettings) override {
     PHYS_TRACE("A contact was added");
 
-    FMOD::Sound* impactSound;
 	FMOD_RESULT result = audioSystem->createSound("Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+	float pitch = pitchDist(rng);
+	channelRef->setPitch(pitch);
     result = audioSystem->playSound(impactSound, nullptr, false, &channelRef);
   }
 
@@ -101,6 +110,11 @@ public:
 private:
     FMOD::System* audioSystem;
     FMOD::Channel*& channelRef;
+
+    std::mt19937 rng;
+    std::uniform_real_distribution<float> pitchDist;
+
+    FMOD::Sound* impactSound;
 };
 
 TutorialGame::TutorialGame(NCL::Scene& scene,
