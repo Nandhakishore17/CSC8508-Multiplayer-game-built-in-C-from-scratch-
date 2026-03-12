@@ -48,6 +48,8 @@ namespace NCL::CSC8503 {
         return netcode && netcode->HasServerShutdown();
     }
 
+    void ReturnNotifications(std::vector<Notification>& notifications) { if (netcode) netcode->ReturnNotifications(notifications); }
+
   private:
     void InitialiseAssets();
     void InitWorld();
