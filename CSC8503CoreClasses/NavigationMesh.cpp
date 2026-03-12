@@ -96,138 +96,105 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 	const NavTri* start = GetTriForPosition(from);
 	const NavTri* end = GetTriForPosition(to);
 
-	if (!start) {
-		//std::cout << "NavigationMesh::FindPath - Could not find start triangle for position ("
-			//<< from.x << "," << from.y << "," << from.z << ")" << std::endl;
-		return false;
-	}
-
-	if (!end) {
-		//std::cout << "NavigationMesh::FindPath - Could not find end triangle for position ("
-			//<< to.x << "," << to.y << "," << to.z << ")" << std::endl;
-		return false;
-	}
-
+	if (!start || !end) return false;
 	if (start == end) {
-		// Same triangle, just add the destination
 		outPath.PushWaypoint(to);
 		return true;
 	}
 
-	// A* pathfinding
+	// Helper to find the midpoint of the shared edge between two triangles
+	auto getSharedEdgeMidpoint = [&](const NavTri* a, const NavTri* b) -> Vector3 {
+		std::vector<int> shared;
+		for (int i = 0; i < 3; i++) {
+			for (int j = 0; j < 3; j++) {
+				if (a->indices[i] == b->indices[j]) {
+					shared.push_back(a->indices[i]);
+				}
+			}
+		}
+		if (shared.size() == 2) {
+			return (allVerts[shared[0]] + allVerts[shared[1]]) / 2.0f;
+		}
+		// Fallback to centroid if no shared edge found
+		return b->centroid;
+		};
+
 	struct NodeData {
 		const NavTri* tri;
-		float gCost;  // Cost from start
-		float hCost;  // Heuristic cost to end
+		float gCost;
+		float hCost;
 		float fCost() const { return gCost + hCost; }
 		const NavTri* parent;
 	};
 
 	auto heuristic = [](const NavTri* a, const NavTri* b) -> float {
-		return Maths::Vector::Length(a->centroid - b->centroid) * 1.0f;
+		return Maths::Vector::Length(a->centroid - b->centroid);
 		};
 
 	auto compare = [](const NodeData& a, const NodeData& b) {
-		return a.fCost() > b.fCost(); // Min heap
+		return a.fCost() > b.fCost();
 		};
 
 	std::priority_queue<NodeData, std::vector<NodeData>, decltype(compare)> openSet(compare);
 	std::unordered_map<const NavTri*, NodeData> nodeMap;
+	std::unordered_map<const NavTri*, bool> closedSet;
 
-	// Initialize start node
-	NodeData startNode;
-	startNode.tri = start;
-	startNode.gCost = 0.0f;
-	startNode.hCost = heuristic(start, end);
-	startNode.parent = nullptr;
-
+	NodeData startNode{ start, 0.0f, heuristic(start, end), nullptr };
 	openSet.push(startNode);
 	nodeMap[start] = startNode;
 
-	std::unordered_map<const NavTri*, bool> closedSet;
-
 	int nodesExplored = 0;
-	const int MAX_NODES = 1000; // Safety limit
+	const int MAX_NODES = 1000;
 
 	while (!openSet.empty() && nodesExplored < MAX_NODES) {
 		NodeData current = openSet.top();
 		openSet.pop();
 		nodesExplored++;
 
-		// Skip if already processed
-		if (closedSet[current.tri]) {
-			continue;
-		}
-
+		if (closedSet[current.tri]) continue;
 		closedSet[current.tri] = true;
 
-		// Found the goal
 		if (current.tri == end) {
-			// Reconstruct path
+			// Reconstruct path using EDGE MIDPOINTS instead of centroids
 			std::vector<Vector3> path;
-			const NavTri* pathNode = end;
-
-			// Add final destination
 			path.push_back(to);
 
-			// Trace back through centroids
+			const NavTri* pathNode = end;
 			while (pathNode != nullptr && pathNode != start) {
-				path.push_back(pathNode->centroid);
 				auto it = nodeMap.find(pathNode);
-				if (it != nodeMap.end() && it->second.parent != nullptr) {
-					pathNode = it->second.parent;
-				}
-				else {
-					break;
-				}
+				if (it == nodeMap.end() || it->second.parent == nullptr) break;
+
+				const NavTri* parentNode = it->second.parent;
+				// Use shared edge midpoint instead of centroid
+				Vector3 edgeMid = getSharedEdgeMidpoint(parentNode, pathNode);
+				path.push_back(edgeMid);
+
+				pathNode = parentNode;
 			}
 
-			// Add start position
 			path.push_back(from);
-
-			// Reverse path (we built it backwards)
 			std::reverse(path.begin(), path.end());
 
-			// Add to output path
 			for (const auto& waypoint : path) {
 				outPath.PushWaypoint(waypoint);
 			}
-
-			std::cout << "NavigationMesh::FindPath - Found path with " << path.size()
-				<< " waypoints (explored " << nodesExplored << " nodes)" << std::endl;
 			return true;
 		}
 
-		// Check all neighbors
 		for (int i = 0; i < 3; ++i) {
 			const NavTri* neighbor = current.tri->neighbours[i];
-			if (!neighbor || closedSet[neighbor]) {
-				continue;
-			}
+			if (!neighbor || closedSet[neighbor]) continue;
 
 			float tentativeGCost = current.gCost +
 				Maths::Vector::Length(current.tri->centroid - neighbor->centroid);
 
-			// Check if we found a better path to this neighbor
 			auto it = nodeMap.find(neighbor);
 			if (it == nodeMap.end() || tentativeGCost < it->second.gCost) {
-				NodeData neighborNode;
-				neighborNode.tri = neighbor;
-				neighborNode.gCost = tentativeGCost;
-				neighborNode.hCost = heuristic(neighbor, end);
-				neighborNode.parent = current.tri;
-
+				NodeData neighborNode{ neighbor, tentativeGCost, heuristic(neighbor, end), current.tri };
 				nodeMap[neighbor] = neighborNode;
 				openSet.push(neighborNode);
 			}
 		}
-	}
-
-	if (nodesExplored >= MAX_NODES) {
-		std::cout << "NavigationMesh::FindPath - Search limit reached!" << std::endl;
-	}
-	else {
-		std::cout << "NavigationMesh::FindPath - No path found!" << std::endl;
 	}
 	return false;
 }
