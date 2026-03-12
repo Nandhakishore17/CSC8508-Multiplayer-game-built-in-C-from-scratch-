@@ -77,6 +77,8 @@ namespace NCL::CSC8503 {
 
     void RenderNotifications(float dt);
 
+    void AddNotification(Notification notification) { globalNotifications.push_back(notification); };
+
     std::vector<Notification>& ReferenceGlobalNotifications() { return globalNotifications; };
 
   private:

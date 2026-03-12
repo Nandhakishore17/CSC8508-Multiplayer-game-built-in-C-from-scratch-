@@ -93,7 +93,7 @@ void MainMenu::Update(float dt) {
   ImGui::Begin("##MainMenu", nullptr,
                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
                    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
-                   ImGuiWindowFlags_NoCollapse);
+                   ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus);
 
   // Title
   {
@@ -177,8 +177,6 @@ void MainMenu::Update(float dt) {
     ImGui::PopStyleColor();
     ImGui::SetWindowFontScale(1.0f);
   }
-
-  RenderNotifications(dt);
 
   ImGui::End();
   ImGui::PopStyleColor(1);
@@ -1457,7 +1455,7 @@ void MainMenu::RenderNotifications(float dt) {
             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
             ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove);
 
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, alpha));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(n.colour.x, n.colour.y, n.colour.z, alpha));
         ImGui::TextUnformatted(n.message.c_str());
         ImGui::PopStyleColor();
 
