@@ -584,7 +584,7 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
         scale.x * scale.y * scale.z;
     cubeSettings.mGravityFactor = settings::World::ObjectGravityScale;
   }
-
+  cubeSettings.mAllowSleeping = false;
   Body* body = bodyInterface->CreateBody(cubeSettings);
   if (isStatic) {
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
@@ -1400,7 +1400,7 @@ void TestGame::InitLevel_3() {
           false, {101,102}, 2,   // haspower, powerIDs, signalNums
           NCL::Maths::Vector4(0.8f, 0.1f, 0.1f, 1.0f)); // color
   // Cube on a platform
-  SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {1, 1, 1}, {0, 0, 0},
+  SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {3, 3, 3}, {0, 0, 0},
             NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
             false);       // isStatic
 
