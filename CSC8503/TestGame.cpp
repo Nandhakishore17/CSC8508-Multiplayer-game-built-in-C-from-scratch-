@@ -63,11 +63,6 @@ using namespace JPH::literals;
 using namespace NCL;
 using namespace CSC8503;
 
-namespace Layers {
-  static constexpr ObjectLayer NON_MOVING = 0;
-  static constexpr ObjectLayer MOVING = 1;
-  static constexpr ObjectLayer NUM_LAYERS = 2;
-} // namespace Layers
 namespace {
   float RandF(float lo, float hi) {
     return lo + static_cast<float>(rand()) /
@@ -103,8 +98,8 @@ namespace {
 } // namespace
 
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics, GameState state)
-    : scene(scene), renderer(inRenderer), physics(inPhysics), currentState(state) {
+                   PhysicsSystem& inPhysics, JPH::TempAllocatorImpl& inTempAllocator, JPH::JobSystemThreadPool& inJobSystem, GameState state)
+    : scene(scene), renderer(inRenderer), physics(inPhysics), tempAllocator(inTempAllocator), jobSystem(inJobSystem), currentState(state) {
   srand(static_cast<unsigned>(time(nullptr)));
 
   auto& joltBodyInterface = physics.GetBodyInterface();
@@ -116,21 +111,41 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   generatorSystem = std::make_unique<systems::GeneratorSystem>(scene.getEcs(), dispatcher);
   cableSystem = std::make_unique<systems::CableSystem>(scene.getEcs(), dispatcher,joltBodyInterface);
   poolsSystem = std::make_unique<systems::PoolsSystem>( scene.getEcs(), dispatcher, joltBodyInterface);
-
+  dispatcher.sink<Events::LevelCompleteEvent>().connect<&TestGame::OnLevelComplete>(*this);
   InitialiseAssets();
   renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
+}
+
+void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
+  if (e.playerIndex == 0) {
+    zetaExited = true;
+    ECS_INFO("Zeta has reached the exit!");
+  } else if (e.playerIndex == 1) {
+    thetaExited = true;
+    ECS_INFO("Theta has reached the exit!");
+  }
+
+  if (zetaExited && thetaExited) {
+    if (currentState == GameState::TestLevel1) {
+      nextStateRequest = GameState::TestLevel2;
+
+    } else if (currentState == GameState::TestLevel2) {
+      nextStateRequest = GameState::TestLevel3;
+    } else if (currentState == GameState::TestLevel3) {
+      nextStateRequest = GameState::MainMenu;
+    }
+    currentState = nextStateRequest;
+  } else {
+    ECS_INFO("Waiting for the other player to exit...");
+  }
+  ECS_INFO("Current State: {}, Next State Request: {}", (int)currentState, (int)nextStateRequest);
+ 
+
 }
 
 TestGame::~TestGame() {
   enemySystem.reset();
 
-  ecs::Ecs& registry = scene.getEcs();
-  auto view = registry.view<JPH::BodyID>();
-
-  view.each([&](JPH::BodyID& bodyId) {
-    bodyInterface->RemoveBody(bodyId);
-    bodyInterface->DestroyBody(bodyId);
-  });
   UnregisterTypes();
 
   particles.clear();
@@ -149,7 +164,10 @@ void TestGame::InitialiseAssets() {
   InitWorld();
 }
 
-void TestGame::InitWorld() { 
+void TestGame::InitWorld() {
+   
+    
+	ECS_INFO("Initializing world for state: {}", (int)currentState);
     switch (currentState) {
         case GameState::TestLevel1:
         InitLevel_1();
@@ -208,7 +226,7 @@ void TestGame::SpawnDoors(const std::string& doorName,const Vector3& position,
 
   RVec3 joltPosition(position.x, position.y + scale.y * 0.5f, position.z);
 
-  BodyCreationSettings doorSettings(doorShape,joltPosition, JoltQuat, EMotionType::Static, Layers::NON_MOVING);
+  BodyCreationSettings doorSettings(doorShape,joltPosition, JoltQuat, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   doorSettings.mIsSensor = true;
   Body* doorBody = bodyInterface->CreateBody(doorSettings);
   bodyInterface->AddBody(doorBody->GetID(), EActivation::DontActivate);
@@ -244,7 +262,7 @@ void TestGame::SpawnGenerators(const std::string& generatorName,
 
   RVec3 joltPosition(position.x, position.y + scale.y * 0.5f, position.z);
 
-  BodyCreationSettings generatorSettings(generatorShape, joltPosition,JoltQuat, EMotionType::Static, Layers::NON_MOVING);
+  BodyCreationSettings generatorSettings(generatorShape, joltPosition,JoltQuat, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   generatorSettings.mIsSensor = false;
   Body* generatorBody = bodyInterface->CreateBody(generatorSettings);
   bodyInterface->AddBody(generatorBody->GetID(), EActivation::DontActivate);
@@ -284,7 +302,7 @@ void TestGame::SpawnPressurePlates(const std::string pressurePlateName,
 
   BodyCreationSettings pressurePlateSettings(
       pressurePlateShape,joltPosition,
-      JoltQuat, EMotionType::Static, Layers::NON_MOVING);
+      JoltQuat, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   pressurePlateSettings.mIsSensor = true;
 
   Body* pressurePlateBody = bodyInterface->CreateBody(pressurePlateSettings);
@@ -322,7 +340,7 @@ void TestGame::SpawnButtons(const std::string& buttonName,
 
     BodyCreationSettings buttonSettings(
         buttonShape, joltPosition,
-        JoltQuat, EMotionType::Static, Layers::NON_MOVING);
+        JoltQuat, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
     buttonSettings.mIsSensor = true;
 
     Body* buttonBody = bodyInterface->CreateBody(buttonSettings);
@@ -369,7 +387,7 @@ void TestGame::SpawnPlatforms(const std::string& platformName,
   Quat JoltQuat(nclQuat.x, nclQuat.y, nclQuat.z, nclQuat.w);
   RVec3 joltPosition(position.x, position.y + scale.y * 0.5f, position.z);
   BodyCreationSettings platformSettings(
-      platformShape, joltPosition, JoltQuat,EMotionType::Kinematic,Layers::NON_MOVING);
+      platformShape, joltPosition, JoltQuat,EMotionType::Kinematic, NCL::Physics::Layers::MOVING);
   platformSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   platformSettings.mMassPropertiesOverride.mMass = 100.0f;
@@ -425,7 +443,7 @@ void TestGame::SpawnCables(const std::string& cableName,
   ShapeRefC sphereShape = new SphereShape(0.5f);
   BodyCreationSettings startsettings(sphereShape, RVec3(startPos.x, startPos.y, startPos.z),
                                 Quat::sIdentity(), EMotionType::Static,
-                                Layers::NON_MOVING);
+      NCL::Physics::Layers::NON_MOVING);
   startsettings.mIsSensor = true;
   Body* startbody = bodyInterface->CreateBody(startsettings);
   bodyInterface->AddBody(startbody->GetID(), EActivation::DontActivate);
@@ -433,7 +451,7 @@ void TestGame::SpawnCables(const std::string& cableName,
   // endNode physics body
   BodyCreationSettings endsettings(
       sphereShape, RVec3(endPos.x, endPos.y, endPos.z), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   endsettings.mIsSensor = true;
   Body* endbody = bodyInterface->CreateBody(endsettings);
   bodyInterface->AddBody(endbody->GetID(), EActivation::DontActivate);
@@ -471,7 +489,7 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
   RVec3 joltPosition(position.x, position.y, position.z);
 
   BodyCreationSettings poolSettings(poolShape, joltPosition, Quat::sIdentity(),
-                                    EMotionType::Static, Layers::NON_MOVING);
+                                    EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   poolSettings.mIsSensor = true; 
 
   Body* poolBody = bodyInterface->CreateBody(poolSettings);
@@ -580,7 +598,7 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
 
   EMotionType motionType =
       isStatic ? EMotionType::Static : EMotionType::Dynamic;
-  ObjectLayer layer = isStatic ? Layers::NON_MOVING : Layers::MOVING;
+  ObjectLayer layer = isStatic ? NCL::Physics::Layers::NON_MOVING : NCL::Physics::Layers::MOVING;
 
   BodyCreationSettings cubeSettings(cubeShape, joltPos, joltQuat, motionType,
                                     layer);
@@ -592,13 +610,14 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
         scale.x * scale.y * scale.z;
     cubeSettings.mGravityFactor = settings::World::ObjectGravityScale;
   }
-
+  cubeSettings.mAllowSleeping = false;
   Body* body = bodyInterface->CreateBody(cubeSettings);
   if (isStatic) {
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
   } else {
     bodyInterface->AddBody(body->GetID(), EActivation::Activate);
     bodyInterface->ActivateBody(body->GetID());
+    cubeSettings.mAllowSleeping = false;
   }
   e.addComponent<JPH::BodyID>(body->GetID());
 }
@@ -666,7 +685,7 @@ void TestGame::SpawnRandomObjects() {
     ShapeRefC cubeShape = cubeShapeResult.Get();
     BodyCreationSettings cubeSettings(cubeShape, RVec3(x, groundY, z),
                                       Quat::sIdentity(), EMotionType::Dynamic,
-                                      Layers::MOVING);
+        NCL::Physics::Layers::MOVING);
 
     cubeSettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
@@ -718,7 +737,7 @@ void TestGame::SpawnRandomObjects() {
 
     BodyCreationSettings sphereSettings(new SphereShape(radius),
                                         RVec3(x, groundY, z), Quat::sIdentity(),
-                                        EMotionType::Dynamic, Layers::MOVING);
+                                        EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
 
     sphereSettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
@@ -785,7 +804,7 @@ void TestGame::UpdateParticles(float dt) {
                             emitter.particleSize * 0.5f,
                             emitter.particleSize * 0.5f)),
           RVec3(spawnPos.x, spawnPos.y, spawnPos.z), Quat::sIdentity(),
-          EMotionType::Dynamic, Layers::MOVING);
+          EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
 
       particleSettings.mOverrideMassProperties =
           EOverrideMassProperties::CalculateInertia;
@@ -945,6 +964,12 @@ void TestGame::DrawNavigationMesh() {
 }
 
 void TestGame::UpdateGame(float dt) {
+    // ECS_INFO("Zeta Health: {}| Theta Health:{} ",zeta->GetHealth(), theta->GetHealth());
+    if (zeta->GetHealth() <= 0.0f || theta->GetHealth() <= 0.0f) {
+        ECS_INFO("bodies nums:{}",physics.GetNumBodies());
+        InitWorld();
+        return;
+    }
   //HandlePlayerInput(dt);
   damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
   HandleCharacterSwitch();
@@ -960,10 +985,10 @@ void TestGame::UpdateGame(float dt) {
   if (enemySystem) {
     enemySystem->UpdateEnemies(dt);
   }
-  UpdateCamera(dt);
 
   // Draw navigation mesh visualization
   DrawNavigationMesh();
+    UpdateCamera(dt);
 
   Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
   //Puzzle Systems
@@ -1008,11 +1033,10 @@ void TestGame::UpdateGame(float dt) {
   constexpr float fixedTimestep = 1.0f / 60.0f;
 
   const int cCollisionSteps = 1;
-  static float accumulator = 0.0f;
   accumulator += dt;
 
   while (accumulator >= fixedTimestep) {
-    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
+    physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator, &jobSystem);
     accumulator -= fixedTimestep;
   }
 
@@ -1065,7 +1089,7 @@ void TestGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
 
   BodyCreationSettings wallSettings(
       wallShapeResult.Get(), RVec3(wallCenter.x, wallCenter.y, wallCenter.z),
-      jphRot, EMotionType::Static, Layers::NON_MOVING);
+      jphRot, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* wall = bodyInterface->CreateBody(wallSettings);
 
@@ -1127,7 +1151,7 @@ void TestGame::InitLevel_1() {
 
   BodyCreationSettings floorSettings(
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* floor = bodyInterface->CreateBody(floorSettings);
 
@@ -1184,7 +1208,7 @@ void TestGame::InitLevel_1() {
   // Test Pressure Plate
   SpawnPressurePlates("TestPressurePlate", {5, 0.1f, -10}, {3, 0.2f, 3},
                       {0, 0, 0}, // position, scale, rotation
-                      1.0f, true,
+                      1.0f, false,
                       101, // weightThreshold, isRepeatable, outputSignalID
                       NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
   // Test Generator
@@ -1256,7 +1280,7 @@ void TestGame::InitLevel_2() {
 
   BodyCreationSettings floorSettings(
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* floor = bodyInterface->CreateBody(floorSettings);
 
@@ -1332,7 +1356,7 @@ void TestGame::InitLevel_2() {
               1, 0, 2.0f,true, Vector4(0, 1, 1, 1));
   //Test Pool
    SpawnPools("TestEvilPool", Vector3(12.5f, 0, -12.5f), Vector3(25, 2, 25), 20.0f,
-              {}, 0,true, NCL::Maths::Vector4(0.2f, 0.5f, 1.0f, 0.6f)); // 半透明蓝色
+              {}, 0,true, NCL::Maths::Vector4(0.2f, 0.5f, 1.0f, 0.6f)); // blue
   // Build signal maps for puzzle elements
   if (doorSystem)
     doorSystem->BuildSignalMap();
@@ -1402,7 +1426,7 @@ void TestGame::InitLevel_3() {
 
   BodyCreationSettings floorSettings(
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
-      EMotionType::Static, Layers::NON_MOVING);
+      EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
   Body* floor = bodyInterface->CreateBody(floorSettings);
 
@@ -1478,12 +1502,10 @@ void TestGame::InitLevel_3() {
           false, {101,102}, 2,   // haspower, powerIDs, signalNums
           NCL::Maths::Vector4(0.8f, 0.1f, 0.1f, 1.0f)); // color
   // Cube on a platform
-  SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {1, 1, 1}, {0, 0, 0},
+  SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {3, 3, 3}, {0, 0, 0},
             NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
             false);       // isStatic
-  SpawnCube("testCube", {-20.0f, 8, 7.5f}, {1, 1, 1}, {0, 0, 0},
-            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
-            false);    
+
   //systems signal map
   if (doorSystem)
     doorSystem->BuildSignalMap();

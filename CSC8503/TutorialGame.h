@@ -10,12 +10,11 @@
 #include "Texture.h"
 #include <Vector.h>
 
-#include <Jolt/Jolt.h>
-
 #ifdef JPH_PLATFORM_BLUE
 #include "Jolt/Core/PlatformBlue.h" 
 #endif
 
+#include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
@@ -42,7 +41,7 @@ namespace NCL::CSC8503 {
     class TutorialGame {
     public:
       TutorialGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-                   JPH::PhysicsSystem& physics);
+                   JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem);
       virtual ~TutorialGame();
 
       virtual void UpdateGame(float dt);
@@ -111,6 +110,7 @@ namespace NCL::CSC8503 {
       bool slowMotion;
 
       float forceMagnitude;
+      float accumulator = 0.0f;
 
       NCL::Rendering::Mesh capsuleMesh{};
       NCL::Rendering::Mesh cubeMesh{};
@@ -127,11 +127,9 @@ namespace NCL::CSC8503 {
       NCL::Rendering::MeshAnimation* enemyAnim = nullptr;
 
     private:
-      JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+      JPH::TempAllocatorImpl& tempAllocator;
 
-      JPH::JobSystemThreadPool jobSystem{
-          JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
-          static_cast<int>(std::thread::hardware_concurrency() - 1)};
+      JPH::JobSystemThreadPool& jobSystem;
 
       JPH::BodyInterface* bodyInterface;
 

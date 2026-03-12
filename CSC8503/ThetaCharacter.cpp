@@ -18,16 +18,13 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 
+#include "PhysicsSetup.h"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
-
-namespace Layers {
-  static constexpr ObjectLayer NON_MOVING = 0;
-  static constexpr ObjectLayer MOVING = 1;
-} // namespace Layers
 
 // ── Construction ───────────────────────────────────────────────────────────
 
@@ -57,12 +54,14 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity.addComponent<ChargeableTag>(ChargeableTag{.isCharged = false});
   entity.addComponent<components::NetworkObj>();
 
+  JPH::Ref<JPH::Shape> shape = new CapsuleShape(settings::Theta::CapsuleHalfHeight,
+	  settings::Theta::CapsuleRadius);
+
   // Create physics body — bigger, heavier capsule
   BodyCreationSettings bodySettings(
-      new CapsuleShape(settings::Theta::CapsuleHalfHeight,
-                       settings::Theta::CapsuleRadius),
+      shape,
       RVec3(position.x, settings::Theta::GroundY, position.y),
-      Quat::sIdentity(), EMotionType::Dynamic, Layers::MOVING);
+      Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   bodySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   bodySettings.mMassPropertiesOverride.mMass = mass;
