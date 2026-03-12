@@ -556,7 +556,7 @@ void TestGame::SpawnEnemies() {
         RVec3(px, py, pz),
         Quat::sIdentity(),
         EMotionType::Dynamic,
-        Layers::MOVING);
+        NCL::Physics::Layers::MOVING);
 
     enemySettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
