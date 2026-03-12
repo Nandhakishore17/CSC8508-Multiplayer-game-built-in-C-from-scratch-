@@ -77,6 +77,8 @@ namespace NCL::CSC8503 {
           if (netcode) netcode->ReturnNotifications(notifications);
       }
 
+      void ResetLevel();
+
       GameState GetNextStateRequest() const { return nextStateRequest; }
   private:
     void InitialiseAssets();

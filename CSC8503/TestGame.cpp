@@ -265,6 +265,9 @@ void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
       nextStateRequest = GameState::MainMenu;
     }
     currentState = nextStateRequest;
+
+    zetaExited = false;
+    thetaExited = false;
   } else {
     ECS_INFO("Waiting for the other player to exit...");
   }
@@ -1099,21 +1102,40 @@ void TestGame::DrawNavigationMesh() {
     }
 }
 
-void TestGame::UpdateGame(float dt) {
-    // ECS_INFO("Zeta Health: {}| Theta Health:{} ",zeta->GetHealth(), theta->GetHealth());
-    if (zeta->GetHealth() <= 0.0f || theta->GetHealth() <= 0.0f) {
+void TestGame::ResetLevel() {
+    zetaExited = false;
+    thetaExited = false;
 
-        if (zeta->GetHealth() <= 0.0f) {
-            ImVec4 zeta = ImVec4(settings::Zeta::Color.x, settings::Zeta::Color.y, settings::Zeta::Color.z,1.0f);
-            menu.AddNotification({ "Zeta died! Resetting level...",5.0f, zeta });
+    accumulator = 0.0f;
+    damageCooldown = 0.0f;
+
+    enemySystem.reset();
+    navMesh.reset();
+
+    activeCharacter = nullptr;
+    zeta.reset();
+    theta.reset();
+
+    InitWorld();
+
+    if (netcode && mode == NetworkRole::Host) {
+        netcode->SetPlayerCharacters(zeta.get(), theta.get());
+        if (zeta) zeta->SetNetcode(netcode.get());
+    }
+}
+
+void TestGame::UpdateGame(float dt) {
+    if (zeta && zeta->GetHealth() <= 0.0f || theta && theta->GetHealth() <= 0.0f) {
+        if (zeta && zeta->GetHealth() <= 0.0f) {
+            ImVec4 zetaCol = ImVec4(settings::Zeta::Color.x, settings::Zeta::Color.y, settings::Zeta::Color.z, 1.0f);
+            menu.AddNotification({ "Zeta died! Resetting level...", 5.0f, zetaCol });
         }
-        else
-        {
-            ImVec4 theta = ImVec4(settings::Theta::Color.x, settings::Theta::Color.y, settings::Theta::Color.z, 1.0f);
-            menu.AddNotification({ "Theta died! Resetting level...",5.0f, theta });
+        else {
+            ImVec4 thetaCol = ImVec4(settings::Theta::Color.x, settings::Theta::Color.y, settings::Theta::Color.z, 1.0f);
+            menu.AddNotification({ "Theta died! Resetting level...", 5.0f, thetaCol });
         }
-        ECS_INFO("bodies nums:{}",physics.GetNumBodies());
-        InitWorld();
+        ECS_INFO("bodies nums:{}", physics.GetNumBodies());
+        ResetLevel();
         return;
     }
 
@@ -1134,7 +1156,7 @@ void TestGame::UpdateGame(float dt) {
 
     switch (mode) {
     case NetworkRole::Host:
-        if ((!paused && IsNetworkValid()) || mode == NetworkRole::None) {
+        if (!paused && IsNetworkValid()) {
             if (activeCharacter) activeCharacter->HandleInput(dt);
         }
 
@@ -1174,80 +1196,44 @@ void TestGame::UpdateGame(float dt) {
         break;
     }
 
-  //HandlePlayerInput(dt);
-  
-  damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
-  
-  
-  if (activeCharacter)
-    activeCharacter->HandleInput(dt);
-  if (zeta)
-    zeta->Update(dt);
-  if (theta) {
-    theta->Update(dt);
-    theta->CheckPressurePlates();
-  }
+    damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
 
-  UpdateParticles(dt);
+    UpdateParticles(dt);
 
-  if (enemySystem) {
-    enemySystem->UpdateEnemies(dt);
-  }
+    if (enemySystem) {
+        enemySystem->UpdateEnemies(dt);
+    }
 
-  UpdateCamera(dt);
+    UpdateCamera(dt);
 
+    DrawNavigationMesh();
 
-  // Draw navigation mesh visualization
-  DrawNavigationMesh();
+    Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
 
-  Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
-  //Puzzle Systems
-  if (buttonSystem) {
-    buttonSystem->Update(dt);
-  }
-  if (generatorSystem) {
-    generatorSystem->Update(dt);
-  }
-  if (pressurePlateSystem) {
-    pressurePlateSystem->Update(dt);
-  }
-  if (platformSystem) {
-    platformSystem->Update(dt);
-  }
-  if (doorSystem) {
-    doorSystem->Update(dt);
-  }
-  if (cableSystem) {
-    cableSystem->Update(dt);
-  }
-  if (poolsSystem) {
-    poolsSystem->Update(dt);
-  }
+    // Puzzle Systems
+    if (buttonSystem) buttonSystem->Update(dt);
+    if (generatorSystem) generatorSystem->Update(dt);
+    if (pressurePlateSystem) pressurePlateSystem->Update(dt);
+    if (platformSystem) platformSystem->Update(dt);
+    if (doorSystem) doorSystem->Update(dt);
+    if (cableSystem) cableSystem->Update(dt);
+    if (poolsSystem) poolsSystem->Update(dt);
 
-  // HUD
-  const char* inputStr =
-      (activeInput == InputDevice::Gamepad) ? "Gamepad" : "Keyboard";
-  Debug::Print(std::string("Input: ") + inputStr, Vector2(5, 5), Debug::WHITE);
-  Debug::Print("WASD: Move | Space: Jump | Gamepad: LStick+A", Vector2(5, 10),
-               Debug::WHITE);
+    // HUD
+    const char* inputStr =
+        (activeInput == InputDevice::Gamepad) ? "Gamepad" : "Keyboard";
+    Debug::Print(std::string("Input: ") + inputStr, Vector2(5, 5), Debug::WHITE);
+    Debug::Print("WASD: Move | Space: Jump | Gamepad: LStick+A", Vector2(5, 10),
+                 Debug::WHITE);
 
-  if (activeCharacter->GetEntity().isValid()) {
-    auto pos = activeCharacter->GetEntity().getComponents<components::Transform>()
-                   .getLocal()
-                   .GetPosition();
-    char buf[128];
-    snprintf(buf, sizeof(buf), "Player: %.1f, %.1f, %.1f", pos.x, pos.y, pos.z);
-    Debug::Print(buf, Vector2(5, 15), Debug::YELLOW);
-  }
-
-
-
-  while (accumulator >= fixedTimestep) {
-    physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator, &jobSystem);
-    accumulator -= fixedTimestep;
-  }
-
-  NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, NetworkRole::None);
+    if (activeCharacter && activeCharacter->GetEntity().isValid()) {
+        auto pos = activeCharacter->GetEntity().getComponents<components::Transform>()
+                       .getLocal()
+                       .GetPosition();
+        char buf[128];
+        snprintf(buf, sizeof(buf), "Player: %.1f, %.1f, %.1f", pos.x, pos.y, pos.z);
+        Debug::Print(buf, Vector2(5, 15), Debug::YELLOW);
+    }
 }
 // == Spawn Wall ===============================================================
 
