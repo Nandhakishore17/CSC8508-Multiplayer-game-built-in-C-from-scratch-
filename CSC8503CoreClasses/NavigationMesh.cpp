@@ -97,14 +97,14 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 	const NavTri* end = GetTriForPosition(to);
 
 	if (!start) {
-		std::cout << "NavigationMesh::FindPath - Could not find start triangle for position ("
-			<< from.x << "," << from.y << "," << from.z << ")" << std::endl;
+		//std::cout << "NavigationMesh::FindPath - Could not find start triangle for position ("
+			//<< from.x << "," << from.y << "," << from.z << ")" << std::endl;
 		return false;
 	}
 
 	if (!end) {
-		std::cout << "NavigationMesh::FindPath - Could not find end triangle for position ("
-			<< to.x << "," << to.y << "," << to.z << ")" << std::endl;
+		//std::cout << "NavigationMesh::FindPath - Could not find end triangle for position ("
+			//<< to.x << "," << to.y << "," << to.z << ")" << std::endl;
 		return false;
 	}
 
@@ -124,8 +124,7 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 	};
 
 	auto heuristic = [](const NavTri* a, const NavTri* b) -> float {
-		// Reduce heuristic weight to make A* explore more paths
-		return Maths::Vector::Length(a->centroid - b->centroid) * 0.5f;
+		return Maths::Vector::Length(a->centroid - b->centroid) * 1.0f;
 		};
 
 	auto compare = [](const NodeData& a, const NodeData& b) {
@@ -147,9 +146,13 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 
 	std::unordered_map<const NavTri*, bool> closedSet;
 
-	while (!openSet.empty()) {
+	int nodesExplored = 0;
+	const int MAX_NODES = 1000; // Safety limit
+
+	while (!openSet.empty() && nodesExplored < MAX_NODES) {
 		NodeData current = openSet.top();
 		openSet.pop();
+		nodesExplored++;
 
 		// Skip if already processed
 		if (closedSet[current.tri]) {
@@ -190,7 +193,8 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 				outPath.PushWaypoint(waypoint);
 			}
 
-			std::cout << "NavigationMesh::FindPath - Found path with " << path.size() << " waypoints" << std::endl;
+			std::cout << "NavigationMesh::FindPath - Found path with " << path.size()
+				<< " waypoints (explored " << nodesExplored << " nodes)" << std::endl;
 			return true;
 		}
 
@@ -219,7 +223,12 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 		}
 	}
 
-	std::cout << "NavigationMesh::FindPath - No path found!" << std::endl;
+	if (nodesExplored >= MAX_NODES) {
+		std::cout << "NavigationMesh::FindPath - Search limit reached!" << std::endl;
+	}
+	else {
+		std::cout << "NavigationMesh::FindPath - No path found!" << std::endl;
+	}
 	return false;
 }
 
@@ -259,33 +268,55 @@ as it is currently ignoring height. You might find tri/plane raycasting is handy
 */
 
 const NavigationMesh::NavTri* NavigationMesh::GetTriForPosition(const Vector3& pos) const {
-	// Try with larger tolerance first for height differences
-	const float heightTolerance = 5.0f; // Allow 5 units height difference
+	// Stricter tolerances to avoid picking triangles on the other side of walls
+	const float heightTolerance = 1.0f; // allow ~1 unit height difference
+	const float baryEpsilon = 1e-4f;    // barycentric tolerance
+	const float fallbackDistThreshold = 2.0f; // only use closest triangle if very close
 
 	const NavTri* closestTri = nullptr;
 	float closestDist = FLT_MAX;
 
 	for (const NavTri& t : allTris) {
-		// Check if position is roughly at the right height
-		float heightDiff = abs(pos.y - t.centroid.y);
+		// Quick height check to avoid triangles on very different floors/sides
+		float heightDiff = fabs(pos.y - t.centroid.y);
 		if (heightDiff > heightTolerance) {
 			continue;
 		}
 
+		// Project point onto triangle plane
 		Vector3 planePoint = t.triPlane.ProjectPointOntoPlane(pos);
 
-		float ta = Maths::AreaofTri3D(allVerts[t.indices[0]], allVerts[t.indices[1]], planePoint);
-		float tb = Maths::AreaofTri3D(allVerts[t.indices[1]], allVerts[t.indices[2]], planePoint);
-		float tc = Maths::AreaofTri3D(allVerts[t.indices[2]], allVerts[t.indices[0]], planePoint);
+		// Barycentric coordinate test in triangle plane (robust 3D -> 2D test)
+		const Vector3& A = allVerts[t.indices[0]];
+		const Vector3& B = allVerts[t.indices[1]];
+		const Vector3& C = allVerts[t.indices[2]];
 
-		float areaSum = ta + tb + tc;
-		float areaDiff = abs(areaSum - t.area);
+		Vector3 v0 = B - A;
+		Vector3 v1 = C - A;
+		Vector3 v2 = planePoint - A;
 
-		if (areaDiff < 0.1f) { // Inside triangle (increased tolerance)
+		float dot00 = Maths::Vector::Dot(v0, v0);
+		float dot01 = Maths::Vector::Dot(v0, v1);
+		float dot02 = Maths::Vector::Dot(v0, v2);
+		float dot11 = Maths::Vector::Dot(v1, v1);
+		float dot12 = Maths::Vector::Dot(v1, v2);
+
+		float denom = dot00 * dot11 - dot01 * dot01;
+		if (fabs(denom) < 1e-8f) {
+			// Degenerate triangle; skip
+			continue;
+		}
+
+		float invDenom = 1.0f / denom;
+		float u = (dot11 * dot02 - dot01 * dot12) * invDenom;
+		float v = (dot00 * dot12 - dot01 * dot02) * invDenom;
+
+		if (u >= -baryEpsilon && v >= -baryEpsilon && (u + v) <= 1.0f + baryEpsilon) {
+			// Inside triangle
 			return &t;
 		}
 
-		// Track closest triangle as fallback
+		// Track closest triangle as fallback (only if reasonably close)
 		float dist = Maths::Vector::Length(pos - t.centroid);
 		if (dist < closestDist) {
 			closestDist = dist;
@@ -293,14 +324,14 @@ const NavigationMesh::NavTri* NavigationMesh::GetTriForPosition(const Vector3& p
 		}
 	}
 
-	// no exact match?, use closest triangle if it's reasonably close
-	if (closestTri && closestDist < 10.0f) {
-		std::cout << "NavMesh: Using closest triangle (dist=" << closestDist << ") for position ("
-			<< pos.x << "," << pos.y << "," << pos.z << ")" << std::endl;
+	// Use fallback only if very close
+	if (closestTri && closestDist < fallbackDistThreshold) {
+		//std::cout << "NavMesh: Using closest triangle (dist=" << closestDist << ") for position ("
+			//<< pos.x << "," << pos.y << "," << pos.z << ") - possible edge-case" << std::endl;
 		return closestTri;
 	}
 
-	std::cout << "NavMesh: No triangle found for position (" << pos.x << "," << pos.y << "," << pos.z << ")"
-		<< " - closest was " << closestDist << " units away" << std::endl;
+	//std::cout << "NavMesh: No triangle found for position (" << pos.x << "," << pos.y << "," << pos.z << ")"
+		//<< " - closest was " << closestDist << " units away" << std::endl;
 	return nullptr;
 }

@@ -321,100 +321,96 @@ void EnemySystem::PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 
             // Debug output
             if (pathFound) {
-                //std::cout << "Enemy Patrol: Found path with " << ai.currentPath.size() << " waypoints" << std::endl;
+                std::cout << "Enemy Patrol: Found path with " << ai.currentPath.size() << " waypoints" << std::endl;
             }
             else {
-                //std::cout << "Enemy Patrol: Failed to find path!" << std::endl;
+                std::cout << "Enemy Patrol: Failed to find path!" << std::endl;
             }
         }
     }
 
-    // Follow the path or move directly if no nav mesh
+    // ONLY use navmesh - no fallback
     if (navigationMesh && !ai.currentPath.empty()) {
         FollowPath(enemyHandle, ai, ai.patrolSpeed, dt);
     }
     else {
-        // Fallback: direct movement
-        Vector3 direction = ai.currentTarget - currentPos;
-        direction = NCL::Maths::Vector::Normalise(direction);
-
+        // DISABLED FALLBACK - Stop moving if no path
         auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
         JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
-        JPH::Vec3 newVel =
-            JPH::Vec3(direction.x * ai.patrolSpeed, currentVel.GetY(),
-                direction.z * ai.patrolSpeed);
+        JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
         bodyInterface.SetLinearVelocity(bodyID, newVel);
+
+        std::cout << "Enemy STOPPED - No navmesh path available!" << std::endl;
     }
 }
 
 void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
-                                float dt) {
-  auto& ecs = scene.getEcs();
+    float dt) {
+    auto& ecs = scene.getEcs();
 
-  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
-    return;
-  if (!ecs.all_of<components::Transform, JPH::BodyID>(enemyHandle))
-    return;
-  if (!ecs.all_of<components::Transform>(ai.playerHandle))
-    return;
+    if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
+        return;
+    if (!ecs.all_of<components::Transform, JPH::BodyID>(enemyHandle))
+        return;
+    if (!ecs.all_of<components::Transform>(ai.playerHandle))
+        return;
 
-  auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
-  auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+    auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+    auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
 
-  Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
-  Vector3 playerPos = playerTransform.getLocal().GetPosition();
+    Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+    Vector3 playerPos = playerTransform.getLocal().GetPosition();
 
-  // Check line of sight
-  bool canSeeNow = CanSeePlayer(enemyHandle, ai);
-  
-  if (canSeeNow) {
-    // Can see player, reset timer and update last known position
-    ai.hasLineOfSight = true;
-    ai.lostSightTimer = 0.0f;
-    ai.lastKnownPlayerPosition = playerPos;
-  } else {
-    // Lost sight, start/increment timer
-    ai.hasLineOfSight = false;
-    ai.lostSightTimer += dt;
-  }
+    // Check line of sight
+    bool canSeeNow = CanSeePlayer(enemyHandle, ai);
 
-  // Pathfinding - recalculate path periodically
-  ai.pathRecalculateTimer += dt;
+    if (canSeeNow) {
+        // Can see player, reset timer and update last known position
+        ai.hasLineOfSight = true;
+        ai.lostSightTimer = 0.0f;
+        ai.lastKnownPlayerPosition = playerPos;
+    }
+    else {
+        // Lost sight, start/increment timer
+        ai.hasLineOfSight = false;
+        ai.lostSightTimer += dt;
+    }
 
-  Vector3 targetPos = ai.hasLineOfSight ? playerPos : ai.lastKnownPlayerPosition;
+    // Pathfinding - recalculate path periodically
+    ai.pathRecalculateTimer += dt;
 
-  if (navigationMesh &&
-      (ai.currentPath.empty() ||
-          ai.pathRecalculateTimer >= ai.pathRecalculateInterval)) {
+    Vector3 targetPos = ai.hasLineOfSight ? playerPos : ai.lastKnownPlayerPosition;
 
-      bool pathFound = FindPath(enemyPos, targetPos, ai.currentPath);
-      ai.currentPathIndex = 0;
-      ai.pathRecalculateTimer = 0.0f;
+    if (navigationMesh &&
+        (ai.currentPath.empty() ||
+            ai.pathRecalculateTimer >= ai.pathRecalculateInterval)) {
 
-      // Debug output
-      if (pathFound) {
-          //std::cout << "Enemy Chase: Recalculated path with " << ai.currentPath.size() << " waypoints" << std::endl;
-      }
-      else {
-          //std::cout << "Enemy Chase: Failed to find path to player!" << std::endl;
-      }
-  }
+        bool pathFound = FindPath(enemyPos, targetPos, ai.currentPath);
+        ai.currentPathIndex = 0;
+        ai.pathRecalculateTimer = 0.0f;
 
-  // Follow the path or move directly if no nav mesh
-  if (navigationMesh && !ai.currentPath.empty()) {
-      FollowPath(enemyHandle, ai, ai.chaseSpeed, dt);
-  }
-  else {
-      // Fallback: direct movement
-      Vector3 direction = targetPos - enemyPos;
-      direction = NCL::Maths::Vector::Normalise(direction);
+        // Debug output
+        if (pathFound) {
+            std::cout << "Enemy Chase: Recalculated path with " << ai.currentPath.size() << " waypoints" << std::endl;
+        }
+        else {
+            std::cout << "Enemy Chase: Failed to find path to player!" << std::endl;
+        }
+    }
 
-      auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
-      JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
-      JPH::Vec3 newVel = JPH::Vec3(direction.x * ai.chaseSpeed, currentVel.GetY(),
-          direction.z * ai.chaseSpeed);
-      bodyInterface.SetLinearVelocity(bodyID, newVel);
-  }
+    // ONLY use navmesh - no fallback
+    if (navigationMesh && !ai.currentPath.empty()) {
+        FollowPath(enemyHandle, ai, ai.chaseSpeed, dt);
+    }
+    else {
+        // DISABLED FALLBACK - Stop moving if no path
+        auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
+        JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
+        JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
+        bodyInterface.SetLinearVelocity(bodyID, newVel);
+
+        std::cout << "Enemy STOPPED - No navmesh path to player!" << std::endl;
+    }
 }
 
 void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
@@ -462,6 +458,8 @@ bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
         while (navPath.PopWaypoint(waypoint)) {
             outPath.push_back(waypoint);
         }
+
+        std::reverse(outPath.begin(), outPath.end());
 
         //std::cout << "Path has " << outPath.size() << " waypoints" << std::endl;
         return !outPath.empty();
