@@ -116,6 +116,10 @@ GameServerWrapper::GameServerWrapper(std::string name) {
 	dcPacketReceiver = std::make_unique<DCPacketReceiver>();
 	server->RegisterPacketHandler(BasicNetworkMessages::Client_State, clientPacketReceiver.get());
 	server->RegisterPacketHandler(BasicNetworkMessages::Player_Disconnected, dcPacketReceiver.get());
+	server->SetDisconnectCallback([this](int peerID) {
+		peerDisconnected = true;
+	});
+	
 	highestPacketID = 0;
 	highestAck.assign(2, 0);
 }
@@ -147,7 +151,13 @@ void GameServerWrapper::ServerDisconnect() {
 }
 
 bool GameServerWrapper::HasPlayerDisconnected() {
-	if (dcPacketReceiver && dcPacketReceiver->GetReceivedDC()) {
+	if (peerDisconnected) {
+		NET_DEBUG("SERVER: PLAYER HAS DISCONNECTED.");
+		peerDisconnected = false;
+		return true;
+	}
+	if (dcPacketReceiver && dcPacketReceiver->GetReceivedDC()) { //backup
+		NET_DEBUG("SERVER: PLAYER HAS DISCONNECTED.");
 		return true;
 	}
 	return false;
@@ -566,46 +576,10 @@ bool NetCodeSession::IsConnected() const {
 }
 
 void NetCodeSession::CloseNetworking() {
+	Gclient.ClientDisconnect();
 	if (runningServer) {
 		Gserver->ServerDisconnect();
 	}
-	Gclient.ClientDisconnect();
-
-}
-
-void NetCodeSession::RenderNotifications(float dt) { //todo move this into main menu so that we can have other notifications.
-	//for (auto& n : notifications) {
-	//	n.timeRemaining -= dt;
-	//}
-
-	//std::erase_if(notifications, [](const Notification*& n) { return n->timeRemaining <= 0.0f; });
-
-	//if (notifications.empty()) { return; }
-
-	//const float padding = 10.0f;
-	//ImVec2 viewportSize = ImGui::GetMainViewport()->Size();
-	//float yOffset = padding;
-
-	//for (size_t i = 0; i < notifications.size(); ++i) {
-	//	auto& n = notifications[i];
-	//	float alpha = std::min(n.timeRemaining, 1.0f); // fade out in last second
-
-	//	ImGui::SetNextWindowPos(ImVec2(viewportSize.x - padding, yOffset), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
-	//	ImGui::SetNextWindowBgAlpha(0.75f * alpha);
-
-	//	std::string windowName = "##notification_" + std::to_string(i);
-	//	ImGui::Begin(windowName.c_str(), nullptr,
-	//		ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-	//		ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
-	//		ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove);
-
-	//	ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, alpha));
-	//	ImGui::TextUnformatted(n.message.c_str());
-	//	ImGui::PopStyleColor();
-
-	//	yOffset += ImGui::GetWindowHeight() + 4.0f;
-	//	ImGui::End();
-	//}
 }
 
 void NetCodeSession::Update(float dt, InputTracker inputList) {
@@ -613,7 +587,7 @@ void NetCodeSession::Update(float dt, InputTracker inputList) {
 		Gserver->Update();
 
 		if (Gserver->HasPlayerDisconnected()) {
-			notifications.push_back({ "Player has disconnected.", 5.0f });
+			localNotifications.push_back({ "Player has disconnected.", 5.0f });
 			NET_DEBUG("SERVER: Player Disconnect.");
 		}
 
@@ -633,4 +607,12 @@ void NetCodeSession::Update(float dt, InputTracker inputList) {
 	if (!runningServer) {
 		UpdateAsClient(dt, inputList);
 	}
+}
+
+void NetCodeSession::ReturnNotifications(std::vector<NCL::CSC8503::Notification>& notifications) {
+	if (localNotifications.empty()) {
+		return;
+	}
+	notifications.insert(std::end(notifications),std::begin(localNotifications), std::end(localNotifications));
+	localNotifications.clear();
 }

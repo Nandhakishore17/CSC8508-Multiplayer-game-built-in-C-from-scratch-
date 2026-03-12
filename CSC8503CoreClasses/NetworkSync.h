@@ -12,6 +12,7 @@
 #include "GameClient.h"
 #include "scene.hpp"
 #include "../loggers/net-logger.hpp"
+#include "Notification.h"
 
 #include <Jolt/Jolt.h>
 
@@ -269,10 +270,15 @@ public:
 	void ReceivePacket(int type, GamePacket* payload, int source) {
 		if (type == Player_Disconnected) {
 			receivedDC = true;
+			NET_DEBUG("CLIENT: Disconnect detected.");
 		}
 	}
 
-	bool GetReceivedDC() { return receivedDC; }
+	bool GetReceivedDC() { 
+		bool returnDC = receivedDC;
+		receivedDC = false;
+		return returnDC; 
+	}
 
 protected:
 	bool receivedDC = false;
@@ -350,6 +356,8 @@ protected:
 	std::unique_ptr<DCPacketReceiver> dcPacketReceiver;
 	int highestPacketID;
 	vector<int> highestAck; // 0 - client 1, 1 - client 2
+
+	bool peerDisconnected = false;
 };
 
 class NetworkSync {
@@ -407,7 +415,7 @@ public:
 		clientCharacter = clientChar;
 	}
 
-	void RenderNotifications(float dt);
+	void ReturnNotifications(std::vector<NCL::CSC8503::Notification>& notifications);
 
 	void Update(float dt, InputTracker inputList);
 protected:
@@ -432,5 +440,5 @@ protected:
 	float snapshotTimer = 0.0f;
 	float snapshotInterval = 0.05f;
 
-	std::vector<Notification> notifications;
+	std::vector<NCL::CSC8503::Notification> localNotifications;
 };
