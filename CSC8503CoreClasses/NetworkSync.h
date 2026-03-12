@@ -309,7 +309,7 @@ public:
 		wrldReceiver->SetEntityCreatedCallback(std::move(cb));
 	}
 
-	SpawnPacketReceiver* accessSpawn() { return spwnReceiver; }
+	std::shared_ptr<SpawnPacketReceiver> accessSpawn() { return spwnReceiver; }
 
 	const NCL::CSC8503::GameClient& GetClient() const { return client; }
 protected:
@@ -317,11 +317,11 @@ protected:
 	NCL::CSC8503::GameClient client;
 	int clientID;
 
-	FullPacketReceiver* fullPcktReceiver;
-	ShutdownPacketReceiver* shutdownReceiver;
-	WorldDataReceiver* wrldReceiver;
-	SpawnPacketReceiver* spwnReceiver;
-	DestroyPacketReceiver* dstryReceiver;
+	std::unique_ptr<FullPacketReceiver> fullPcktReceiver;
+	std::unique_ptr<ShutdownPacketReceiver> shutdownReceiver;
+	std::unique_ptr<WorldDataReceiver> wrldReceiver;
+	std::shared_ptr<SpawnPacketReceiver> spwnReceiver;
+	std::unique_ptr<DestroyPacketReceiver> dstryReceiver;
 
 	NCL::Scene& scene;
 	int latestPacketID;

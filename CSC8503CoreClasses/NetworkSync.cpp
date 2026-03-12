@@ -38,19 +38,20 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 	: port(NetworkBase::GetDefaultPort()),
 	client(),
 	clientID(clientID),
-	fullPcktReceiver(new FullPacketReceiver(name, scene)),
-	shutdownReceiver(new ShutdownPacketReceiver(name)),
-	scene(scene),
-	wrldReceiver(new WorldDataReceiver(scene)),
-	spwnReceiver(new SpawnPacketReceiver(scene)),
-	dstryReceiver(new DestroyPacketReceiver(scene))
+	scene(scene)
 {
-	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
-	client.RegisterPacketHandler(Delta_State, fullPcktReceiver);
-	client.RegisterPacketHandler(Shutdown, shutdownReceiver);
-	client.RegisterPacketHandler(Hello, wrldReceiver);
-	client.RegisterPacketHandler(Spawn_Object, spwnReceiver);
-	client.RegisterPacketHandler(Destroy_Object, dstryReceiver);
+	fullPcktReceiver = std::make_unique<FullPacketReceiver>(name,scene);
+	shutdownReceiver = std::make_unique<ShutdownPacketReceiver>(name);
+	wrldReceiver = std::make_unique<WorldDataReceiver>(scene);
+	spwnReceiver = std::make_shared<SpawnPacketReceiver>(scene);
+	dstryReceiver = std::make_unique<DestroyPacketReceiver>(scene);
+
+	client.RegisterPacketHandler(Full_State, fullPcktReceiver.get());
+	client.RegisterPacketHandler(Delta_State, fullPcktReceiver.get());
+	client.RegisterPacketHandler(Shutdown, shutdownReceiver.get());
+	client.RegisterPacketHandler(Hello, wrldReceiver.get());
+	client.RegisterPacketHandler(Spawn_Object, spwnReceiver.get());
+	client.RegisterPacketHandler(Destroy_Object, dstryReceiver.get());
 	latestPacketID = 0;
 }
 
