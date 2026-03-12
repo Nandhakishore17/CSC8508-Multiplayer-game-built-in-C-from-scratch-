@@ -1343,7 +1343,11 @@ void TestGame::InitLevel_2() {
   if (poolsSystem)
     poolsSystem->BuildSignalMap();
   //SpawnRandomObjects();
-  //SpawnEnemies();
+
+  navMesh = std::make_unique<NavigationMesh>("NavMesh2", Vector3(-48.0f, -1.36f, 30.0f));
+  navMesh->PrintDebugInfo();
+
+  SpawnEnemies();
 }
 
 void TestGame::InitLevel_3() {
@@ -1485,4 +1489,9 @@ void TestGame::InitLevel_3() {
     doorSystem->BuildSignalMap();
   if (platformSystem)
     platformSystem->BuildSignalMap();
+
+  navMesh = std::make_unique<NavigationMesh>("NavMesh3", Vector3(-48.0f, -1.36f, 30.0f));
+  navMesh->PrintDebugInfo();
+
+  SpawnEnemies();
 }
