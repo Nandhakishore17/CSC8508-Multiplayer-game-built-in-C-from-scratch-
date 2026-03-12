@@ -127,15 +127,19 @@ void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
   if (zetaExited && thetaExited) {
     if (currentState == GameState::TestLevel1) {
       nextStateRequest = GameState::TestLevel2;
+
     } else if (currentState == GameState::TestLevel2) {
       nextStateRequest = GameState::TestLevel3;
     } else if (currentState == GameState::TestLevel3) {
       nextStateRequest = GameState::MainMenu;
     }
-  }
-  else {
+    currentState = nextStateRequest;
+  } else {
     ECS_INFO("Waiting for the other player to exit...");
   }
+  ECS_INFO("Current State: {}, Next State Request: {}", (int)currentState, (int)nextStateRequest);
+ 
+
 }
 
 TestGame::~TestGame() {
@@ -159,7 +163,10 @@ void TestGame::InitialiseAssets() {
   InitWorld();
 }
 
-void TestGame::InitWorld() { 
+void TestGame::InitWorld() {
+   
+    
+	ECS_INFO("Initializing world for state: {}", (int)currentState);
     switch (currentState) {
         case GameState::TestLevel1:
         InitLevel_1();
@@ -379,7 +386,7 @@ void TestGame::SpawnPlatforms(const std::string& platformName,
   Quat JoltQuat(nclQuat.x, nclQuat.y, nclQuat.z, nclQuat.w);
   RVec3 joltPosition(position.x, position.y + scale.y * 0.5f, position.z);
   BodyCreationSettings platformSettings(
-      platformShape, joltPosition, JoltQuat,EMotionType::Kinematic, NCL::Physics::Layers::NON_MOVING);
+      platformShape, joltPosition, JoltQuat,EMotionType::Kinematic, NCL::Physics::Layers::MOVING);
   platformSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   platformSettings.mMassPropertiesOverride.mMass = 100.0f;
@@ -865,6 +872,12 @@ void TestGame::UpdateCamera(float dt) {
 }
 
 void TestGame::UpdateGame(float dt) {
+    // ECS_INFO("Zeta Health: {}| Theta Health:{} ",zeta->GetHealth(), theta->GetHealth());
+    if (zeta->GetHealth() <= 0.0f || theta->GetHealth() <= 0.0f) {
+        ECS_INFO("bodies nums:{}",physics.GetNumBodies());
+        InitWorld();
+        return;
+    }
   //HandlePlayerInput(dt);
   damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
   HandleCharacterSwitch();
@@ -880,8 +893,8 @@ void TestGame::UpdateGame(float dt) {
   if (enemySystem) {
     enemySystem->UpdateEnemies(dt);
   }
-  UpdateCamera(dt);
 
+    UpdateCamera(dt);
 
   Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
   //Puzzle Systems
@@ -1245,7 +1258,7 @@ void TestGame::InitLevel_2() {
               1, 0, 2.0f,true, Vector4(0, 1, 1, 1));
   //Test Pool
    SpawnPools("TestEvilPool", Vector3(12.5f, 0, -12.5f), Vector3(25, 2, 25), 20.0f,
-              {}, 0,true, NCL::Maths::Vector4(0.2f, 0.5f, 1.0f, 0.6f)); // 半透明蓝色
+              {}, 0,true, NCL::Maths::Vector4(0.2f, 0.5f, 1.0f, 0.6f)); // blue
   // Build signal maps for puzzle elements
   if (doorSystem)
     doorSystem->BuildSignalMap();
