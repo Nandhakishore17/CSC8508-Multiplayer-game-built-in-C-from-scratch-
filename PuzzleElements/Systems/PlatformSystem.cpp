@@ -54,6 +54,8 @@ void PlatformSystem::OnSignal(const PuzzleSignalEvent& e) {
 
 void PlatformSystem::Update(float dt) {
 
+	const float maxDt = 0.1f;
+	float safeDt = std::min(dt, maxDt);
   auto view = registry.view<PlatformComponent, NeedsUpdateTag,Transform,JPH::BodyID>();
     view.each([&](auto entity, PlatformComponent& p,NeedsUpdateTag& needs, Transform& transform,JPH::BodyID& bodyID) {
 
@@ -78,7 +80,9 @@ void PlatformSystem::Update(float dt) {
     // movement logic
     if (p.state == PlatformState::Active) {
       Vector3 oldPos = p.currentPosition;
-
+      if (std::isnan(p.currentPosition.x)) {
+          p.currentPosition = transform.getLocal().GetPosition();
+      }
       if (p.mode == PlatformMovementMode::FixedTrack) {
 
         if (p.waypoints.size() < 2)
@@ -93,7 +97,7 @@ void PlatformSystem::Update(float dt) {
         if (distance > 0.0001f) {
           dir = NCL::Maths::Vector::Normalise(dir);
 
-          float moveStep = p.speed * dt;
+          float moveStep = p.speed * safeDt;
 
           if (moveStep >= distance) {
             p.currentPosition = target;
@@ -142,19 +146,21 @@ void PlatformSystem::Update(float dt) {
         if (len > 0.001f) {
           NCL::Maths::Vector3 dir =
               NCL::Maths::Vector::Normalise(p.inputVelocity);
-          p.currentPosition += dir * (p.speed * dt);
+          p.currentPosition += dir * (p.speed * safeDt);
         }
       }
-      if (Vector::Length(p.currentPosition - oldPos) > 0.0001f) {
+      float distSq = NCL::Maths::Vector::LengthSquared(p.currentPosition - oldPos);
+	  ECS_INFO("speed: {}, dt: {}, distSq: {}", p.speed, safeDt, distSq);
+      if (distSq > 0.000001f && distSq < 1000000.0f) {
         // update ECS Transform position
         transform.getLocalMut().SetPosition(p.currentPosition);
 
         // update Jolt Body position
-        bodyInterface.MoveKinematic(
+        bodyInterface.SetPositionAndRotation(
             bodyID,
-            JPH::RVec3(p.currentPosition.x, p.currentPosition.y,p.currentPosition.z),
+            JPH::RVec3(p.currentPosition.x, p.currentPosition.y, p.currentPosition.z),
             JPH::Quat::sIdentity(),
-            dt 
+            JPH::EActivation::Activate
         );
       }
     }

@@ -61,8 +61,8 @@ namespace {
 // == Construction / Destruction ===============================================
 
 ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics, MainMenu& menuRef)
-    : scene(scene), renderer(inRenderer), physics(inPhysics), menu(menuRef) {
+                   PhysicsSystem& inPhysics, MainMenu& menuRef, JPH::TempAllocatorImpl& inTempAllocator, JPH::JobSystemThreadPool& inJobSystem)
+    : scene(scene), renderer(inRenderer), physics(inPhysics), menu(menuRef), tempAllocator(inTempAllocator), jobSystem(inJobSystem) {
 
     srand(static_cast<unsigned>(time(nullptr)));
     this->mode = menuRef.GetNetworkRole(); // Initialize mode from 

@@ -3,6 +3,7 @@
 #include "GameClient.h"
 #include <iostream>
 #include "PhysicsSetup.h"
+#include <thread>
 
 #ifdef _PS5
 #include "AGCRenderer.h"
@@ -66,6 +67,15 @@ int main() {
   NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
   JPH::PhysicsSystem* joltPhysics = NCL::Physics::CreatePhysicsSystem(
       {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
+  JPH::TempAllocatorImpl tempAllocator{ 10 * 1024 * 1024 };
+
+  unsigned hw = std::thread::hardware_concurrency();
+
+  int workerCount = (hw <= 1) ? 0 : static_cast<int>(hw - 1);
+
+  JPH::JobSystemThreadPool jobSystem{
+      JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+	  workerCount};
 
   NetworkBase::Initialise();
 
@@ -133,6 +143,7 @@ int main() {
 
     auto state = menu.GetState();
 
+
     if (menu.ShouldExit()) {
       break;
     }
@@ -174,7 +185,7 @@ int main() {
 
     // Re-read state after potential toggle
     state = menu.GetState();
-
+    
     if (state == GameState::MainMenu) {
       // Destroy game instances when returning to menu
       game.reset();
@@ -258,7 +269,7 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem);
       }
       testGame->UpdateGame(dt);
 
@@ -267,7 +278,7 @@ int main() {
               lobbySession.reset();
                 game.reset();
                 testGame.reset();
-                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu);
+                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu, tempAllocator, jobSystem);
 
                 if (!zetaGame->IsNetworkValid()) {
                         zetaGame.reset(); 
@@ -293,7 +304,7 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics,state);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem,state);
       }
       testGame->UpdateGame(dt);
     } else {
@@ -301,7 +312,7 @@ int main() {
         testGame.reset();
         zetaGame.reset();
         game = std::make_unique<TutorialGame>(scene, rendererInterface,
-                                              *joltPhysics);
+                                              *joltPhysics, tempAllocator, jobSystem);
       }
       game->UpdateGame(dt);
     }
@@ -309,6 +320,19 @@ int main() {
     menu.RenderNotifications(dt);
     Debug::UpdateRenderables(dt);
     renderer.Render();
+    Debug::UpdateRenderables(dt);
+    if (testGame && testGame->GetNextStateRequest() != GameState::Playing) {
+      GameState next = testGame->GetNextStateRequest();
+      menu.SetState(next);
+      testGame.reset();
+      if (next == GameState::TestLevel1) {
+        ECS_INFO("Transitioning to Test Level 1");
+      } else if (next == GameState::TestLevel2) {
+        ECS_INFO("Transitioning to Test Level 2");
+      } else if (next == GameState::TestLevel3) {
+        ECS_INFO("Transitioning to Test Level 3");
+      }
+    }
   }
 
   NetworkBase::Destroy();

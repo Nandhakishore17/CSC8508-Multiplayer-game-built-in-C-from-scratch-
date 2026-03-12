@@ -2,6 +2,7 @@
 #include "PlayerCharacter.h"
 #include "ZetaCharacter.h"
 #include "ThetaCharacter.h"
+#include "NavigationMesh.h"
 
 #include "components/camera.hpp"
 #include "components/color.hpp"
@@ -97,8 +98,8 @@ namespace {
 } // namespace
 
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics, GameState state)
-    : scene(scene), renderer(inRenderer), physics(inPhysics), currentState(state) {
+                   PhysicsSystem& inPhysics, JPH::TempAllocatorImpl& inTempAllocator, JPH::JobSystemThreadPool& inJobSystem, GameState state)
+    : scene(scene), renderer(inRenderer), physics(inPhysics), tempAllocator(inTempAllocator), jobSystem(inJobSystem), currentState(state) {
   srand(static_cast<unsigned>(time(nullptr)));
 
   auto& joltBodyInterface = physics.GetBodyInterface();
@@ -110,9 +111,36 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
   generatorSystem = std::make_unique<systems::GeneratorSystem>(scene.getEcs(), dispatcher);
   cableSystem = std::make_unique<systems::CableSystem>(scene.getEcs(), dispatcher,joltBodyInterface);
   poolsSystem = std::make_unique<systems::PoolsSystem>( scene.getEcs(), dispatcher, joltBodyInterface);
-
+  dispatcher.sink<Events::LevelCompleteEvent>().connect<&TestGame::OnLevelComplete>(*this);
   InitialiseAssets();
   renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
+}
+
+void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
+  if (e.playerIndex == 0) {
+    zetaExited = true;
+    ECS_INFO("Zeta has reached the exit!");
+  } else if (e.playerIndex == 1) {
+    thetaExited = true;
+    ECS_INFO("Theta has reached the exit!");
+  }
+
+  if (zetaExited && thetaExited) {
+    if (currentState == GameState::TestLevel1) {
+      nextStateRequest = GameState::TestLevel2;
+
+    } else if (currentState == GameState::TestLevel2) {
+      nextStateRequest = GameState::TestLevel3;
+    } else if (currentState == GameState::TestLevel3) {
+      nextStateRequest = GameState::MainMenu;
+    }
+    currentState = nextStateRequest;
+  } else {
+    ECS_INFO("Waiting for the other player to exit...");
+  }
+  ECS_INFO("Current State: {}, Next State Request: {}", (int)currentState, (int)nextStateRequest);
+ 
+
 }
 
 TestGame::~TestGame() {
@@ -136,7 +164,10 @@ void TestGame::InitialiseAssets() {
   InitWorld();
 }
 
-void TestGame::InitWorld() { 
+void TestGame::InitWorld() {
+   
+    
+	ECS_INFO("Initializing world for state: {}", (int)currentState);
     switch (currentState) {
         case GameState::TestLevel1:
         InitLevel_1();
@@ -356,7 +387,7 @@ void TestGame::SpawnPlatforms(const std::string& platformName,
   Quat JoltQuat(nclQuat.x, nclQuat.y, nclQuat.z, nclQuat.w);
   RVec3 joltPosition(position.x, position.y + scale.y * 0.5f, position.z);
   BodyCreationSettings platformSettings(
-      platformShape, joltPosition, JoltQuat,EMotionType::Kinematic, NCL::Physics::Layers::NON_MOVING);
+      platformShape, joltPosition, JoltQuat,EMotionType::Kinematic, NCL::Physics::Layers::MOVING);
   platformSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
   platformSettings.mMassPropertiesOverride.mMass = 100.0f;
@@ -472,22 +503,42 @@ void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
 
 void TestGame::SpawnEnemies() {
   // Initialize enemy system
-  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics);
+  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics, navMesh.get());
 
   constexpr int NUM_ENEMIES = 3;
   constexpr float FLOOR_HALF = settings::World::FloorHalfX * 0.8f;
 
+  std::vector<std::pair<Vector3, Vector3>> patrolZones = {
+      {{-15.0f, 1.0f, -15.0f}, {-5.0f, 1.0f, -5.0f}},   // Southwest zone
+      {{5.0f, 1.0f, -15.0f}, {15.0f, 1.0f, -5.0f}},     // Southeast zone
+      {{-15.0f, 1.0f, 5.0f}, {-5.0f, 1.0f, 15.0f}},     // Northwest zone
+      {{5.0f, 1.0f, 5.0f}, {15.0f, 1.0f, 15.0f}},       // Northeast zone
+  };
+
   for (int i = 0; i < NUM_ENEMIES; ++i) {
-    // Random spawn position
-    float x = RandF(-FLOOR_HALF, FLOOR_HALF);
-    float z = RandF(-FLOOR_HALF, FLOOR_HALF);
-    float y = 1.0f;
-    Vector3 spawnPos(x, y, z);
+      // Pick a random patrol zone
+      int zoneIndex = rand() % patrolZones.size();
+      auto& zone = patrolZones[zoneIndex];
 
-    // Random patrol points around spawn
-    Vector3 patrolA(x - RandF(5, 10), y, z - RandF(5, 10));
-    Vector3 patrolB(x + RandF(5, 10), y, z + RandF(5, 10));
+      // Spawn in the middle of the zone
+      Vector3 spawnPos(
+          (zone.first.x + zone.second.x) / 2.0f,
+          1.0f,
+          (zone.first.z + zone.second.z) / 2.0f
+      );
 
+      // Patrol points within the same zone
+      Vector3 patrolA(
+          RandF(zone.first.x, zone.second.x),
+          1.0f,
+          RandF(zone.first.z, zone.second.z)
+      );
+
+      Vector3 patrolB(
+          RandF(zone.first.x, zone.second.x),
+          1.0f,
+          RandF(zone.first.z, zone.second.z)
+      );
     // Spawn enemy through the system
     auto enemy = enemySystem->SpawnEnemy(spawnPos, patrolA, patrolB,
                                          activeCharacter->GetEntity().getHandle());
@@ -495,12 +546,17 @@ void TestGame::SpawnEnemies() {
     // Add mesh
     enemy.addComponent<Rendering::Mesh>(capsuleMesh);
 
-    // Create physics body
-	JPH::Ref<JPH::Shape> enemyShape = new CapsuleShape(0.4f, 0.75f);
+    float px = spawnPos.x;
+    float py = spawnPos.y;
+    float pz = spawnPos.z;
 
-    BodyCreationSettings enemySettings(enemyShape,
-                                       RVec3(x, y, z), Quat::sIdentity(),
-                                       EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
+    // Create physics body
+    BodyCreationSettings enemySettings(
+        new CapsuleShape(0.4f, 0.75f),
+        RVec3(px, py, pz),
+        Quat::sIdentity(),
+        EMotionType::Dynamic,
+        Layers::MOVING);
 
     enemySettings.mOverrideMassProperties =
         EOverrideMassProperties::CalculateInertia;
@@ -554,13 +610,14 @@ void TestGame::SpawnCube(const std::string& name, const Vector3& position,
         scale.x * scale.y * scale.z;
     cubeSettings.mGravityFactor = settings::World::ObjectGravityScale;
   }
-
+  cubeSettings.mAllowSleeping = false;
   Body* body = bodyInterface->CreateBody(cubeSettings);
   if (isStatic) {
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
   } else {
     bodyInterface->AddBody(body->GetID(), EActivation::Activate);
     bodyInterface->ActivateBody(body->GetID());
+    cubeSettings.mAllowSleeping = false;
   }
   e.addComponent<JPH::BodyID>(body->GetID());
 }
@@ -840,7 +897,79 @@ void TestGame::UpdateCamera(float dt) {
                                        settings::World::CameraFollowPitch));
 }
 
+void TestGame::DrawNavigationMesh() {
+    if (!navMesh) return;
+
+    const auto& triangles = navMesh->GetAllTris();
+    const auto& vertices = navMesh->GetAllVerts();
+
+    float yOffset = 0.15f;
+
+    bool drawEdges = false;          // Triangle edges
+    bool drawCentroids = true;      // Centroid markers
+    bool drawNeighbors = false;     // Neighbor connections (can be cluttered)
+    bool drawVertices = true;      // Vertex markers (can be cluttered)
+
+    for (const auto& tri : triangles) {
+        Vector3 v0 = vertices[tri.indices[0]];
+        Vector3 v1 = vertices[tri.indices[1]];
+        Vector3 v2 = vertices[tri.indices[2]];
+
+        v0.y += yOffset;
+        v1.y += yOffset;
+        v2.y += yOffset;
+
+        if (drawEdges) {
+            Debug::DrawLine(v0, v1, Debug::GREEN);
+            Debug::DrawLine(v1, v2, Debug::GREEN);
+            Debug::DrawLine(v2, v0, Debug::GREEN);
+        }
+
+        if (drawCentroids) {
+            Vector3 centroid = tri.centroid;
+            centroid.y += yOffset;
+
+            float crossSize = 0.3f;
+            Debug::DrawLine(centroid + Vector3(-crossSize, 0, 0),
+                centroid + Vector3(crossSize, 0, 0), Debug::YELLOW);
+            Debug::DrawLine(centroid + Vector3(0, 0, -crossSize),
+                centroid + Vector3(0, 0, crossSize), Debug::YELLOW);
+        }
+
+        if (drawNeighbors) {
+            Vector3 centroid = tri.centroid;
+            centroid.y += yOffset;
+
+            for (int i = 0; i < 3; ++i) {
+                if (tri.neighbours[i] != nullptr) {
+                    Vector3 neighborCentroid = tri.neighbours[i]->centroid;
+                    neighborCentroid.y += yOffset;
+                    Debug::DrawLine(centroid, neighborCentroid, Debug::CYAN);
+                }
+            }
+        }
+    }
+
+    if (drawVertices) {
+        for (const auto& vert : vertices) {
+            Vector3 v = vert;
+            v.y += yOffset;
+
+            float size = 0.15f;
+            Debug::DrawLine(v + Vector3(-size, 0, 0), v + Vector3(size, 0, 0), Debug::MAGENTA);
+            Debug::DrawLine(v + Vector3(0, -size, 0), v + Vector3(0, size, 0), Debug::MAGENTA);
+            Debug::DrawLine(v + Vector3(0, 0, -size), v + Vector3(0, 0, size), Debug::MAGENTA);
+        }
+    }
+}
+
 void TestGame::UpdateGame(float dt) {
+    // ECS_INFO("Zeta Health: {}| Theta Health:{} ",zeta->GetHealth(), theta->GetHealth());
+    if (zeta->GetHealth() <= 0.0f || theta->GetHealth() <= 0.0f) {
+        ECS_INFO("bodies nums:{}",physics.GetNumBodies());
+        InitWorld();
+        return;
+    }
   //HandlePlayerInput(dt);
   damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
   HandleCharacterSwitch();
@@ -856,8 +985,10 @@ void TestGame::UpdateGame(float dt) {
   if (enemySystem) {
     enemySystem->UpdateEnemies(dt);
   }
-  UpdateCamera(dt);
 
+  // Draw navigation mesh visualization
+  DrawNavigationMesh();
+    UpdateCamera(dt);
 
   Debug::DrawLine(Vector3(0, 0, 0), Vector3(0, 20, 0), Debug::RED);
   //Puzzle Systems
@@ -1077,7 +1208,7 @@ void TestGame::InitLevel_1() {
   // Test Pressure Plate
   SpawnPressurePlates("TestPressurePlate", {5, 0.1f, -10}, {3, 0.2f, 3},
                       {0, 0, 0}, // position, scale, rotation
-                      1.0f, true,
+                      1.0f, false,
                       101, // weightThreshold, isRepeatable, outputSignalID
                       NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
   // Test Generator
@@ -1088,6 +1219,10 @@ void TestGame::InitLevel_1() {
   // Build signal maps for puzzle elements
   if (doorSystem)
     doorSystem->BuildSignalMap();
+
+  // Load navigation mesh
+  navMesh = std::make_unique<NavigationMesh>("NavMesh1", Vector3(-48.0f, -1.36f, 30.0f));
+  navMesh->PrintDebugInfo();
 
   //SpawnRandomObjects();
   SpawnEnemies();
@@ -1221,7 +1356,7 @@ void TestGame::InitLevel_2() {
               1, 0, 2.0f,true, Vector4(0, 1, 1, 1));
   //Test Pool
    SpawnPools("TestEvilPool", Vector3(12.5f, 0, -12.5f), Vector3(25, 2, 25), 20.0f,
-              {}, 0,true, NCL::Maths::Vector4(0.2f, 0.5f, 1.0f, 0.6f)); // 半透明蓝色
+              {}, 0,true, NCL::Maths::Vector4(0.2f, 0.5f, 1.0f, 0.6f)); // blue
   // Build signal maps for puzzle elements
   if (doorSystem)
     doorSystem->BuildSignalMap();
@@ -1232,7 +1367,11 @@ void TestGame::InitLevel_2() {
   if (poolsSystem)
     poolsSystem->BuildSignalMap();
   //SpawnRandomObjects();
-  //SpawnEnemies();
+
+  navMesh = std::make_unique<NavigationMesh>("NavMesh2", Vector3(-48.0f, -1.36f, 30.0f));
+  navMesh->PrintDebugInfo();
+
+  SpawnEnemies();
 }
 
 void TestGame::InitLevel_3() {
@@ -1363,15 +1502,18 @@ void TestGame::InitLevel_3() {
           false, {101,102}, 2,   // haspower, powerIDs, signalNums
           NCL::Maths::Vector4(0.8f, 0.1f, 0.1f, 1.0f)); // color
   // Cube on a platform
-  SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {1, 1, 1}, {0, 0, 0},
+  SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {3, 3, 3}, {0, 0, 0},
             NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
             false);       // isStatic
-  SpawnCube("testCube", {-20.0f, 8, 7.5f}, {1, 1, 1}, {0, 0, 0},
-            NCL::Maths::Vector4(0.8f, 0.1f, 0.8f, 1.0f), // color
-            false);    
+
   //systems signal map
   if (doorSystem)
     doorSystem->BuildSignalMap();
   if (platformSystem)
     platformSystem->BuildSignalMap();
+
+  navMesh = std::make_unique<NavigationMesh>("NavMesh3", Vector3(-48.0f, -1.36f, 30.0f));
+  navMesh->PrintDebugInfo();
+
+  SpawnEnemies();
 }

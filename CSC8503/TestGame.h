@@ -6,6 +6,7 @@
 #include "EnemyGameObject.h"
 #include "ZetaComponents.h"
 #include "MainMenu.h"
+#include "NavigationMesh.h"
 
 #include <ecs/entity.hpp>
 #include <vector>
@@ -60,11 +61,11 @@ namespace NCL::CSC8503 {
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics, GameState state = GameState::TestLevel1);
+             JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, GameState state = GameState::TestLevel1);
     ~TestGame();
 
       void UpdateGame(float dt);
-
+    GameState GetNextStateRequest() const { return nextStateRequest; }
   private:
     void InitialiseAssets();
     void InitWorld();
@@ -108,23 +109,23 @@ namespace NCL::CSC8503 {
     void InitLevel_1();
     void InitLevel_2();
     void InitLevel_3();
+    void OnLevelComplete(const Events::LevelCompleteEvent& e);
 
     void HandleCharacterSwitch();
     //void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
+    void DrawNavigationMesh();
 
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
-    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+    JPH::TempAllocatorImpl& tempAllocator;
     GameState currentState = GameState::TestLevel1;
+    GameState nextStateRequest = GameState::Playing;
 
-
-      JPH::JobSystemThreadPool jobSystem{
-          JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
-          static_cast<int>(std::thread::hardware_concurrency() - 1)};
+      JPH::JobSystemThreadPool& jobSystem;
 
       JPH::BodyInterface* bodyInterface;
 
@@ -157,11 +158,14 @@ namespace NCL::CSC8503 {
       std::unique_ptr<systems::CableSystem> cableSystem;
       // Enemy system
       std::unique_ptr<EnemySystem> enemySystem;
+      // Exit state tracking
+      bool zetaExited = false;
+      bool thetaExited = false;
 
       // Input state
       enum class InputDevice { Keyboard, Gamepad };
       InputDevice activeInput = InputDevice::Keyboard;
-
+   
       // Particle tracking
       struct ParticleInfo {
         ecs::EntityHandle handle;
@@ -170,5 +174,8 @@ namespace NCL::CSC8503 {
         float maxLifetime;
       };
       std::vector<ParticleInfo> particles;
+
+      //Nav mesh
+      std::unique_ptr<NavigationMesh> navMesh;
     };
 } // namespace NCL::CSC8503
