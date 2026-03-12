@@ -299,7 +299,6 @@ int main() {
           }
     } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
                state == GameState::TestLevel3) {
-      // TODO: create dedicated game instances per level
       if (!testGame) {
         game.reset();
         zetaGame.reset();
