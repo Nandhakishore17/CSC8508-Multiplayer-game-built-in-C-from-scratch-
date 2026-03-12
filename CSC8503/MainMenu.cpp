@@ -361,6 +361,7 @@ void MainMenu::UpdateModeSelect(float dt) {
   PushButtonStyle(ImVec4(0.18f, 0.55f, 0.34f, 1.0f));
   if (CenteredButton("Singleplayer", buttonSize, centerX)) {
     gameMode = GameMode::Singleplayer;
+    networkRole = NetworkRole::None;
     std::memset(nameBuffer, 0, sizeof(nameBuffer));
     std::memset(nameBuffer2, 0, sizeof(nameBuffer2));
     currentState = GameState::TypeName;
@@ -1331,7 +1332,11 @@ void MainMenu::TogglePause(GameState returnState) {
 }
 
 void MainMenu::ReturnToMainMenu() {
-  currentState = GameState::MainMenu;
+    gameMode = GameMode::Singleplayer;
+    networkRole = NetworkRole::None;
+    std::memset(nameBuffer, 0, sizeof(nameBuffer));
+    std::memset(nameBuffer2, 0, sizeof(nameBuffer2));
+    currentState = GameState::MainMenu;
 }
 
 void MainMenu::UpdatePauseMenu(float dt) {

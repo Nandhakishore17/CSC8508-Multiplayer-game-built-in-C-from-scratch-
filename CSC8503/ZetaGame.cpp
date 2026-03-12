@@ -813,7 +813,6 @@ void ZetaGame::UpdateGame(float dt) {
   CheckEnemyCollisions();
   UpdateCamera(dt);
   DrawHUD();
-
 }
 
 // Input Tracker
