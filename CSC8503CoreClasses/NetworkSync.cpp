@@ -587,7 +587,7 @@ void NetCodeSession::Update(float dt, InputTracker inputList) {
 		Gserver->Update();
 
 		if (Gserver->HasPlayerDisconnected()) {
-			localNotifications.push_back({ "Player has disconnected.", 5.0f });
+			localNotifications.push_back({ "Player has disconnected.", 5.0f, ImVec4(1.0f,0.3f,0.3f,1.0f)});
 			NET_DEBUG("SERVER: Player Disconnect.");
 		}
 

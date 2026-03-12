@@ -250,6 +250,7 @@ int main() {
           }
           else {
               zetaGame->UpdateGame(dt);
+              zetaGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
           }
       } 
     } else if (state == GameState::TestMode || state == GameState::GraphicDesign) {
@@ -275,6 +276,8 @@ int main() {
           }
           if (zetaGame) { 
               if (zetaGame->HasServerShutdown()) {
+                  zetaGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+                  menu.AddNotification({ "Server has closed down.", 5.0f, ImVec4(1.0f,0.3f,0.3f,1.0f) });
                   zetaGame.reset();
                   menu.ReturnToMainMenu();
               }
