@@ -280,6 +280,7 @@ int main() {
               }
               else {
                   zetaGame->UpdateGame(dt);
+                  zetaGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
               }
           }
     } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
@@ -302,8 +303,9 @@ int main() {
       game->UpdateGame(dt);
     }
 
-    renderer.Render();
+    menu.RenderNotifications(dt);
     Debug::UpdateRenderables(dt);
+    renderer.Render();
   }
 
   NetworkBase::Destroy();
