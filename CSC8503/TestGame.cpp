@@ -1102,6 +1102,16 @@ void TestGame::DrawNavigationMesh() {
 void TestGame::UpdateGame(float dt) {
     // ECS_INFO("Zeta Health: {}| Theta Health:{} ",zeta->GetHealth(), theta->GetHealth());
     if (zeta->GetHealth() <= 0.0f || theta->GetHealth() <= 0.0f) {
+
+        if (zeta->GetHealth() <= 0.0f) {
+            ImVec4 zeta = ImVec4(settings::Zeta::Color.x, settings::Zeta::Color.y, settings::Zeta::Color.z,1.0f);
+            menu.AddNotification({ "Zeta died! Resetting level...",5.0f, zeta });
+        }
+        else
+        {
+            ImVec4 theta = ImVec4(settings::Theta::Color.x, settings::Theta::Color.y, settings::Theta::Color.z, 1.0f);
+            menu.AddNotification({ "Theta died! Resetting level...",5.0f, theta });
+        }
         ECS_INFO("bodies nums:{}",physics.GetNumBodies());
         InitWorld();
         return;
