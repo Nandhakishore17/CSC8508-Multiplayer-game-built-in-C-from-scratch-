@@ -37,6 +37,8 @@ size_t sceLibcHeapSize = 256 * 1024 * 1024;
 #include <memory>
 #include <ncl-logger.hpp>
 
+#include "fmod.hpp"
+
 using namespace NCL;
 
 #ifdef _PS5
@@ -76,6 +78,12 @@ int main() {
   JPH::JobSystemThreadPool jobSystem{
       JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
 	  workerCount};
+
+  FMOD::System* audioSystem;
+  FMOD_RESULT result = FMOD::System_Create(&audioSystem);
+  result = audioSystem->init(512, FMOD_INIT_NORMAL, nullptr);
+
+  FMOD::Channel* channel;
 
   NetworkBase::Initialise();
 
@@ -137,6 +145,9 @@ int main() {
 
   bool lastLocalReady = true;
 
+  FMOD::Sound* sound;
+  audioSystem->createSound("Assets/Audio/menu_music.wav", FMOD_LOOP_NORMAL, nullptr, &sound);
+  audioSystem->playSound(sound, nullptr, false, &channel);
   while (window.UpdateWindow()) {
     float dt = window.GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
@@ -185,7 +196,15 @@ int main() {
 
     // Re-read state after potential toggle
     state = menu.GetState();
-    
+
+    if (state == GameState::Playing || state == GameState::GraphicDesign || state == GameState::CharacterDesign || state == GameState::TestLevel1 || state == GameState::TestLevel2 || state == GameState::TestLevel3)
+    {
+        channel->setPaused(true);
+    }
+    else {
+		channel->setPaused(false);
+    }
+
     if (state == GameState::MainMenu) {
       // Destroy game instances when returning to menu
       game.reset();

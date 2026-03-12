@@ -64,7 +64,9 @@ using namespace CSC8503;
 class MyContactListener : public ContactListener {
 public:
     MyContactListener(FMOD::System* system, FMOD::Channel*& channelRef)
-        : audioSystem(system), channelRef(channelRef), impactSound(nullptr) {
+        : audioSystem(system), channelRef(channelRef), rng(std::random_device{}()),
+        pitchDist(0.8f, 1.5f),
+        impactSound(nullptr) {
         FMOD_RESULT res = audioSystem->createSound("Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
     }
 
