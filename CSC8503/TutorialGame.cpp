@@ -63,6 +63,10 @@ using namespace CSC8503;
 
 class MyContactListener : public ContactListener {
 public:
+    MyContactListener(FMOD::System* system, FMOD::Channel*& channelRef)
+        : audioSystem(system), channelRef(channelRef) {
+    }
+
   // See: ContactListener
   virtual ValidateResult
   OnContactValidate(const Body& inBody1, const Body& inBody2,
@@ -79,6 +83,10 @@ public:
                               const ContactManifold& inManifold,
                               ContactSettings& ioSettings) override {
     PHYS_TRACE("A contact was added");
+
+    FMOD::Sound* impactSound;
+	FMOD_RESULT result = audioSystem->createSound("Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+    result = audioSystem->playSound(impactSound, nullptr, false, &channelRef);
   }
 
   virtual void OnContactPersisted(const Body& inBody1, const Body& inBody2,
@@ -90,6 +98,9 @@ public:
   virtual void OnContactRemoved(const SubShapeIDPair& inSubShapePair) override {
     PHYS_TRACE("A contact was removed");
   }
+private:
+    FMOD::System* audioSystem;
+    FMOD::Channel*& channelRef;
 };
 
 TutorialGame::TutorialGame(NCL::Scene& scene,
@@ -103,6 +114,9 @@ TutorialGame::TutorialGame(NCL::Scene& scene,
   slowMotion = false;
 
   physics.SetGravity({0, -9.81f, 0});
+
+  FMOD_RESULT result = FMOD::System_Create(&audioSystem);
+  result = audioSystem->init(512, FMOD_INIT_NORMAL, nullptr);
 
   InitialiseAssets();
 }
@@ -180,6 +194,8 @@ void TutorialGame::UpdateGame(float dt) {
   }
 
   NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, NetworkRole::None);
+
+  audioSystem->update();
 }
 
 void TutorialGame::UpdateKeys() {
@@ -235,7 +251,7 @@ void TutorialGame::UpdateKeys() {
 void TutorialGame::InitWorld() {
   scene.clear();
 
-  contactListener = new MyContactListener();
+  contactListener = new MyContactListener(audioSystem, channel);
 
   physics.SetContactListener(contactListener);
 

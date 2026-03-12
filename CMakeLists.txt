@@ -89,6 +89,8 @@ add_subdirectory(CSC8503CoreClasses)
 
 add_subdirectory(vendor/imgui)
 
+add_subdirectory(vendor/FMOD)
+
 add_subdirectory(Physics)
 
 if(PS5)

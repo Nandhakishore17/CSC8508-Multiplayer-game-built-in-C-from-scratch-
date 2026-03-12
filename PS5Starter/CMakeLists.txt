@@ -73,6 +73,7 @@ target_link_libraries(${PROJECT_NAME}
   PRIVATE
     CSC8503::CSC8503
     NCL::Physics
+    FMOD::FMOD
 )
 
 if(PS5)
@@ -152,6 +153,30 @@ else()
     PRIVATE
       CSC8503::OGL
   )
+endif()
+
+if(WIN32)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(FMOD_ARCH_DIR "x64")
+  else()
+    set(FMOD_ARCH_DIR "x86")
+  endif()
+
+  set(FMOD_DLL_DIR "${CMAKE_SOURCE_DIR}/vendor/FMOD/api/core/lib/${FMOD_ARCH_DIR}")
+
+  file(GLOB FMOD_DLLS "${FMOD_DLL_DIR}/*.dll")
+
+  if(NOT FMOD_DLLS)
+    message(WARNING "No FMOD DLLs found in ${FMOD_DLL_DIR} - check your vendor path")
+  else()
+    message(STATUS "Found FMOD DLLs: ${FMOD_DLLS}")
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${FMOD_DLLS}
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+      COMMENT "Copying FMOD DLLs to output directory"
+    )
+  endif()
 endif()
 
 include_directories(${COMPILE_ASSET_ROOT})

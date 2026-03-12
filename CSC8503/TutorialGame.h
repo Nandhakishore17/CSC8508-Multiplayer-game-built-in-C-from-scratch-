@@ -27,6 +27,8 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "fmod.hpp"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -134,5 +136,8 @@ namespace NCL::CSC8503 {
       JPH::BodyInterface* bodyInterface;
 
       MyContactListener* contactListener;
+
+	  FMOD::System* audioSystem;
+	  FMOD::Channel* channel;
     };
 } // namespace NCL::CSC8503
