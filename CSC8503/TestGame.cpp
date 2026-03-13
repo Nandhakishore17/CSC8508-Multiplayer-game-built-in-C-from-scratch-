@@ -539,68 +539,40 @@ void TestGame::SpawnPools(const std::string &poolName, const Vector3 &position,
            ",damage ", damagePerSecond);
 }
 
-void TestGame::SpawnEnemies() {
-  // Initialize enemy system
-  enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics,
-                                              navMesh.get());
+void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig>& enemyConfigs) {
+    // Initialize enemy system
+    enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics, navMesh.get());
 
-  constexpr int NUM_ENEMIES = 3;
-  constexpr float FLOOR_HALF = settings::World::FloorHalfX * 0.8f;
+    for (const auto& config : enemyConfigs) {
+        // Spawn enemy through the system
+        auto enemy = enemySystem->SpawnEnemy(config.spawnPosition, config.patrolPointA,
+            config.patrolPointB,
+            activeCharacter->GetEntity().getHandle());
 
-  std::vector<std::pair<Vector3, Vector3>> patrolZones = {
-      {{-15.0f, 1.0f, -15.0f}, {-5.0f, 1.0f, -5.0f}}, // Southwest zone
-      {{5.0f, 1.0f, -15.0f}, {15.0f, 1.0f, -5.0f}},   // Southeast zone
-      {{-15.0f, 1.0f, 5.0f}, {-5.0f, 1.0f, 15.0f}},   // Northwest zone
-      {{5.0f, 1.0f, 5.0f}, {15.0f, 1.0f, 15.0f}},     // Northeast zone
-  };
+        // Add mesh
+        enemy.addComponent<Rendering::Mesh>(capsuleMesh);
 
-  for (int i = 0; i < NUM_ENEMIES; ++i) {
-    // Pick a random patrol zone
-    int zoneIndex = rand() % patrolZones.size();
-    auto &zone = patrolZones[zoneIndex];
+        // Create physics body
+        BodyCreationSettings enemySettings(
+            new CapsuleShape(0.4f, 0.75f),
+            RVec3(config.spawnPosition.x, config.spawnPosition.y, config.spawnPosition.z),
+            Quat::sIdentity(),
+            EMotionType::Dynamic,
+            NCL::Physics::Layers::MOVING);
 
-    // Spawn in the middle of the zone
-    Vector3 spawnPos((zone.first.x + zone.second.x) / 2.0f, 1.0f,
-                     (zone.first.z + zone.second.z) / 2.0f);
+        enemySettings.mOverrideMassProperties =
+            EOverrideMassProperties::CalculateInertia;
+        enemySettings.mMassPropertiesOverride.mMass = 50.0f;
+        enemySettings.mLinearDamping = settings::Physics::LinearDamping;
+        enemySettings.mGravityFactor = 1.0f;
+        enemySettings.mAllowedDOFs =
+            EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
+            EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
 
-    // Patrol points within the same zone
-    Vector3 patrolA(RandF(zone.first.x, zone.second.x), 1.0f,
-                    RandF(zone.first.z, zone.second.z));
-
-    Vector3 patrolB(RandF(zone.first.x, zone.second.x), 1.0f,
-                    RandF(zone.first.z, zone.second.z));
-    // Spawn enemy through the system
-    auto enemy = enemySystem->SpawnEnemy(
-        spawnPos, patrolA, patrolB, activeCharacter->GetEntity().getHandle());
-
-    // Add mesh
-    enemy.addComponent<Rendering::Mesh>(capsuleMesh);
-
-    float px = spawnPos.x;
-    float py = spawnPos.y;
-    float pz = spawnPos.z;
-
-    // Create physics body
-    BodyCreationSettings enemySettings(
-        new CapsuleShape(0.4f, 0.75f),
-        RVec3(px, py, pz),
-        Quat::sIdentity(),
-        EMotionType::Dynamic,
-        NCL::Physics::Layers::MOVING);
-
-    enemySettings.mOverrideMassProperties =
-        EOverrideMassProperties::CalculateInertia;
-    enemySettings.mMassPropertiesOverride.mMass = 50.0f;
-    enemySettings.mLinearDamping = settings::Physics::LinearDamping;
-    enemySettings.mGravityFactor = 1.0f;
-    enemySettings.mAllowedDOFs =
-        EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
-        EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
-
-    Body *enemyBody = bodyInterface->CreateBody(enemySettings);
-    bodyInterface->AddBody(enemyBody->GetID(), EActivation::Activate);
-    enemy.addComponent<JPH::BodyID>(enemyBody->GetID());
-  }
+        Body* enemyBody = bodyInterface->CreateBody(enemySettings);
+        bodyInterface->AddBody(enemyBody->GetID(), EActivation::Activate);
+        enemy.addComponent<JPH::BodyID>(enemyBody->GetID());
+    }
 }
 
 void TestGame::SpawnCube(const std::string &name, const Vector3 &position,
@@ -1267,8 +1239,21 @@ void TestGame::InitLevel_1() {
                                              Vector3(-48.0f, -1.36f, 30.0f));
   navMesh->PrintDebugInfo();
 
-  // SpawnRandomObjects();
-  SpawnEnemies();
+  //SpawnRandomObjects();
+  // Configure enemy spawns for Level 1
+  std::vector<EnemySpawnConfig> level1Enemies{
+    {
+      {-10.0f, 1.0f, 10.0f},   // spawnPosition
+      {-15.0f, 1.0f, -15.0f},  // patrolPointA
+      {-5.0f, 1.0f, -5.0f}     // patrolPointB
+    },
+    {
+      {10.0f, 1.0f, 10.0f},    // spawnPosition
+      {5.0f, 1.0f, 5.0f},      // patrolPointA
+      {15.0f, 1.0f, 15.0f}     // patrolPointB
+    }
+  };
+  SpawnEnemies(level1Enemies);
 }
 
 void TestGame::InitLevel_2() {
@@ -1418,7 +1403,20 @@ void TestGame::InitLevel_2() {
                                              Vector3(-48.0f, -1.36f, 30.0f));
   navMesh->PrintDebugInfo();
 
-  SpawnEnemies();
+  // Configure enemy spawns for Level 2
+  std::vector<EnemySpawnConfig> level2Enemies{
+    {
+      {-15.0f, 1.0f, -15.0f},  // spawnPosition
+      {-20.0f, 1.0f, -20.0f},  // patrolPointA
+      {-10.0f, 1.0f, -10.0f}   // patrolPointB
+    },
+    {
+      {10.0f, 1.0f, 10.0f},    // spawnPosition
+      {5.0f, 1.0f, 5.0f},      // patrolPointA
+      {15.0f, 1.0f, 15.0f}     // patrolPointB
+    }
+  };
+  SpawnEnemies(level2Enemies);
 }
 
 void TestGame::InitLevel_3() {
@@ -1565,5 +1563,18 @@ void TestGame::InitLevel_3() {
                                              Vector3(-48.0f, -1.36f, 30.0f));
   navMesh->PrintDebugInfo();
 
-  SpawnEnemies();
+  // Configure enemy spawns for Level 3
+  std::vector<EnemySpawnConfig> level3Enemies{
+    {
+      {-15.0f, 1.0f, 15.0f},   // spawnPosition
+      {-20.0f, 1.0f, 10.0f},   // patrolPointA
+      {-10.0f, 1.0f, 20.0f}    // patrolPointB
+    },
+    {
+      {15.0f, 1.0f, -15.0f},  // spawnPosition
+      {20.0f, 1.0f, -20.0f},  // patrolPointA
+      {10.0f, 1.0f, -10.0f}   // patrolPointB
+    }
+  };
+  SpawnEnemies(level3Enemies);
 }
