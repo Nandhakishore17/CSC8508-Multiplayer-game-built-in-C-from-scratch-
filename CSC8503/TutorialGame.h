@@ -11,7 +11,7 @@
 #include <Vector.h>
 
 #ifdef JPH_PLATFORM_BLUE
-#include "Jolt/Core/PlatformBlue.h" 
+#include "Jolt/Core/PlatformBlue.h"
 #endif
 
 #include <Jolt/Jolt.h>
@@ -27,6 +27,8 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "fmod.hpp"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -38,101 +40,106 @@ using namespace std;
 class MyContactListener;
 
 namespace NCL::CSC8503 {
-    class TutorialGame {
-    public:
-      TutorialGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-                   JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem);
-      virtual ~TutorialGame();
+class TutorialGame {
+public:
+  TutorialGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
+               JPH::PhysicsSystem &physics);
+  virtual ~TutorialGame();
 
-      virtual void UpdateGame(float dt);
+  virtual void UpdateGame(float dt);
 
-    protected:
-      void InitialiseAssets();
+protected:
+  void InitialiseAssets();
 
-      void UpdateKeys();
+  void UpdateKeys();
 
-      void InitWorld();
+  void InitWorld();
 
-      /*
-      These are some of the world/object creation functions I created when
-      testing the functionality in the module. Feel free to mess around with
-      them to see different objects being created in different test scenarios
-      (constraints, collision types, and so on).
-      */
-      void InitGameExamples();
+  /*
+  These are some of the world/object creation functions I created when
+  testing the functionality in the module. Feel free to mess around with
+  them to see different objects being created in different test scenarios
+  (constraints, collision types, and so on).
+  */
+  void InitGameExamples();
 
-      void InitSphereGridWorld(int numRows, int numCols, float rowSpacing,
-                               float colSpacing, float radius);
-      void InitMixedGridWorld(int numRows, int numCols, int numLayers,
-                              float rowSpacing, float colSpacing,
-                              float layerSpacing);
+  void InitSphereGridWorld(int numRows, int numCols, float rowSpacing,
+                           float colSpacing, float radius);
+  void InitMixedGridWorld(int numRows, int numCols, int numLayers,
+                          float rowSpacing, float colSpacing,
+                          float layerSpacing);
 
-      void InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
-                             float colSpacing, const Maths::Vector3& cubeDims);
+  void InitCubeGridWorld(int numRows, int numCols, float rowSpacing,
+                         float colSpacing, const Maths::Vector3 &cubeDims);
 
-      void InitDefaultFloor();
+  void InitDefaultFloor();
 
-      void InitFixedConstraint(int numBodies,
-                               const Maths::Vector3& startPosition);
+  void InitFixedConstraint(int numBodies, const Maths::Vector3 &startPosition);
 
-      void InitHingeConstraint(int numBodies,
-                             const Maths::Vector3& startPosition, float MinAngle, float MaxAngle);
+  void InitHingeConstraint(int numBodies, const Maths::Vector3 &startPosition,
+                           float MinAngle, float MaxAngle);
 
-    NCL::Maths::Vector3 Unproject(const NCL::Maths::Vector3& screenPos, ecs::Entity& camEntity);
+  NCL::Maths::Vector3 Unproject(const NCL::Maths::Vector3 &screenPos,
+                                ecs::Entity &camEntity);
 
-    ecs::Entity RaycastFind(const Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
-                              const float rayLength = 1000.0f);
+  ecs::Entity RaycastFind(const Vec3 &rayOrigin, const NCL::Maths::Vector3 &dir,
+                          const float rayLength = 1000.0f);
 
-      ecs::Entity AddFloorToWorld(std::string name,
-                                  const NCL::Maths::Vector3& position);
-      ecs::Entity AddSphereToWorld(std::string name,
-                                   const NCL::Maths::Vector3& position,
-                                   float radius, float inverseMass = 10.0f,
-                                   bool isStatic = false);
-    ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3& position,
-                                 Maths::Vector3 dimensions,
-                               float inverseMass = 10.0f, bool isStatic = false);
+  ecs::Entity AddFloorToWorld(std::string name,
+                              const NCL::Maths::Vector3 &position);
+  ecs::Entity AddSphereToWorld(std::string name,
+                               const NCL::Maths::Vector3 &position,
+                               float radius, float inverseMass = 10.0f,
+                               bool isStatic = false);
+  ecs::Entity AddCubeToWorld(std::string name, const Maths::Vector3 &position,
+                             Maths::Vector3 dimensions,
+                             float inverseMass = 10.0f, bool isStatic = false);
 
-      ecs::Entity AddPlayerToWorld(std::string name,
-                                   const Maths::Vector3& position);
-      ecs::Entity AddEnemyToWorld(std::string name,
-                                  const Maths::Vector3& position);
+  ecs::Entity AddPlayerToWorld(std::string name,
+                               const Maths::Vector3 &position);
+  ecs::Entity AddEnemyToWorld(std::string name, const Maths::Vector3 &position);
 
-      GameTechRendererInterface& renderer;
-      JPH::PhysicsSystem& physics;
+  GameTechRendererInterface &renderer;
+  JPH::PhysicsSystem &physics;
 
-      NCL::Scene& scene;
+  NCL::Scene &scene;
 
-      Controller* controller;
+  Controller *controller;
 
-      bool useGravity;
-      bool inSelectionMode;
-      bool slowMotion;
+  bool useGravity;
+  bool inSelectionMode;
+  bool slowMotion;
 
-      float forceMagnitude;
-      float accumulator = 0.0f;
+  float forceMagnitude;
+  float accumulator = 0.0f;
 
-      NCL::Rendering::Mesh capsuleMesh{};
-      NCL::Rendering::Mesh cubeMesh{};
-      NCL::Rendering::Mesh sphereMesh{};
+  NCL::Rendering::Mesh capsuleMesh{};
+  NCL::Rendering::Mesh cubeMesh{};
+  NCL::Rendering::Mesh sphereMesh{};
 
-      NCL::Rendering::SharedTexture basicTex = nullptr;
-      NCL::Rendering::SharedShader basicShader = nullptr;
-      NCL::Rendering::SharedTexture skybox = nullptr;
+  NCL::Rendering::SharedTexture basicTex = nullptr;
+  NCL::Rendering::SharedShader basicShader = nullptr;
+  NCL::Rendering::SharedTexture skybox = nullptr;
 
-      // Coursework Meshes
-      NCL::Rendering::LoadedGLTFScene charMesh{};
-      NCL::Rendering::Mesh enemyMesh{};
+  // Coursework Meshes
+  NCL::Rendering::LoadedGLTFScene charMesh{};
+  NCL::Rendering::Mesh enemyMesh{};
 
-      NCL::Rendering::MeshAnimation* enemyAnim = nullptr;
+  NCL::Rendering::MeshAnimation *enemyAnim = nullptr;
 
-    private:
-      JPH::TempAllocatorImpl& tempAllocator;
+private:
+  JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-      JPH::JobSystemThreadPool& jobSystem;
+  JPH::JobSystemThreadPool jobSystem{
+      JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+      static_cast<int>(std::thread::hardware_concurrency() - 1)};
+  JPH::BodyInterface *bodyInterface;
 
       JPH::BodyInterface* bodyInterface;
 
       MyContactListener* contactListener;
+
+	  FMOD::System* audioSystem;
+	  FMOD::Channel* channel;
     };
 } // namespace NCL::CSC8503

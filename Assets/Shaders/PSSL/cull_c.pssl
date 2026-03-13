@@ -1,0 +1,5 @@
+
+[CxxSymbol("CullShader::cs"), NUM_THREADS(32, 32, 1)]
+void main() {
+
+}

@@ -22,9 +22,6 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include <string>
 #include <vector>
 
-#include "../Assets/Shaders/PSSL/Interop.h" //Always include this before any PSSL headers
-#include "../Assets/Shaders/PSSL/ShaderConstants.psslh"
-
 constexpr uint32_t SWAPCOUNT = 2;
 
 constexpr uint32_t SCREENWIDTH = 1920;
@@ -32,180 +29,290 @@ constexpr uint32_t SCREENHEIGHT = 1080;
 
 #define SHADER(_NAMESPACE, _NAME)                                              \
   namespace _NAMESPACE {                                                       \
-    extern char _NAME##_header[];                                              \
-    extern const char _NAME##_text[];                                          \
+  extern char _NAME##_header[];                                                \
+  extern const char _NAME##_text[];                                            \
   }
 
 struct PS5Shader {
-  uint8_t* allocation = nullptr;
-  sce::Agc::Shader* binary = nullptr;
+  uint8_t *allocation = nullptr;
+  sce::Agc::Shader *binary = nullptr;
 };
 
 namespace NCL {
-  namespace PS5 {
-    const uint32_t DCB_SIZE = 1024 * 1024; // 10KB command buffer storage
+namespace PS5 {
+const uint32_t DCB_SIZE = 1024 * 1024; // 10KB command buffer storage
 
-    const int SHADOW_SIZE = 8192;
-    const int FRAMES_IN_FLIGHT = 2;
+const int SHADOW_SIZE = 8192;
+const int FRAMES_IN_FLIGHT = 2;
 
-    const int BINDLESS_TEX_COUNT = 128;
-    const int BINDLESS_BUFFER_COUNT = 128;
+const int BINDLESS_TEX_COUNT = 128;
+const int BINDLESS_BUFFER_COUNT = 128;
 
-    const size_t LINE_STRIDE = sizeof(Vector4) + sizeof(Vector4);
-    const size_t TEXT_STRIDE =
-        sizeof(Vector2) + sizeof(Vector2) + sizeof(Vector4);
+const size_t LINE_STRIDE = sizeof(Vector4) + sizeof(Vector4);
+const size_t TEXT_STRIDE = sizeof(Vector2) + sizeof(Vector2) + sizeof(Vector4);
 
-    class AGCRenderer : public NCL::Rendering::RendererBase,
-                        public CSC8503::GameTechRendererInterface {
-    public:
-      AGCRenderer(Window& w, NCL::Scene& scene);
-      ~AGCRenderer();
+class AGCRenderer : public NCL::Rendering::RendererBase,
+                    public CSC8503::GameTechRendererInterface {
+public:
+  AGCRenderer(Window &w, NCL::Scene &scene);
+  ~AGCRenderer();
 
-      std::vector<Rendering::Mesh>
-      LoadMeshes(const std::vector<std::string>& names) final;
-      std::vector<Rendering::Mesh>
-      LoadMeshes(const std::vector<Rendering::MeshData>& meshData);
-      Rendering::LoadedGLTFScene LoadGltf(const std::string& name) final;
-      Rendering::SharedTexture LoadTexture(const std::string& name) final;
-      Rendering::SharedShader LoadShader(const std::string& vertex,
-                                         const std::string& fragment) final;
+  std::vector<Rendering::Mesh>
+  LoadMeshes(const std::vector<std::string> &names) final;
+  std::vector<Rendering::Mesh>
+  LoadMeshes(const std::vector<Rendering::MeshData> &meshData);
+  Rendering::LoadedGLTFScene LoadGltf(const std::string &name) final;
+  Rendering::SharedTexture LoadTexture(const std::string &name) final;
+  Rendering::SharedShader LoadShader(const std::string &vertex,
+                                     const std::string &fragment) final;
 
-      std::vector<size_t>
-      LoadMaterialLayers(const std::vector<GLTFMaterialLayer>& layers);
+  std::vector<size_t>
+  LoadMaterialLayers(const std::vector<GLTFMaterialLayer> &layers);
 
-      Rendering::SharedTexture
-      LoadCubemap(const std::string& right, const std::string& left,
-                  const std::string& up, const std::string& down,
-                  const std::string& front, const std::string& back) final;
+  Rendering::SharedTexture
+  LoadCubemap(const std::string &right, const std::string &left,
+              const std::string &up, const std::string &down,
+              const std::string &front, const std::string &back) final;
 
-      void BeginFrame() final;
-      void Render() final;
+  void BeginFrame() final;
+  void Render() final;
 
-    protected:
-      void OnWindowResize(int w, int h);
-      void OnWindowDetach() {}; // Most renderers won't care about this
+protected:
+  void OnWindowResize(int w, int h);
+  void OnWindowDetach() {}; // Most renderers won't care about this
 
-      void StartFrame();
+  void StartFrame();
 
-      void WriteCameraData();
-      void WriteObjectData();
-      void CullObjects();
-      void RenderScene();
+  struct CameraData {
+    NCL::Maths::Vector2i offset;
+    NCL::Maths::Vector2i size;
+    AGCTexture *skybox;
+  };
 
-      void EndFrame();
-      void SwapBuffers();
+  struct WrittenData {
+    std::vector<CameraData> cameras{};
+    size_t instances = 0;
+    std::vector<ecs::EntityHandle> pointLights = {};
+    uint32_t cameraDataSize = 0;
+    uint32_t instanceDataOffset = 0;
+    uint32_t instanceDataSize = 0;
+    uint32_t pointLightDataOffset = 0;
+    uint32_t pointLightDataSize = 0;
+    size_t shadowMatrices = 0;
+    uint32_t shadowMatrixDataOffset = 0;
+    uint32_t shadowMatrixDataSize = 0;
+  };
 
-      void setupRenderCore();
+  enum class Stage : uint8_t { Deferred, Transparent };
 
-      sce::Agc::CxDepthRenderTarget CreateDepthBufferTarget(uint32_t width,
-                                                            uint32_t height);
-      sce::Agc::CxDepthRenderTarget
-      CreateDepthBufferTarget(sce::Agc::Core::DepthRenderTargetSpec& spec);
+  WrittenData writeFrameData();
+  void drawDeferred(const WrittenData &data);
+  void drawShadows(const WrittenData &data);
+  void drawPointLightShadows(const WrittenData &data);
+  void drawLights(const WrittenData &data);
+  void drawPointLights(const WrittenData &data);
 
-      sce::Agc::CxRenderTarget CreateColourBufferTarget(uint32_t width,
-                                                        uint32_t height,
-                                                        bool isFloat = false);
+  void combineLights();
 
-      sce::Agc::CxRenderTarget
-      CreateColourBufferTarget(sce::Agc::Core::RenderTargetSpec& spec);
-      NCL::PS5::AGCTexture*
-      CreateFrameBufferTextureSlot(const std::string& name);
+  void drawSkybox(const WrittenData &data);
 
-      uint32_t currentSwap = 0;
-      int videoHandle = 0;
-      int videoOutputSet = 0;
+  void renderBloom();
 
-      sce::Agc::Label* swapLabels;
-      sce::Agc::Core::BasicContext frameContexts[SWAPCOUNT];
+  void postProcess();
 
-      struct BumpAllocator {
-        Allocation<void> allocation;
-        uint8_t* data; // Current write point of our memory
-        size_t bytesWritten;
+#ifndef NDEBUG
+  void drawDebug();
+#endif
 
-        template <typename T> void WriteData(T value) {
-          memcpy(data, &value, sizeof(T));
-          data += sizeof(T);
-          bytesWritten += sizeof(T);
-        }
-        void WriteData(void* inData, size_t byteCount) {
-          memcpy(data, inData, byteCount);
-          data += byteCount;
-          bytesWritten += byteCount;
-        }
+  inline void recreateFrameBuffers() {
+    recreateGBuffer();
+    recreateLightBuffer();
+    recreateLightCombineBuffer();
+    recreatePostProcessBuffer();
+    recreateBloomMips();
+  }
 
-        void AlignData(size_t alignment) {
-          uint8_t* oldData = data;
-          data = (uint8_t*)((((uintptr_t)data + alignment - 1) /
-                             (uintptr_t)alignment) *
-                            (uintptr_t)alignment);
-          bytesWritten += data - oldData;
-        }
+  void createShaders();
 
-        void Reset() {
-          bytesWritten = 0;
-          data = (uint8_t*)allocation.ptr;
-        }
-      };
+  void recreateGBuffer();
+  void recreateLightBuffer();
+  void recreateLightCombineBuffer();
+  void recreatePostProcessBuffer();
+  void recreateBloomMips();
 
-      struct InstanceData {
-        Matrix4 modelMatrix;
-        uint32_t meshIndex;
-        uint32_t materialIndex;
-      };
+  struct TexTarget {
+    sce::Agc::Core::Texture texture;
+    sce::Agc::CxRenderTarget target;
 
-      template <typename T = void> struct MappedBuffer {
-        Allocation<T> allocation;
-        uint8_t* data;
-      };
+    void initTex();
+  };
 
-      struct FrameData {
-        sce::Agc::Core::Buffer constantBuffer;
-        MappedBuffer<components::Camera::Uniforms> cameraBuffer;
-        MappedBuffer<InstanceData> instanceBuffer;
-      };
+  struct DepthTexTarget {
+    sce::Agc::Core::Texture texture;
+    sce::Agc::CxDepthRenderTarget target;
 
-      std::array<FrameData, FRAMES_IN_FLIGHT> frameData;
-      inline FrameData& currentFrame() { return frameData[currentSwap]; }
+    void initTex();
+    void uncompress(sce::Agc::Core::BasicContext &);
+  };
 
-      struct Buffers {
-        AGCBuffer vertices;
-        AGCBuffer indices;
-        size_t vertexEnd = 0;
-        size_t indexEnd = 0;
-      };
+  struct GBuffer {
+    TexTarget albedo;
+    TexTarget normal;
+    TexTarget emissiveAo;
+    TexTarget material;
+    DepthTexTarget depth;
+    sce::Agc::CxRenderTargetMask mask;
 
-      Buffers buffers;
+    void bind(sce::Agc::Core::BasicContext &context) const;
+  };
+  struct LightBuffer {
+    TexTarget diffuse;
+    TexTarget specular;
+    sce::Agc::CxRenderTargetMask mask;
 
-      sce::Agc::Shader* triShaderV = nullptr;
-      sce::Agc::Shader* triShaderF = nullptr;
+    void bind(sce::Agc::Core::BasicContext &context) const;
+  };
+  struct MaskedTarget {
+    TexTarget target;
+    sce::Agc::CxRenderTargetMask mask;
 
-      struct RenderTargetTemp {
-        sce::Agc::Core::RenderTargetSpec spec;
-        sce::Agc::CxRenderTarget renderTarget;
-        sce::Agc::CxRenderTargetMask targetMask;
-      };
+    void bind(sce::Agc::Core::BasicContext &context) const;
+  };
 
-      RenderTargetTemp backBuffers[SWAPCOUNT];
+  GBuffer gBuffer;
+  LightBuffer lightBuffer;
+  MaskedTarget lightCombineBuffer;
 
-      sce::Agc::Core::BasicContext* frameContext = nullptr;
+  MaskedTarget createFbo(sce::Agc::Core::DataFormat format, uint32_t width,
+                         uint32_t height);
 
-      sce::Agc::Core::Sampler defaultSampler;
-      sce::Agc::Core::Sampler pixelSampler;
+  struct MaterialData {
+    Vector4 albedoColour = Vector4(1, 1, 1, 1);
+    Vector3 emissionColour = Vector3(0, 0, 0);
+    uint32_t albedo = ~0u;
+    uint32_t bump = ~0u;
+    uint32_t occlusion = ~0u;
+    uint32_t emission = ~0u;
+    uint32_t metallic = ~0u;
 
-      Allocation<sce::Agc::Core::Texture> bindlessTextures;
-      Allocation<sce::Agc::Core::Buffer> bindlessBuffers;
-      uint32_t bufferCount;
+    float metallicFactor = 0.0f;
+    float roughnessFactor = 1.0f;
+    float alphaCutoff = 0.5f;
+    float padding = 0.f;
+  };
 
-      sce::Agc::Core::Buffer textureBuffer;
-      std::map<std::string, std::shared_ptr<NCL::PS5::AGCTexture>> textureMap;
+  struct InstanceData {
+    NCL::Maths::Matrix4 modelMatrix;
+    NCL::Maths::Vector4 color = {1.f, 1.f, 1.f, 1.f};
+    uint32_t materialIndex = ~0u;
+    uint32_t meshIndex = ~0u;
+    NCL::Maths::Vector2 padding{};
+  };
 
-      sce::Agc::Core::Buffer arrayBuffer;
+  struct MeshData {
+    NCL::Maths::Vector3 minBounds{};
+    uint32_t indexCount = 0;
+    NCL::Maths::Vector3 maxBounds{};
+    uint32_t firstIndex = 0;
+    NCL::Maths::Vector3 padding{};
+    uint32_t firstVertex = 0;
+  };
 
-      sce::Agc::CxDepthRenderTarget depthTarget;
+  struct PointLightData {
+    NCL::Maths::Vector3 position;
+    float radius;
+    NCL::Maths::Vector3 color;
+    uint32_t shadowMatrixIndex;
+    uint32_t shadowMapIndex;
+  };
 
-      sce::Agc::CxRenderTarget screenTarget;
-      NCL::PS5::AGCTexture* screenTex; // ptr into bindless array
-    };
-  } // namespace PS5
+  void EndFrame();
+  void SwapBuffers();
+
+  void setupRenderCore();
+
+  sce::Agc::CxDepthRenderTarget CreateDepthBufferTarget(uint32_t width,
+                                                        uint32_t height);
+  sce::Agc::CxDepthRenderTarget
+  CreateDepthBufferTarget(sce::Agc::Core::DepthRenderTargetSpec &spec);
+
+  sce::Agc::CxRenderTarget
+  CreateColourBufferTarget(uint32_t width, uint32_t height,
+                           sce::Agc::Core::DataFormat format = {
+                               sce::Agc::Core::TypedFormat::k8_8_8_8UNorm,
+                               sce::Agc::Core::Swizzle::kRGBA_R4S4});
+
+  sce::Agc::CxRenderTarget
+  CreateColourBufferTarget(sce::Agc::Core::RenderTargetSpec &spec);
+
+  uint32_t currentSwap = 0;
+  int videoHandle = 0;
+  int videoOutputSet = 0;
+
+  sce::Agc::Label *swapLabels;
+  sce::Agc::Core::BasicContext frameContexts[SWAPCOUNT];
+
+  template <typename T = void> struct MappedBuffer {
+    Allocation<T> allocation;
+    sce::Agc::Core::Buffer buffer;
+  };
+
+  struct FrameData {
+    sce::Agc::Core::Buffer constantBuffer;
+    Allocation<uint8_t> allocation;
+    sce::Agc::Core::Buffer cameraBuffer;
+    sce::Agc::Core::Buffer instanceBuffer;
+    sce::Agc::Core::Buffer pointLightBuffer;
+    sce::Agc::Core::Buffer shadowMatrixBuffer;
+    Allocation<sce::Agc::DrawIndexIndirectArgs> drawArgsAllocation;
+  };
+
+  std::array<FrameData, FRAMES_IN_FLIGHT> frameData;
+  inline FrameData &currentFrame() { return frameData[currentSwap]; }
+
+  struct Buffers {
+    AGCBuffer vertices;
+    AGCBuffer indices;
+    AGCBuffer meshData;
+    AGCBuffer textures;
+    AGCBuffer materialData;
+    size_t vertexEnd = 0;
+    size_t indexEnd = 0;
+    size_t meshDataEnd = 0;
+    size_t texturesEnd = 0;
+    size_t materialDataEnd = 0;
+  };
+
+  Buffers buffers;
+
+  sce::Agc::Shader *basicShaderV = nullptr;
+  sce::Agc::Shader *basicShaderF = nullptr;
+  sce::Agc::Shader *pointLightV = nullptr;
+  sce::Agc::Shader *pointLightF = nullptr;
+  sce::Agc::Shader *lightCombineF = nullptr;
+
+  sce::Agc::Shader *fullscreenV = nullptr;
+  sce::Agc::Shader *blitF = nullptr;
+
+  sce::Agc::Shader *cullC = nullptr;
+  sce::Agc::Shader *lightCullC = nullptr;
+
+  struct RenderTargetTemp {
+    sce::Agc::Core::RenderTargetSpec spec;
+    sce::Agc::CxRenderTarget renderTarget;
+    sce::Agc::CxRenderTargetMask targetMask;
+  };
+
+  RenderTargetTemp backBuffers[SWAPCOUNT];
+
+  sce::Agc::Core::BasicContext *frameContext = nullptr;
+
+  sce::Agc::Core::Sampler defaultSampler;
+  sce::Agc::Core::Sampler pixelSampler;
+
+  std::map<std::string, std::shared_ptr<NCL::PS5::AGCTexture>> textureMap;
+
+  std::array<std::vector<AGCBuffer>, FRAMES_IN_FLIGHT> toDealloc{};
+};
+} // namespace PS5
 } // namespace NCL

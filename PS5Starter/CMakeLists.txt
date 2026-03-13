@@ -53,7 +53,7 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
     INTERPROCEDURAL_OPTIMIZATION_RELEASE "TRUE"
-    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    VS_DEBUGGER_WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
 ################################################################################
 # Compile and link options
@@ -73,13 +73,18 @@ target_link_libraries(${PROJECT_NAME}
   PRIVATE
     CSC8503::CSC8503
     NCL::Physics
+    FMOD::FMOD
 )
 
 if(PS5)
   file(GLOB_RECURSE ALL_SHADERS CONFIGURE_DEPENDS
   ${COMPILE_ASSET_ROOT}Shaders/PSSL/*.pssl
   )
+  file(GLOB_RECURSE SHADER_HEADERS CONFIGURE_DEPENDS
+  ${COMPILE_ASSET_ROOT}Shaders/PSSL/*.psslh
+  )
   source_group("Shader Files" FILES ${ALL_SHADERS})
+  source_group("Shader Headers" FILES ${SHADER_HEADERS})
   message("Found shader files:")
   message("${ALL_SHADERS}")
 
@@ -96,6 +101,7 @@ if(PS5)
     Shaders
     STATIC
     ${ALL_SHADERS}
+    ${SHADER_HEADERS}
   )
   set_target_properties(Shaders PROPERTIES LINKER_LANGUAGE WavePsslc)
 
@@ -152,6 +158,30 @@ else()
     PRIVATE
       CSC8503::OGL
   )
+endif()
+
+if(WIN32)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(FMOD_ARCH_DIR "x64")
+  else()
+    set(FMOD_ARCH_DIR "x86")
+  endif()
+
+  set(FMOD_DLL_DIR "${CMAKE_SOURCE_DIR}/vendor/FMOD/api/core/lib/${FMOD_ARCH_DIR}")
+
+  file(GLOB FMOD_DLLS "${FMOD_DLL_DIR}/*.dll")
+
+  if(NOT FMOD_DLLS)
+    message(WARNING "No FMOD DLLs found in ${FMOD_DLL_DIR} - check your vendor path")
+  else()
+    message(STATUS "Found FMOD DLLs: ${FMOD_DLLS}")
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${FMOD_DLLS}
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+      COMMENT "Copying FMOD DLLs to output directory"
+    )
+  endif()
 endif()
 
 include_directories(${COMPILE_ASSET_ROOT})

@@ -1,38 +1,38 @@
 #pragma once
 
-#include "GameTechRendererInterface.h"
-#include "Shader.h"
-#include "scene.hpp"
 #include "EnemyGameObject.h"
-#include "ZetaComponents.h"
+#include "GameTechRendererInterface.h"
 #include "MainMenu.h"
 #include "NavigationMesh.h"
+#include "Shader.h"
+#include "ZetaComponents.h"
+#include "scene.hpp"
 
 #include <ecs/entity.hpp>
-#include <vector>
 #include <memory>
+#include <vector>
 
-//puzzleelements
-#include "Components/DoorComponent.h"
-#include "Events/PuzzleEvents.h"
-#include "Systems/DoorSystem.h"
+// puzzleelements
 #include "Components/ButtonComponent.h"
-#include "Systems/ButtonSystem.h"
-#include "Components/PlatformComponent.h"
-#include "Systems/PlatformSystem.h"
-#include "Components/PressurePlateComponent.h"
-#include "Systems/PressurePlateSystem.h"
-#include "Components/KeyComponent.h"
-#include "Systems/KeySystem.h"
-#include "Components/PoolsComponent.h"
-#include "Systems/PoolsSystem.h"
-#include "Components/GeneratorComponent.h"
-#include "Systems/GeneratorSystem.h"
 #include "Components/CableComponent.h"
+#include "Components/DoorComponent.h"
+#include "Components/GeneratorComponent.h"
+#include "Components/KeyComponent.h"
+#include "Components/PlatformComponent.h"
+#include "Components/PoolsComponent.h"
+#include "Components/PressurePlateComponent.h"
+#include "Events/PuzzleEvents.h"
+#include "Systems/ButtonSystem.h"
 #include "Systems/CableSystem.h"
+#include "Systems/DoorSystem.h"
+#include "Systems/GeneratorSystem.h"
+#include "Systems/KeySystem.h"
+#include "Systems/PlatformSystem.h"
+#include "Systems/PoolsSystem.h"
+#include "Systems/PressurePlateSystem.h"
 
 #ifdef JPH_PLATFORM_BLUE
-#include "Jolt/Core/PlatformBlue.h" 
+#include "Jolt/Core/PlatformBlue.h"
 #endif
 
 #include <Jolt/Jolt.h>
@@ -48,9 +48,9 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
-#include "NetworkSync.h"
-#include "GameServer.h"
 #include "GameClient.h"
+#include "GameServer.h"
+#include "NetworkSync.h"
 
 namespace NCL::CSC8503 {
 
