@@ -221,10 +221,16 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
 
           // Reconstruct puzzle components from entity names
           if (entityName.find("PressurePlate") != std::string::npos) {
-              // Add puzzle pressure plate component if needed
+              entity.addComponent<components::PressurePlateComponent>(components::PressurePlateComponent{ .weightThreshold = settings::Theta::PressurePlateRequiredMass, .isPressed = false });
           }
           else if (entityName.find("Generator") != std::string::npos) {
-              // Add puzzle generator component if needed
+              entity.addComponent<components::GeneratorComponent>(components::GeneratorComponent{ .isPowered = false });
+          }
+          else if (entityName.find("WaterEnemy") != std::string::npos) {
+              entity.addComponent<EnemyTag>(EnemyTag{ .element = ElementType::Water, .health = 50.0f, .alive = true });
+          }
+          else if (entityName.find("RockEnemy") != std::string::npos) {
+              entity.addComponent<EnemyTag>(EnemyTag{ .element = ElementType::Rock, .health = 80.0f, .alive = true });
           }
 
           if (data.meshType == MeshType::Zeta) {
@@ -339,7 +345,6 @@ void TestGame::SpawnDoors(const std::string& doorName,const Vector3& position,
                           bool isExit, bool isRepeatable, int playerID, const std::vector<int>& powerIDs,
                           int signalNums,Vector4 color) {
   auto doorEntity = scene.createEntity(doorName);
-
   Quaternion nclQuat = Quaternion::EulerAnglesToQuaternion(rotation.x, rotation.y, rotation.z);
 
   auto& doorTransform = doorEntity.addComponent<components::Transform>();
@@ -370,6 +375,10 @@ void TestGame::SpawnDoors(const std::string& doorName,const Vector3& position,
   Body* doorBody = bodyInterface->CreateBody(doorSettings);
   bodyInterface->AddBody(doorBody->GetID(), EActivation::DontActivate);
   doorEntity.addComponent<JPH::BodyID>(doorBody->GetID());
+
+  doorEntity.addComponent<NetworkObj>();
+  doorEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
+
 }
 
 void TestGame::SpawnGenerators(const std::string& generatorName,
@@ -406,6 +415,9 @@ void TestGame::SpawnGenerators(const std::string& generatorName,
   Body* generatorBody = bodyInterface->CreateBody(generatorSettings);
   bodyInterface->AddBody(generatorBody->GetID(), EActivation::DontActivate);
   generatorEntity.addComponent<JPH::BodyID>(generatorBody->GetID());
+
+  generatorEntity.addComponent<NetworkObj>();
+  generatorEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
 void TestGame::SpawnPressurePlates(const std::string pressurePlateName,
@@ -447,6 +459,9 @@ void TestGame::SpawnPressurePlates(const std::string pressurePlateName,
   Body* pressurePlateBody = bodyInterface->CreateBody(pressurePlateSettings);
   bodyInterface->AddBody(pressurePlateBody->GetID(), EActivation::DontActivate);
   pressurePlateEntity.addComponent<JPH::BodyID>(pressurePlateBody->GetID());
+
+  pressurePlateEntity.addComponent<NetworkObj>();
+  pressurePlateEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
 void TestGame::SpawnButtons(const std::string& buttonName,
@@ -709,6 +724,9 @@ void TestGame::SpawnEnemies() {
     Body* enemyBody = bodyInterface->CreateBody(enemySettings);
     bodyInterface->AddBody(enemyBody->GetID(), EActivation::Activate);
     enemy.addComponent<JPH::BodyID>(enemyBody->GetID());
+
+    enemy.addComponent<NetworkObj>();
+    enemy.getComponents<NetworkObj>().mesh = MeshType::Capsule;
   }
 
 }
@@ -815,6 +833,7 @@ void TestGame::SpawnRandomObjects() {
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         1.0f});
     e.addComponent<components::NetworkObj>();
+    e.getComponents<components::NetworkObj>().mesh = MeshType::Cube;
 
     BoxShapeSettings cubeShapeSettings(
         Vec3(size * 0.5f, size * 0.5f, size * 0.5f));
@@ -891,6 +910,9 @@ void TestGame::SpawnRandomObjects() {
     bodyInterface->AddBody(sphere->GetID(), EActivation::Activate);
 
     e.addComponent<JPH::BodyID>(sphere->GetID());
+
+    e.addComponent<components::NetworkObj>();
+    e.getComponents<components::NetworkObj>().mesh = MeshType::Sphere;
   }
 }
 
@@ -1399,7 +1421,7 @@ void TestGame::InitLevel_1() {
       activeCharacter = theta.get();
   }
 
-  if (mode != NetworkRole::Client) {
+  if (mode != NetworkRole::Client) {//TODO 
       // ZETA Exit Door
       SpawnDoors("ZETADoor", { 20, 0, 20 }, { 1, 2, 0.1f },
           { 0, 0, 0 },   // position, scale, rotation

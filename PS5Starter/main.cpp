@@ -274,51 +274,51 @@ int main() {
       testGame->UpdateGame(dt);
 
     } else if (state == GameState::Playing) {
-          if (!zetaGame) {
-              lobbySession.reset();
-                game.reset();
-                testGame.reset();
-                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu, tempAllocator, jobSystem);
+        if (!testGame) {
+            lobbySession.reset();
+            game.reset();
+            zetaGame.reset();
+            testGame = std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem, menu);
 
-                if (!zetaGame->IsNetworkValid()) {
-                        zetaGame.reset(); 
-                        menu.ReturnToMainMenu(); 
-                }
-          }
-          if (zetaGame) { 
-              if (zetaGame->HasServerShutdown()) {
-                  zetaGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+            if (!testGame->IsNetworkValid()) {
+                testGame.reset();
+                menu.ReturnToMainMenu();
+            }
+        }
+          if (testGame) { 
+              if (testGame->HasServerShutdown()) {
+                  testGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
                   menu.AddNotification({ "Server has closed down.", 5.0f, ImVec4(1.0f,0.3f,0.3f,1.0f) });
-                  zetaGame.reset();
+                  testGame.reset();
                   menu.ReturnToMainMenu();
+
               }
               else {
-                  zetaGame->UpdateGame(dt);
-                  zetaGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+                  testGame->UpdateGame(dt);
+                  testGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+
+                  if (testGame->GetNextStateRequest() != GameState::Playing) {
+                      GameState next = testGame->GetNextStateRequest();
+                      if (next == GameState::MainMenu) {
+                          testGame.reset();
+                          menu.SetState(next);
+                      }
+                      else {
+                          testGame.reset();
+                          menu.SetState(next);
+                          ECS_INFO("Transitioning to state {}", (int)next);
+                      }
+                  }
               }
           }
     } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
                state == GameState::TestLevel3) {
-        if (!testGame) {
+        if (!zetaGame) {
             game.reset();
-            zetaGame.reset();
-            testGame =
-                std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem, menu, state);
+            testGame.reset();
+            zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu, tempAllocator, jobSystem);
         }
-        testGame->UpdateGame(dt);
-
-        if (testGame->GetNextStateRequest() != GameState::Playing) {
-            GameState next = testGame->GetNextStateRequest();
-            if (next == GameState::MainMenu) {
-                testGame.reset();
-                menu.SetState(next);
-            }
-            else {
-                testGame.reset();
-                menu.SetState(next);
-                ECS_INFO("Transitioning to state {}", (int)next);
-            }
-        }
+        zetaGame->UpdateGame(dt);
     } else {
       if (!game) {
         testGame.reset();
