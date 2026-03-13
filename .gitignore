@@ -68,3 +68,5 @@ Physics/Jolt/Core/PlatformBlue.h
 
 
 **/PlatformBlue.*
+
+/vendor/FMOD

@@ -10,7 +10,6 @@ set(Header_Files
  "PS5Window.h"
  "PS5memoryAllocator.h"
  "PS5Controller.h"
- "imgui_impl_ps5.h"
 )
 source_group("Header Files" FILES ${Header_Files})
 
@@ -20,7 +19,6 @@ set(Source_Files
  "AGCResourceManagment.cpp"
  "PS5Window.cpp"
  "PS5Controller.cpp"
- "imgui_impl_ps5.cpp"
 )
 source_group("Source Files" FILES ${Source_Files})
 
@@ -81,5 +79,6 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 
 target_compile_definitions(${PROJECT_NAME} PUBLIC
   PS5_LOG_LEVEL=LOG_LEVEL_TRACE
-  $<$<CONFIG:DEBUG>:SCE_AGC_DEBUG>
 )
+
+

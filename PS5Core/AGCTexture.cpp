@@ -15,48 +15,39 @@ License: MIT (see LICENSE file at the top of the source tree)
 using namespace NCL;
 using namespace PS5;
 
-AGCTexture::AGCTexture(const std::string& filename) {
-  std::filesystem::path path(filename + ".gnf");
-  // path.replace_extension(".gnf");
-  std::string realFile = Assets::TEXTUREDIR + path.string();
-  FILE* fp = fopen(realFile.c_str(), "rb");
+AGCTexture::AGCTexture(const std::string &filename) {
+  std::filesystem::path path(Assets::TEXTUREDIR + filename);
+  path.replace_extension(".gnf");
+  FILE *fp = fopen(path.c_str(), "rb");
 
   if (!fp) {
-    std::cout << __FUNCTION__ << "Can't load file " << filename << "\n";
+    PS5_ERROR("Failed to load file", path);
     return;
   }
 
-  // SCE_AGC_ASSERT_MSG_RETURN(fp, SCE_AGC_ERROR_FAILURE, "Could not open file
-  // %s", filename);
   fseek(fp, 0, SEEK_END);
   long sz = ftell(fp);
   if (sz <= 0) {
-    SCE_AGC_ERROR("Could not get the size of the file %s", filename.c_str());
+    PS5_ERROR("Could not get the size of the file", path.c_str());
     fclose(fp);
-    // return SCE_AGC_ERROR_FAILURE;
   }
   fseek(fp, 0, SEEK_SET);
 
-  gpuAllocation = MemoryAllocator::Allocate(sz, 64 * 1024);
-  printf("%s(%s): p=%p, sz=%lu\n", __func__, filename.c_str(), gpuAllocation,
-         sz);
-  size_t bytesRead = fread(gpuAllocation, 1, sz, fp);
+  allocation = MemoryAllocator::Allocate(sz, 64 * 1024);
+  size_t bytesRead = fread(allocation.ptr, 1, sz, fp);
   if (bytesRead != sz) {
-    SCE_AGC_ERROR("Could not read the entire contents of the file %s",
-                  filename.c_str());
+    PS5_ERROR("Failed to read the entire file", path.c_str(), " expected ", sz,
+              " bytes but got ", bytesRead);
     fclose(fp);
-    // return SCE_AGC_ERROR_FAILURE;
   }
   fclose(fp);
 
   SceError err =
-      sce::Agc::Core::translate(&agcTex, (sce::Gnf::GnfFileV5*)gpuAllocation);
-  // if (err == SCE_OK)
-  //{
-  //	sce::Agc::Core::registerResource(&agcTex, "%s", filename.c_str());
-  // }
+      sce::Agc::Core::translate(&agcTex, (sce::Gnf::GnfFileV5 *)allocation.ptr);
+  PS5_ASSERT(err == SCE_OK, "Failed to translate GNF file", path.c_str(),
+             " error: 0x", std::hex, err);
 }
 
-AGCTexture::AGCTexture() { gpuAllocation = 0; }
+AGCTexture::AGCTexture() { allocation = {}; }
 
 AGCTexture::~AGCTexture() {}

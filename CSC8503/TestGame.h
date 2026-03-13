@@ -1,31 +1,35 @@
 #pragma once
 
-#include "GameTechRendererInterface.h"
-#include "Shader.h"
-#include "scene.hpp"
 #include "EnemyGameObject.h"
-#include "ZetaComponents.h"
+#include "GameTechRendererInterface.h"
 #include "MainMenu.h"
 #include "NavigationMesh.h"
+#include "Shader.h"
+#include "ZetaComponents.h"
+#include "scene.hpp"
 
 #include <ecs/entity.hpp>
-#include <vector>
 #include <memory>
+#include <vector>
 
-//puzzleelements
-#include "Components/DoorComponent.h"
-#include "Events/PuzzleEvents.h"
-#include "Systems/DoorSystem.h"
+// puzzleelements
 #include "Components/ButtonComponent.h"
-#include "Systems/ButtonSystem.h"
-#include "Components/PlatformComponent.h"
-#include "Systems/PlatformSystem.h"
-#include "Components/PressurePlateComponent.h"
-#include "Systems/PressurePlateSystem.h"
+#include "Components/CableComponent.h"
+#include "Components/DoorComponent.h"
+#include "Components/GeneratorComponent.h"
 #include "Components/KeyComponent.h"
-#include "Systems/KeySystem.h"
+#include "Components/PlatformComponent.h"
 #include "Components/PoolsComponent.h"
+#include "Components/PressurePlateComponent.h"
+#include "Events/PuzzleEvents.h"
+#include "Systems/ButtonSystem.h"
+#include "Systems/CableSystem.h"
+#include "Systems/DoorSystem.h"
+#include "Systems/GeneratorSystem.h"
+#include "Systems/KeySystem.h"
+#include "Systems/PlatformSystem.h"
 #include "Systems/PoolsSystem.h"
+#include "Systems/PressurePlateSystem.h"
 #include "Components/GeneratorComponent.h"
 #include "Systems/GeneratorSystem.h"
 #include "Components/CableComponent.h"
@@ -33,7 +37,7 @@
 #include "components/networkObj.hpp"
 
 #ifdef JPH_PLATFORM_BLUE
-#include "Jolt/Core/PlatformBlue.h" 
+#include "Jolt/Core/PlatformBlue.h"
 #endif
 
 #include <Jolt/Jolt.h>
@@ -49,20 +53,20 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
-#include "NetworkSync.h"
-#include "GameServer.h"
 #include "GameClient.h"
+#include "GameServer.h"
+#include "NetworkSync.h"
 
 namespace NCL::CSC8503 {
 
-  class PlayerCharacter;
-  class ZetaCharacter;
-  class ThetaCharacter;
+class PlayerCharacter;
+class ZetaCharacter;
+class ThetaCharacter;
 
   class TestGame {
   public:
       TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-               JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state = GameState::TestLevel1);
+               JPH::PhysicsSystem& physics, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state = GameState::TestLevel1);
       ~TestGame();
 
       void UpdateGame(float dt);
@@ -125,42 +129,45 @@ namespace NCL::CSC8503 {
     void InitLevel_3();
     void OnLevelComplete(const Events::LevelCompleteEvent& e);
 
-    void HandleCharacterSwitch();
-    //void HandlePlayerInput(float dt);
-    void UpdateParticles(float dt);
-    void UpdateCamera(float dt);
-    void DrawNavigationMesh();
+  void HandleCharacterSwitch();
+  // void HandlePlayerInput(float dt);
+  void UpdateParticles(float dt);
+  void UpdateCamera(float dt);
+  void DrawNavigationMesh();
 
     InputTracker GatherInputs();
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
-    JPH::TempAllocatorImpl& tempAllocator;
     GameState currentState = GameState::TestLevel1;
     GameState nextStateRequest = GameState::Playing;
     MainMenu& menu;
 
-      JPH::JobSystemThreadPool& jobSystem;
+  JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
 
-      JPH::BodyInterface* bodyInterface;
+  JPH::JobSystemThreadPool jobSystem{
+      JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
+      static_cast<int>(std::thread::hardware_concurrency() - 1)};
 
-      NCL::Rendering::Mesh cubeMesh{};
-      NCL::Rendering::Mesh capsuleMesh{};
-      NCL::Rendering::Mesh sphereMesh{};
-      NCL::Rendering::SharedShader basicShader = nullptr;
-      NCL::Rendering::SharedTexture skybox = nullptr;
+  JPH::BodyInterface *bodyInterface;
 
-    ecs::Entity cameraEntity{};
+  NCL::Rendering::Mesh cubeMesh{};
+  NCL::Rendering::Mesh capsuleMesh{};
+  NCL::Rendering::Mesh sphereMesh{};
+  NCL::Rendering::SharedShader basicShader = nullptr;
+  NCL::Rendering::SharedTexture skybox = nullptr;
 
-    std::unique_ptr<ZetaCharacter> zeta;
-    std::unique_ptr<ThetaCharacter> theta;
-    PlayerCharacter* activeCharacter = nullptr;
+  ecs::Entity cameraEntity{};
 
-    bool tabKeyWasDown = false;
-    float damageCooldown = 0.0f;
+  std::unique_ptr<ZetaCharacter> zeta;
+  std::unique_ptr<ThetaCharacter> theta;
+  PlayerCharacter *activeCharacter = nullptr;
 
-    float accumulator = 0.0f;
+  bool tabKeyWasDown = false;
+  float damageCooldown = 0.0f;
+
+  float accumulator = 0.0f;
 
     std::shared_ptr<NetCodeSession> netcode = nullptr;
     NetworkRole mode;
@@ -184,20 +191,20 @@ namespace NCL::CSC8503 {
       bool zetaExited = false;
       bool thetaExited = false;
 
-      // Input state
-      enum class InputDevice { Keyboard, Gamepad };
-      InputDevice activeInput = InputDevice::Keyboard;
-   
-      // Particle tracking
-      struct ParticleInfo {
-        ecs::EntityHandle handle;
-        JPH::BodyID bodyID;
-        float lifetime;
-        float maxLifetime;
-      };
-      std::vector<ParticleInfo> particles;
+  // Input state
+  enum class InputDevice { Keyboard, Gamepad };
+  InputDevice activeInput = InputDevice::Keyboard;
 
-      //Nav mesh
-      std::unique_ptr<NavigationMesh> navMesh;
-    };
+  // Particle tracking
+  struct ParticleInfo {
+    ecs::EntityHandle handle;
+    JPH::BodyID bodyID;
+    float lifetime;
+    float maxLifetime;
+  };
+  std::vector<ParticleInfo> particles;
+
+  // Nav mesh
+  std::unique_ptr<NavigationMesh> navMesh;
+};
 } // namespace NCL::CSC8503

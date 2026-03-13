@@ -1,0 +1,48 @@
+// Pos
+   VertexLayout::Attribute(
+        VertexTableIndex{0},
+        VertexElementOffset{0},
+        VertexAttribute::Index::kVertexId,
+        VertexAttribute::Format::k32_32_32Float),
+    // U
+    VertexLayout::Attribute(
+        VertexTableIndex{0},
+        VertexAttribute::Format::k32Float,
+        VertexElementOffset{12},
+        VertexAttribute::Index::kVertexId),
+    // Colour
+    VertexLayout::Attribute( 
+        VertexTableIndex{0},
+        VertexAttribute::Format::k32_32_32_32Float,
+        VertexElementOffset{16},
+	    VertexAttribute::Index::kVertexId),
+    // Normal
+	VertexLayout::Attribute(
+		VertexTableIndex{0},
+		VertexAttribute::Format::k32_32_32Float,
+		VertexElementOffset{32},
+		VertexAttribute::Index::kVertexId),
+    // V
+    VertexLayout::Attribute(
+        VertexTableIndex{0},
+        VertexAttribute::Format::k32Float,
+        VertexElementOffset{44},
+        VertexAttribute::Index::kVertexId),
+    // Tangent
+    VertexLayout::Attribute(
+        VertexTableIndex{0},
+        VertexAttribute::Format::k32_32_32_32Float,
+        VertexElementOffset{48},
+        VertexAttribute::Index::kVertexId),
+    // Skin Weight
+    VertexLayout::Attribute(
+        VertexTableIndex{0},
+        VertexAttribute::Format::k32_32_32_32Float,
+        VertexElementOffset{64},
+        VertexAttribute::Index::kVertexId),
+    // Skin Index
+    VertexLayout::Attribute(
+        VertexTableIndex{0},
+        VertexAttribute::Format::k32_32_32_32SInt,
+        VertexElementOffset{80},
+        VertexAttribute::Index::kVertexId),
