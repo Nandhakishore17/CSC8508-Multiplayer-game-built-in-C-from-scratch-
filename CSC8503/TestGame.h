@@ -58,6 +58,12 @@ namespace NCL::CSC8503 {
   class ZetaCharacter;
   class ThetaCharacter;
 
+  struct EnemySpawnConfig {
+      Vector3 spawnPosition;
+      Vector3 patrolPointA;
+      Vector3 patrolPointB;
+  };
+
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
@@ -72,7 +78,7 @@ namespace NCL::CSC8503 {
     // Object spawning
     void SpawnRandomObjects();
     void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
-    void SpawnEnemies();
+    void SpawnEnemies(const std::vector<EnemySpawnConfig>& enemyConfigs);
     void SpawnDoors(const std::string& doorName,
                     const Vector3& position, const Vector3& scale,const Vector3& rotation, 
                     bool isExit, bool isRepeatable,
