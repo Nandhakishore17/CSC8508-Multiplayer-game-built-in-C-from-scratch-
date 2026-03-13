@@ -93,6 +93,11 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
 
   lEntity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f,
                                                10.0f);
+
+  FMOD_RESULT result = FMOD::System_Create(&audioSystem);
+  result = audioSystem->init(512, FMOD_INIT_NORMAL, nullptr);
+
+  result = audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr, &zapSound);
 }
 
 // ── HandleInput ────────────────────────────────────────────────────────────
@@ -143,6 +148,7 @@ void ZetaCharacter::HandleInput(float dt) {
 
   // Zap
   if (firePressed) {
+	  FMOD_RESULT result = audioSystem->playSound(zapSound, nullptr, false, &channel);
     FireZap(input.moveX, input.moveZ);
   }
 

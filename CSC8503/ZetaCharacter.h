@@ -5,6 +5,8 @@
 
 #include <vector>
 
+#include "fmod.hpp"
+
 namespace NCL::CSC8503 {
 
   class ZetaCharacter : public PlayerCharacter {
@@ -50,6 +52,10 @@ namespace NCL::CSC8503 {
     bool interactKeyWasDown = false;
 
     std::vector<ProjectileInfo> projectiles;
+
+	FMOD::System* audioSystem;
+	FMOD::Channel* channel;
+	FMOD::Sound* zapSound;
   };
 
 } // namespace NCL::CSC8503
