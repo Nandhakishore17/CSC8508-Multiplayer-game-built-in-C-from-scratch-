@@ -210,10 +210,10 @@ ZetaGame::ZetaGame(NCL::Scene &scene, GameTechRendererInterface &inRenderer,
         std::string entityName(data.entityName, data.nameLength);
 
         switch (data.meshType) {
-        case NetMeshType::Sphere:
+        case MeshType::Sphere:
           entity.addComponent<Rendering::Mesh>(sphereMesh);
           break;
-        case NetMeshType::Capsule:
+        case MeshType::Capsule:
           entity.addComponent<Rendering::Mesh>(capsuleMesh);
           break;
         default:
@@ -226,12 +226,12 @@ ZetaGame::ZetaGame(NCL::Scene &scene, GameTechRendererInterface &inRenderer,
         JPH::ObjectLayer layer = data.isStatic ? 0 : 1;
 
         JPH::Ref<JPH::Shape> shape;
-        if (data.meshType == NetMeshType::Sphere) {
+        if (data.meshType == MeshType::Sphere) {
           float radius = data.scale.x;
           shape = new JPH::SphereShape(radius);
-        } else if (data.meshType == NetMeshType::Capsule) {
+        } else if (data.meshType == MeshType::Capsule) {
           shape = new JPH::CapsuleShape(0.5f, 1.0f);
-        } else if (data.meshType == NetMeshType::Cube) {
+        } else if (data.meshType == MeshType::Cube) {
           shape = new JPH::BoxShape(JPH::Vec3(
               data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
         } else {

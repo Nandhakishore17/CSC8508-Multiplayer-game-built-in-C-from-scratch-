@@ -28,6 +28,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 
 #include "State.h"
 #include "StateMachine.h"
@@ -99,50 +100,53 @@ GamepadState PollGamepad() {
 }
 } // namespace
 
-TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-    PhysicsSystem& inPhysics, GameState state)
-    : scene(scene), renderer(inRenderer), physics(inPhysics),
-    currentState(state) {
+TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
+                   JPH::PhysicsSystem& physics,
+                   JPH::JobSystemThreadPool& inJobSystem, MainMenu& ref,
+                   GameState state)
+    : scene(scene),
+      renderer(renderer),
+      physics(physics),
+      currentState(state),
+      menu(ref),
+      networkValid(true) {
+  (void)inJobSystem;
   srand(static_cast<unsigned>(time(nullptr)));
 
-  this->mode = menuRef.GetNetworkRole();
-  this->characterChoice = menuRef.GetCharacterChoice();
-  this->playerName = menuRef.GetPlayerName();
+  mode = menu.GetNetworkRole();
+  characterChoice = menu.GetCharacterChoice();
+  playerName = menu.GetPlayerName();
 
-  auto& joltBodyInterface = physics.GetBodyInterface();
+  auto& joltBodyInterface = this->physics.GetBodyInterface();
+
   // puzzleElements Systems
-  doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher,
-                                                     joltBodyInterface);
-  buttonSystem =
-      std::make_unique<systems::ButtonSystem>(scene.getEcs(), dispatcher);
-  platformSystem = std::make_unique<systems::PlatformSystem>(
-      scene.getEcs(), dispatcher, joltBodyInterface);
-  pressurePlateSystem = std::make_unique<systems::PressurePlateSystem>(
-      scene.getEcs(), dispatcher, joltBodyInterface, physics);
-  generatorSystem =
-      std::make_unique<systems::GeneratorSystem>(scene.getEcs(), dispatcher);
-  cableSystem = std::make_unique<systems::CableSystem>(
-      scene.getEcs(), dispatcher, joltBodyInterface);
-  poolsSystem = std::make_unique<systems::PoolsSystem>(
-      scene.getEcs(), dispatcher, joltBodyInterface);
-  dispatcher.sink<Events::LevelCompleteEvent>()
-      .connect<&TestGame::OnLevelComplete>(*this);
+  doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
+  buttonSystem = std::make_unique<systems::ButtonSystem>(scene.getEcs(), dispatcher);
+  platformSystem = std::make_unique<systems::PlatformSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
+  pressurePlateSystem = std::make_unique<systems::PressurePlateSystem>(scene.getEcs(), dispatcher, joltBodyInterface, this->physics);
+  generatorSystem = std::make_unique<systems::GeneratorSystem>(scene.getEcs(), dispatcher);
+  cableSystem = std::make_unique<systems::CableSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
+  poolsSystem = std::make_unique<systems::PoolsSystem>(scene.getEcs(), dispatcher, joltBodyInterface);
+
+  dispatcher.sink<Events::LevelCompleteEvent>().connect<&TestGame::OnLevelComplete>(*this);
+
   InitialiseAssets();
 
   if (mode == NetworkRole::Host) {
-      netcode = std::make_shared<NetCodeSession>(scene, true, inPhysics);
-      netcode->SetPlayerCharacters(zeta.get(), theta.get());
+    netcode = std::make_shared<NetCodeSession>(scene, true, this->physics);
+    netcode->SetPlayerCharacters(zeta.get(), theta.get());
+    if (zeta) {
       zeta->SetNetcode(netcode.get());
-      netcode->SetPort(menu.GetHostPort());
-      netcode->SetupNetworking();
-  }
-  else if (mode == NetworkRole::Client) {
-      netcode = std::make_shared<NetCodeSession>(scene, false, inPhysics);
+    }
+    netcode->SetPort(menu.GetHostPort());
+    networkValid = netcode->SetupNetworking();
+  } else if (mode == NetworkRole::Client) {
+    netcode = std::make_shared<NetCodeSession>(scene, false, this->physics);
 
-      netcode->SetPort(menu.GetHostPort());
-      netcode->SetHostIP(menu.GetHostIP());
+    netcode->SetPort(menu.GetHostPort());
+    netcode->SetHostIP(menu.GetHostIP());
 
-      netcode->SetSpawnCallback([this, &scene](const SpawnPacket& sp) {
+    netcode->SetSpawnCallback([this, &scene](const SpawnPacket& sp) {
           auto& registry = scene.getEcs();
           auto view = registry.view<components::NetworkObj>();
           for (auto enttEntity : view) {
@@ -1906,9 +1910,6 @@ InputTracker TestGame::GatherInputs() {
     inputs.jump = kb->KeyDown(KeyCodes::SPACE);
     inputs.f = kb->KeyDown(KeyCodes::F);
     inputs.q = kb->KeyDown(KeyCodes::E) || kb->KeyDown(KeyCodes::Q);
-  navMesh = std::make_unique<NavigationMesh>("NavMesh3",
-                                             Vector3(-48.0f, -1.36f, 30.0f));
-  navMesh->PrintDebugInfo();
 
     return inputs;
 }
