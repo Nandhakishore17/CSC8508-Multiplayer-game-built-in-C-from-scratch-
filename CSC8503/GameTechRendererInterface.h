@@ -4,6 +4,7 @@
 #include "Mesh.h"
 #include "Shader.h"
 #include "Texture.h"
+#include "ncl-logger.hpp"
 
 namespace NCL {
   namespace CSC8503 {
@@ -13,7 +14,11 @@ namespace NCL {
       virtual ~GameTechRendererInterface() = default;
 
       ::NCL::Rendering::Mesh LoadMesh(const std::string& name) {
-        return LoadMeshes({name})[0];
+        auto meshes = LoadMeshes({name});
+        NCL_ASSERT(meshes.size() == 1,
+                   "Load mesh did not return 1 mesh, returned: {}",
+                   meshes.size());
+        return meshes.front();
       }
 
       virtual std::vector<Rendering::Mesh>

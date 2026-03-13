@@ -1,0 +1,85 @@
+#include "maths.psslh"
+#include "Buffers.psslh"
+
+struct VS_OUTPUT {
+	float4 position : S_POSITION;
+	nointerp float3 lightPosition : POSITION;
+	nointerp float radius: RADIUS;
+	nointerp float3 color : COLOR;
+	nointerp uint shadowMapIndex : SHADOWMAPINDEX;
+};
+
+struct LightOutput {
+	float4 diffuse;
+	float4 specular;
+};
+
+Texture2D<float4> albedo : register(t0);
+Texture2D<float4> normalTex : register(t1);
+Texture2D<float4> metRough : register(t2);
+Texture2D<float> depthTex : register(t3);
+SamplerState sampler : register(s0);
+
+[CxxSymbol("PointLightShader::ps"), profile("ps")]
+LightOutput main(VS_OUTPUT input) {
+	LightOutput output;
+
+	Camera cam = Cameras[0];
+
+	float2 uv = input.position.xy / cam.viewportSize;
+
+	float4 albedoSample = albedo.Sample(sampler, uv);
+	float3 normalSample = normalTex.Sample(sampler, uv).xyz;
+	float2 metRoughSample = metRough.Sample(sampler, uv).xy;
+	float depth = depthTex.Sample(sampler, uv);
+
+	float3 ndc = float3(uv * 2.0 - 1.0, depth);
+	ndc.y = -ndc.y;
+
+	float4 invClip = mul(cam.invViewProj, float4(ndc, 1.0));
+	float3 world = invClip.xyz / invClip.w;
+
+	float3 toLight = input.lightPosition - world;
+
+	float dist = length(toLight);
+
+	float atten = 1.0 - clamp(dist / input.radius, 0.0, 1.0);
+
+	if (atten == 0.0) {
+		discard;
+	}
+
+	float3 radiance = input.color * atten;
+
+	float3 normal = normalize(normalSample);
+
+	float3 incident = normalize(toLight);
+	float3 viewDir = normalize(cam.invView[3].xyz - world);
+	float3 halfDir = normalize(incident + viewDir);
+
+	float metallic = metRoughSample.x;
+	float roughness = metRoughSample.y;
+
+	float3 F0 = lerp(float3(0.04, 0.04, 0.04), albedoSample.xyz, metallic);
+
+	float NDF = DistributionGGX(normal, halfDir, roughness);
+	float G = GeometrySmith(normal, viewDir, incident, roughness);
+	float3 F = fresnelSchlick(max(dot(halfDir, viewDir), 0.0), F0);
+
+	float3 kS = F;
+	float3 kD = float3(1.0, 1.0, 1.0) - kS;
+	kD *= 1.0 - metallic;
+
+	float3 numerator = NDF*G* F;
+	float denom = 4.0 * max(dot(normal, viewDir), 0.0) * max(dot(normal, incident), 0.0) + 0.001;
+
+	float3 specularBRDF = numerator / denom;
+
+	float NdotL = max(dot(normal, incident), 0.0);
+
+	output.specular = float4(specularBRDF * radiance * NdotL, 1.0);
+	float3 adjucted = kD * albedoSample.xyz / PI;
+	output.diffuse = float4(adjucted * radiance * NdotL, 1.0);
+
+	return output;
+}

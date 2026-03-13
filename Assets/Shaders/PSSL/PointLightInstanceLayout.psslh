@@ -1,0 +1,30 @@
+// Position
+VertexLayout::Attribute(
+    VertexTableIndex{1},
+    VertexAttribute::Format::k32_32_32Float,
+    VertexElementOffset{0},
+    VertexAttribute::Index::kInstanceId),
+// Radius
+VertexLayout::Attribute(
+    VertexTableIndex{1},
+    VertexAttribute::Format::k32Float,
+    VertexElementOffset{12},
+    VertexAttribute::Index::kInstanceId),
+// Color
+VertexLayout::Attribute(
+    VertexTableIndex{1},
+    VertexAttribute::Format::k32_32_32Float,
+    VertexElementOffset{16},
+    VertexAttribute::Index::kInstanceId),
+// Shadow Camera Index
+VertexLayout::Attribute(
+    VertexTableIndex{1},
+    VertexAttribute::Format::k32UInt,
+    VertexElementOffset{28},
+    VertexAttribute::Index::kInstanceId),
+// Shadow Map Index
+VertexLayout::Attribute(
+    VertexTableIndex{1},
+    VertexAttribute::Format::k32UInt,
+    VertexElementOffset{32},
+    VertexAttribute::Index::kInstanceId),

@@ -14,7 +14,7 @@
 namespace NCL {
   class Scene {
   public:
-    template <typename... Component> inline auto view() {
+    template <typename... Component> inline decltype(auto) view() {
       return ecs.view<Component...>();
     }
 

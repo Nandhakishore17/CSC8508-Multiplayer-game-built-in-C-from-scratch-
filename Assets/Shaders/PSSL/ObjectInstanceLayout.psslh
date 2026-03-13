@@ -1,0 +1,45 @@
+// Model Matrix
+    VertexLayout::Attribute(
+        VertexTableIndex{1},
+        VertexAttribute::Format::k32_32_32_32Float,
+        VertexElementOffset{0},
+        VertexAttribute::Index::kInstanceId),
+    VertexLayout::Attribute(
+        VertexTableIndex{1},
+        VertexAttribute::Format::k32_32_32_32Float,
+        VertexElementOffset{16},
+        VertexAttribute::Index::kInstanceId),
+    VertexLayout::Attribute(
+        VertexTableIndex{1},
+        VertexAttribute::Format::k32_32_32_32Float,
+        VertexElementOffset{32},
+        VertexAttribute::Index::kInstanceId),
+    VertexLayout::Attribute(
+        VertexTableIndex{1},
+        VertexAttribute::Format::k32_32_32_32Float,
+        VertexElementOffset{48},
+        VertexAttribute::Index::kInstanceId),
+    // Color
+    VertexLayout::Attribute(
+        VertexTableIndex{1},
+        VertexAttribute::Format::k32_32_32_32Float,
+        VertexElementOffset{64},
+        VertexAttribute::Index::kInstanceId),
+    // Material Index
+    VertexLayout::Attribute(
+        VertexTableIndex{1},
+        VertexAttribute::Format::k32UInt,
+        VertexElementOffset{80},
+        VertexAttribute::Index::kInstanceId),
+    // Mesh Index
+    VertexLayout::Attribute(
+        VertexTableIndex{1},
+        VertexAttribute::Format::k32UInt,
+        VertexElementOffset{84},
+        VertexAttribute::Index::kInstanceId),
+    // Padding
+    VertexLayout::Attribute(
+        VertexTableIndex{1},
+        VertexAttribute::Format::k32_32Float,
+        VertexElementOffset{88},
+        VertexAttribute::Index::kInstanceId)

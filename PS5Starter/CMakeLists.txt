@@ -53,7 +53,7 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
     INTERPROCEDURAL_OPTIMIZATION_RELEASE "TRUE"
-    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    VS_DEBUGGER_WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
 ################################################################################
 # Compile and link options
@@ -80,7 +80,11 @@ if(PS5)
   file(GLOB_RECURSE ALL_SHADERS CONFIGURE_DEPENDS
   ${COMPILE_ASSET_ROOT}Shaders/PSSL/*.pssl
   )
+  file(GLOB_RECURSE SHADER_HEADERS CONFIGURE_DEPENDS
+  ${COMPILE_ASSET_ROOT}Shaders/PSSL/*.psslh
+  )
   source_group("Shader Files" FILES ${ALL_SHADERS})
+  source_group("Shader Headers" FILES ${SHADER_HEADERS})
   message("Found shader files:")
   message("${ALL_SHADERS}")
 
@@ -97,6 +101,7 @@ if(PS5)
     Shaders
     STATIC
     ${ALL_SHADERS}
+    ${SHADER_HEADERS}
   )
   set_target_properties(Shaders PROPERTIES LINKER_LANGUAGE WavePsslc)
 

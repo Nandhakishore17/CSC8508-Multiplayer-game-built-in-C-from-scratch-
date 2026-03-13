@@ -1,0 +1,10 @@
+struct SkinnedVertex {
+    float3 position : POSITION;
+    float u : TEXCOORD0;
+    float4 colour : COLOR;
+    float3 normal : NORMAL;
+    float v : TEXCOORD1;
+    float4 tangent : TANGENT;
+    float4 skinWeight : SKIN0;
+    int4 skinIndex : SKIN1;
+};
