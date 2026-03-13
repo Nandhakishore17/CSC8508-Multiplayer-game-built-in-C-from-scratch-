@@ -135,8 +135,6 @@ private:
       static_cast<int>(std::thread::hardware_concurrency() - 1)};
   JPH::BodyInterface *bodyInterface;
 
-      JPH::BodyInterface* bodyInterface;
-
       MyContactListener* contactListener;
 
 	  FMOD::System* audioSystem;
