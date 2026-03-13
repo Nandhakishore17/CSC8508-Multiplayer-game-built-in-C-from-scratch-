@@ -1,0 +1,30 @@
+struct Camera {
+  float4x4 projection;
+  float4x4 view;
+  float4x4 viewProj;
+
+  float4x4 invProjection;
+  float4x4 invView;
+  float4x4 invViewProj;
+  float2 viewportSize;
+  float2 viewportOffset;
+};
+
+struct InstanceData {
+  float4x4 modelMatrix;
+  float4 color;
+  uint materialIndex;
+  uint meshIndex;
+  float2 padding;
+};
+
+struct PointLightData {
+  float3 position;
+  float radius;
+  float3 color;
+  uint shadowMatrixIndex;
+  uint shadowMapIndex;
+};
+
+RegularBuffer<Camera> Cameras : register(t5);
+RegularBuffer<float4x4> ShadowMatrices : register(t6);

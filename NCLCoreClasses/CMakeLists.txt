@@ -129,6 +129,8 @@ add_library(NCL::Core ALIAS ${PROJECT_NAME})
 target_sources(${PROJECT_NAME}
   PUBLIC
   FILE_SET HEADERS
+  FILES
+  ${ALL_HEADERS}
   PRIVATE
   ${ALL_SOURCES}
 )

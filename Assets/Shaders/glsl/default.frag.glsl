@@ -76,11 +76,11 @@ void main() {
     emissionSample = texture(sampler2D(textures.t[mat.emission]), v2f.uv).rgb;
 
   if (isTextureValid(mat.metallic))
-    metallicSample = texture(sampler2D(textures.t[mat.metallic]), v2f.uv).rg;
+    metallicSample = texture(sampler2D(textures.t[mat.metallic]), v2f.uv).bg;
 
   color *= albedoSample * mat.albedoColour;
 
-  if (false && color.a < mat.alphaCutoff) {
+  if (color.a < mat.alphaCutoff) {
     discard;
   }
 
