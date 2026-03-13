@@ -92,6 +92,8 @@ namespace NCL::CSC8503 {
     JPH::BodyInterface& bodyInterface;
     JPH::PhysicsSystem& physics;
     NavigationMesh* navigationMesh;
+
+    int enemySerial = 0;
   };
 
 } // namespace NCL::CSC8503
