@@ -14,233 +14,239 @@ https://research.ncl.ac.uk/game/
 #include <vector>
 
 namespace NCL {
-  namespace Rendering {
-    class RendererBase;
+namespace Rendering {
+class RendererBase;
 
-    using namespace NCL::Maths;
+using namespace NCL::Maths;
 
-    namespace GeometryPrimitive {
-      enum Type : uint32_t {
-        Points,
-        Lines,
-        Triangles,
-        TriangleFan,
-        TriangleStrip,
-        Patches,
-        MAX_PRIM
-      };
-    };
+namespace GeometryPrimitive {
+enum Type : uint32_t {
+  Points,
+  Lines,
+  Triangles,
+  TriangleFan,
+  TriangleStrip,
+  Patches,
+  MAX_PRIM
+};
+};
 
-    namespace VertexAttribute {
-      enum Type : uint32_t {
-        Positions,
-        Colours,
-        TextureCoords,
-        Normals,
-        Tangents,
-        JointWeights,
-        JointIndices,
-        MAX_ATTRIBUTES
-      };
+namespace VertexAttribute {
+enum Type : uint32_t {
+  Positions,
+  Colours,
+  TextureCoords,
+  Normals,
+  Tangents,
+  JointWeights,
+  JointIndices,
+  MAX_ATTRIBUTES
+};
 
-      const std::string Names[VertexAttribute::MAX_ATTRIBUTES] = {
-          std::string("Positions"),    std::string("Colours"),
-          std::string("Tex Coords"),   std::string("Normals"),
-          std::string("Tangents"),     std::string("Joint Weights"),
-          std::string("Joint Indices")};
-    }; // namespace VertexAttribute
+const std::string Names[VertexAttribute::MAX_ATTRIBUTES] = {
+    std::string("Positions"),    std::string("Colours"),
+    std::string("Tex Coords"),   std::string("Normals"),
+    std::string("Tangents"),     std::string("Joint Weights"),
+    std::string("Joint Indices")};
+}; // namespace VertexAttribute
 
-    struct SubMesh {
-      int start;
-      int count;
-      int index = ~0;
-    };
+struct SubMesh {
+  int start;
+  int count;
+  int index = ~0;
+};
 
-    class MeshData {
-    public:
-      struct SkinnedVertex {
-        Vector3 position;
-        float u;
-        Vector4 colour = {1.f, 1.f, 1.f, 1.f};
-        Vector3 normal = {0.f, 0.f, 1.f};
-        float v;
-        Vector4 tangent;
-        Vector4 skinWeight;
-        Vector4i skinIndex;
-      };
+class MeshData {
+public:
+  struct SkinnedVertex {
+    Vector3 position;
+    float u;
+    Vector4 colour = {1.f, 1.f, 1.f, 1.f};
+    Vector3 normal = {0.f, 0.f, 1.f};
+    float v;
+    Vector4 tangent;
+    Vector4 skinWeight;
+    Vector4i skinIndex;
+  };
 
-      GeometryPrimitive::Type GetPrimitiveType() const { return primType; }
+  struct Vertex {
+    Vector3 position;
+    float u;
+    Vector4 colour = {1.f, 1.f, 1.f, 1.f};
+    Vector3 normal = {0.f, 0.f, 1.f};
+    float v;
+    Vector4 tangent;
+  };
 
-      void SetPrimitiveType(GeometryPrimitive::Type type) { primType = type; }
+  GeometryPrimitive::Type GetPrimitiveType() const { return primType; }
 
-      size_t GetPrimitiveCount(size_t subMesh) const {
-        if (subMesh >= subMeshes.size()) {
-          return 0;
-        }
+  void SetPrimitiveType(GeometryPrimitive::Type type) { primType = type; }
 
-        size_t entryCount = subMeshes[subMesh].count;
+  size_t GetPrimitiveCount(size_t subMesh) const {
+    if (subMesh >= subMeshes.size()) {
+      return 0;
+    }
 
-        switch (GetPrimitiveType()) {
-        case GeometryPrimitive::Points:
-          return entryCount;
-        case GeometryPrimitive::Lines:
-          return entryCount / 2;
-        case GeometryPrimitive::Triangles:
-          return entryCount / 3;
-        case GeometryPrimitive::TriangleFan:
-          return 0;
-        case GeometryPrimitive::TriangleStrip:
-          return 0;
-        case GeometryPrimitive::Patches:
-          return 0;
-        default:
-          return 0;
-        }
-        return 0;
-      }
+    size_t entryCount = subMeshes[subMesh].count;
 
-      size_t GetPrimitiveCount() const {
-        size_t vertCount = GetVertexCount();
-        size_t indexCount = GetIndexCount();
+    switch (GetPrimitiveType()) {
+    case GeometryPrimitive::Points:
+      return entryCount;
+    case GeometryPrimitive::Lines:
+      return entryCount / 2;
+    case GeometryPrimitive::Triangles:
+      return entryCount / 3;
+    case GeometryPrimitive::TriangleFan:
+      return 0;
+    case GeometryPrimitive::TriangleStrip:
+      return 0;
+    case GeometryPrimitive::Patches:
+      return 0;
+    default:
+      return 0;
+    }
+    return 0;
+  }
 
-        size_t entryCount = indexCount ? indexCount : vertCount;
+  size_t GetPrimitiveCount() const {
+    size_t vertCount = GetVertexCount();
+    size_t indexCount = GetIndexCount();
 
-        switch (GetPrimitiveType()) {
-        case GeometryPrimitive::Points:
-          return entryCount;
-        case GeometryPrimitive::Lines:
-          return entryCount / 2;
-        case GeometryPrimitive::Triangles:
-          return entryCount / 3;
-        case GeometryPrimitive::TriangleFan:
-          return 0;
-        case GeometryPrimitive::TriangleStrip:
-          return 0;
-        case GeometryPrimitive::Patches:
-          return 0;
-        default:
-          return 0;
-        }
-        return 0;
-      }
+    size_t entryCount = indexCount ? indexCount : vertCount;
 
-      size_t GetVertexCount() const { return vertices.size(); }
+    switch (GetPrimitiveType()) {
+    case GeometryPrimitive::Points:
+      return entryCount;
+    case GeometryPrimitive::Lines:
+      return entryCount / 2;
+    case GeometryPrimitive::Triangles:
+      return entryCount / 3;
+    case GeometryPrimitive::TriangleFan:
+      return 0;
+    case GeometryPrimitive::TriangleStrip:
+      return 0;
+    case GeometryPrimitive::Patches:
+      return 0;
+    default:
+      return 0;
+    }
+    return 0;
+  }
 
-      size_t GetIndexCount() const { return indices.size(); }
+  size_t GetVertexCount() const { return vertices.size(); }
 
-      size_t GetJointCount() const { return jointNames.size(); }
+  size_t GetIndexCount() const { return indices.size(); }
 
-      size_t GetSubMeshCount() const { return subMeshes.size(); }
+  size_t GetJointCount() const { return jointNames.size(); }
 
-      const SubMesh* GetSubMesh(unsigned int i) const {
-        if (i > subMeshes.size()) {
-          return nullptr;
-        }
-        return &subMeshes[i];
-      }
+  size_t GetSubMeshCount() const { return subMeshes.size(); }
 
-      void AddSubMesh(int startIndex, int indexCount, int baseVertex,
-                      const std::string& newName = "") {
-        SubMesh m;
-        m.count = indexCount;
-        m.start = startIndex;
+  const SubMesh *GetSubMesh(unsigned int i) const {
+    if (i > subMeshes.size()) {
+      return nullptr;
+    }
+    return &subMeshes[i];
+  }
 
-        subMeshes.push_back(m);
-        subMeshNames.push_back(newName);
-      }
+  void AddSubMesh(int startIndex, int indexCount, int baseVertex,
+                  const std::string &newName = "") {
+    SubMesh m;
+    m.count = indexCount;
+    m.start = startIndex;
 
-      int GetIndexForJoint(const std::string& name) const;
+    subMeshes.push_back(m);
+    subMeshNames.push_back(newName);
+  }
 
-      const std::vector<Matrix4>& GetBindPose() const { return bindPose; }
-      const std::vector<Matrix4>& GetInverseBindPose() const {
-        return inverseBindPose;
-      }
+  int GetIndexForJoint(const std::string &name) const;
 
-      void SetVertices(std::vector<SkinnedVertex> verts) {
-        vertices = std::move(verts);
-      }
+  const std::vector<Matrix4> &GetBindPose() const { return bindPose; }
+  const std::vector<Matrix4> &GetInverseBindPose() const {
+    return inverseBindPose;
+  }
 
-      void SetIndices(std::vector<uint32_t> ind) { indices = std::move(ind); }
+  void SetVertices(std::vector<SkinnedVertex> verts) {
+    vertices = std::move(verts);
+  }
 
-      void SetSubMeshes(const std::vector<SubMesh>& meshes);
-      void SetSubMeshes(std::vector<SubMesh>&& meshes) {
-        subMeshes = std::move(meshes);
-      }
-      void SetSubMeshNames(const std::vector<std::string>& newnames);
+  void SetIndices(std::vector<uint32_t> ind) { indices = std::move(ind); }
 
-      void SetJointNames(const std::vector<std::string>& newnames);
-      void SetJointParents(const std::vector<int>& newParents);
-      void SetBindPose(const std::vector<Matrix4>& newMats);
-      void SetInverseBindPose(const std::vector<Matrix4>& newMats);
-      void CalculateInverseBindPose();
+  void SetSubMeshes(const std::vector<SubMesh> &meshes);
+  void SetSubMeshes(std::vector<SubMesh> &&meshes) {
+    subMeshes = std::move(meshes);
+  }
+  void SetSubMeshNames(const std::vector<std::string> &newnames);
 
-      bool GetVertexIndicesForTri(unsigned int i, unsigned int& a,
-                                  unsigned int& b, unsigned int& c) const;
-      bool GetTriangle(unsigned int i, Vector3& a, Vector3& b,
-                       Vector3& c) const;
-      bool GetNormalForTri(unsigned int i, Vector3& n) const;
-      bool HasTriangle(unsigned int i) const;
+  void SetJointNames(const std::vector<std::string> &newnames);
+  void SetJointParents(const std::vector<int> &newParents);
+  void SetBindPose(const std::vector<Matrix4> &newMats);
+  void SetInverseBindPose(const std::vector<Matrix4> &newMats);
+  void CalculateInverseBindPose();
 
-      const std::vector<int>& GetJointParents() const { return jointParents; }
+  bool GetVertexIndicesForTri(unsigned int i, unsigned int &a, unsigned int &b,
+                              unsigned int &c) const;
+  bool GetTriangle(unsigned int i, Vector3 &a, Vector3 &b, Vector3 &c) const;
+  bool GetNormalForTri(unsigned int i, Vector3 &n) const;
+  bool HasTriangle(unsigned int i) const;
 
-      const std::vector<std::string>& GetJointNames() const {
-        return jointNames;
-      }
+  const std::vector<int> &GetJointParents() const { return jointParents; }
 
-      const std::vector<std::string>& GetSubMeshNames() const {
-        return subMeshNames;
-      }
+  const std::vector<std::string> &GetJointNames() const { return jointNames; }
 
-      const std::vector<SubMesh>& GetSubMeshes() const { return subMeshes; }
+  const std::vector<std::string> &GetSubMeshNames() const {
+    return subMeshNames;
+  }
 
-      const std::vector<MeshData::SkinnedVertex>& GetVertexData() const {
-        return vertices;
-      }
-      const std::vector<unsigned int>& GetIndexData() const { return indices; }
+  const std::vector<SubMesh> &GetSubMeshes() const { return subMeshes; }
 
-      void SetDebugName(const std::string& debugName);
+  const std::vector<MeshData::SkinnedVertex> &GetVertexData() const {
+    return vertices;
+  }
+  const std::vector<unsigned int> &GetIndexData() const { return indices; }
 
-      uint32_t GetAssetID() const { return assetID; }
+  void SetDebugName(const std::string &debugName);
 
-      void SetAssetID(uint32_t newID) { assetID = newID; }
+  uint32_t GetAssetID() const { return assetID; }
 
-      struct Bounds {
-        Vector3 min;
-        Vector3 max;
-      };
+  void SetAssetID(uint32_t newID) { assetID = newID; }
 
-      [[nodiscard]] const std::vector<Bounds>& GetSubMeshBounds() const {
-        return subMeshBounds;
-      }
-      void SetSubMeshBounds(const std::vector<Bounds>& newBounds) {
-        subMeshBounds = newBounds;
-      }
+  struct Bounds {
+    Vector3 min;
+    Vector3 max;
+  };
 
-      explicit MeshData();
+  [[nodiscard]] const std::vector<Bounds> &GetSubMeshBounds() const {
+    return subMeshBounds;
+  }
+  void SetSubMeshBounds(const std::vector<Bounds> &newBounds) {
+    subMeshBounds = newBounds;
+  }
 
-    protected:
-      GeometryPrimitive::Type primType;
-      std::string debugName;
-      uint32_t assetID;
+  explicit MeshData();
 
-      std::vector<SkinnedVertex> vertices;
-      std::vector<unsigned int> indices;
-      std::vector<SubMesh> subMeshes;
-      std::vector<std::string> subMeshNames;
-      std::vector<Bounds> subMeshBounds;
+protected:
+  GeometryPrimitive::Type primType;
+  std::string debugName;
+  uint32_t assetID;
 
-      std::vector<std::string> jointNames;
-      std::vector<int> jointParents;
-      std::vector<Matrix4> bindPose;
-      std::vector<Matrix4> inverseBindPose;
-    };
+  std::vector<SkinnedVertex> vertices;
+  std::vector<unsigned int> indices;
+  std::vector<SubMesh> subMeshes;
+  std::vector<std::string> subMeshNames;
+  std::vector<Bounds> subMeshBounds;
 
-    struct Mesh {
-      uint32_t firstVertex;
-      uint32_t firstIndex;
+  std::vector<std::string> jointNames;
+  std::vector<int> jointParents;
+  std::vector<Matrix4> bindPose;
+  std::vector<Matrix4> inverseBindPose;
+};
 
-      std::vector<SubMesh> subMeshes{};
-    };
+struct Mesh {
+  uint32_t firstVertex;
+  uint32_t firstIndex;
 
-  }; // namespace Rendering
+  std::vector<SubMesh> subMeshes{};
+};
+
+}; // namespace Rendering
 } // namespace NCL
