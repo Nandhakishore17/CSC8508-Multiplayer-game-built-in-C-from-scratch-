@@ -8,8 +8,6 @@ layout(location = 2) in vec4 color;
 layout(location = 3) in vec3 normal;
 layout(location = 4) in float v;
 layout(location = 5) in vec4 tangent;
-layout(location = 6) in vec4 skinWeight;
-layout(location = 7) in ivec4 skinIndex;
 
 struct InstanceData {
   vec3 position;

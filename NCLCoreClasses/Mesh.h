@@ -78,6 +78,11 @@ public:
     Vector4 tangent;
   };
 
+  struct Skin {
+    Vector4 skinWeight;
+    Vector4i skinIndex;
+  };
+
   GeometryPrimitive::Type GetPrimitiveType() const { return primType; }
 
   void SetPrimitiveType(GeometryPrimitive::Type type) { primType = type; }
@@ -165,11 +170,16 @@ public:
     return inverseBindPose;
   }
 
-  void SetVertices(std::vector<SkinnedVertex> verts) {
-    vertices = std::move(verts);
+  void SetVertices(const std::vector<Vertex> &verts) { vertices = verts; }
+  void SetSkinData(const std::vector<Skin> &skin) { vertexSkinData = skin; }
+  void SetIndices(const std::vector<uint32_t> &ind) { indices = ind; }
+  void SetVertices(std::vector<Vertex> &&verts) { vertices = std::move(verts); }
+
+  void SetSkinData(std::vector<Skin> &&skin) {
+    vertexSkinData = std::move(skin);
   }
 
-  void SetIndices(std::vector<uint32_t> ind) { indices = std::move(ind); }
+  void SetIndices(std::vector<uint32_t> &&ind) { indices = std::move(ind); }
 
   void SetSubMeshes(const std::vector<SubMesh> &meshes);
   void SetSubMeshes(std::vector<SubMesh> &&meshes) {
@@ -199,8 +209,11 @@ public:
 
   const std::vector<SubMesh> &GetSubMeshes() const { return subMeshes; }
 
-  const std::vector<MeshData::SkinnedVertex> &GetVertexData() const {
+  const std::vector<MeshData::Vertex> &GetVertexData() const {
     return vertices;
+  }
+  const std::vector<MeshData::Skin> &GetSkinData() const {
+    return vertexSkinData;
   }
   const std::vector<unsigned int> &GetIndexData() const { return indices; }
 
@@ -229,7 +242,8 @@ protected:
   std::string debugName;
   uint32_t assetID;
 
-  std::vector<SkinnedVertex> vertices;
+  std::vector<Vertex> vertices;
+  std::vector<Skin> vertexSkinData;
   std::vector<unsigned int> indices;
   std::vector<SubMesh> subMeshes;
   std::vector<std::string> subMeshNames;
@@ -244,6 +258,8 @@ protected:
 struct Mesh {
   uint32_t firstVertex;
   uint32_t firstIndex;
+  uint32_t vertexCount;
+  uint32_t skinOffset;
 
   std::vector<SubMesh> subMeshes{};
 };

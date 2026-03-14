@@ -233,6 +233,7 @@ protected:
 
   struct Buffers {
     gl::Buffer vertices = gl::Buffer::uninitialized();
+    gl::Buffer skinData = gl::Buffer::uninitialized();
     gl::Buffer indices = gl::Buffer::uninitialized();
     gl::Buffer meshData = gl::Buffer::uninitialized();
     gl::Buffer textures = gl::Buffer::uninitialized();
@@ -240,6 +241,7 @@ protected:
     gl::Buffer indirectDraw = gl::Buffer::uninitialized();
     gl::Buffer frameData = gl::Buffer::uninitialized();
     GLuint vertexEnd = 0;
+    GLuint skinDataEnd = 0;
     GLuint indexEnd = 0;
     GLuint meshDataEnd = 0;
     GLuint textureEnd = 0;

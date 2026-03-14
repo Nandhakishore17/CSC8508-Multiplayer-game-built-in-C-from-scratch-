@@ -46,16 +46,16 @@ using namespace NCL::Rendering;
 
 using std::string;
 
-Rendering::SharedShader Renderer::LoadShader(const std::string& vertex,
-                                             const std::string& fragment) {
+Rendering::SharedShader Renderer::LoadShader(const std::string &vertex,
+                                             const std::string &fragment) {
   return std::make_shared<OGLShader>(vertex, fragment);
 }
 
 std::vector<Rendering::Mesh>
-Renderer::LoadMeshes(const std::vector<std::string>& names) {
+Renderer::LoadMeshes(const std::vector<std::string> &names) {
   std::vector<::NCL::Rendering::MeshData> meshData{};
 
-  for (const auto& name : names) {
+  for (const auto &name : names) {
 #ifndef NDEBUG
     std::filesystem::path path = name;
 
@@ -82,34 +82,41 @@ Renderer::LoadMeshes(const std::vector<std::string>& names) {
 }
 
 std::vector<Rendering::Mesh>
-Renderer::LoadMeshes(const std::vector<Rendering::MeshData>& meshData) {
+Renderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
   GLuint meshVerticesSize = 0;
+  GLuint meshSkinSize = 0;
   GLuint meshIndicesSize = 0;
   GLuint meshDataSize = 0;
 
-  for (const auto& mesh : meshData) {
-    meshVerticesSize += mesh.GetVertexData().size() *
-                        sizeof(Rendering::MeshData::SkinnedVertex);
+  for (const auto &mesh : meshData) {
+    meshVerticesSize +=
+        mesh.GetVertexData().size() * sizeof(Rendering::MeshData::Vertex);
+    meshSkinSize +=
+        mesh.GetSkinData().size() * sizeof(Rendering::MeshData::Skin);
     meshIndicesSize += mesh.GetIndexData().size() * sizeof(unsigned int);
     meshDataSize += mesh.GetSubMeshCount() * sizeof(MeshData);
   }
 
   if (meshVerticesSize == 0 || meshIndicesSize == 0 || meshDataSize == 0) {
     OGL_ERROR("No valid meshes to load! Verts: {}, Indicies:{}, Mesh Data: {}",
-              meshVerticesSize / sizeof(Rendering::MeshData::SkinnedVertex),
+              meshVerticesSize / sizeof(Rendering::MeshData::Vertex),
               meshIndicesSize / sizeof(uint32_t),
               meshDataSize / sizeof(MeshData));
     return {};
   }
 
   GLuint requiredVertexBufferSize = meshVerticesSize + buffers.vertexEnd;
+  GLuint requiredSkinBufferSize = meshSkinSize + buffers.skinDataEnd;
   GLuint requiredIndexBufferSize = meshIndicesSize + buffers.indexEnd;
   GLuint requiredMeshDataBufferSize = meshDataSize + buffers.meshDataEnd;
 
   if (buffers.vertices.size() < requiredVertexBufferSize) {
     buffers.vertices.reallocate(requiredVertexBufferSize, true);
     meshVao.bindVertexBuffer(0, buffers.vertices.id(), 0,
-                             sizeof(::NCL::Rendering::MeshData::SkinnedVertex));
+                             sizeof(::NCL::Rendering::MeshData::Vertex));
+  }
+  if (buffers.skinData.size() < requiredSkinBufferSize) {
+    buffers.skinData.reallocate(requiredSkinBufferSize, true);
   }
   if (buffers.indices.size() < requiredIndexBufferSize) {
     buffers.indices.reallocate(requiredIndexBufferSize, true);
@@ -129,28 +136,41 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData>& meshData) {
                            nullptr, gl::Buffer::Usage::WRITE};
   stagingBuffer.label("Mesh Staging Buffer");
 
-  GLuint meshDataOffset = meshVerticesSize + meshIndicesSize;
+  GLuint skinDataOffset = meshVerticesSize;
+  GLuint indexDataOffset = meshVerticesSize + meshSkinSize;
+  GLuint meshDataOffset = meshVerticesSize + meshSkinSize + meshIndicesSize;
 
   {
     auto mapping = stagingBuffer.map(gl::Buffer::Mapping::WRITE);
-    ::NCL::Rendering::MeshData::SkinnedVertex* vertexMapping =
-        mapping.as<Rendering::MeshData::SkinnedVertex>();
-    uint32_t* indexMapping = mapping.as<uint32_t>(meshVerticesSize);
-    MeshData* meshDataMapping = mapping.as<MeshData>(meshDataOffset);
+    ::NCL::Rendering::MeshData::Vertex *vertexMapping =
+        mapping.as<Rendering::MeshData::Vertex>();
+    ::NCL::Rendering::MeshData::Skin *skinMapping =
+        mapping.as<Rendering::MeshData::Skin>(skinDataOffset);
+    uint32_t *indexMapping = mapping.as<uint32_t>(indexDataOffset);
+    MeshData *meshDataMapping = mapping.as<MeshData>(meshDataOffset);
 
     GLuint firstVertex =
-        buffers.vertexEnd / sizeof(::NCL::Rendering::MeshData::SkinnedVertex);
+        buffers.vertexEnd / sizeof(::NCL::Rendering::MeshData::Vertex);
     GLuint firstIndex = buffers.indexEnd / sizeof(uint32_t);
+
+    GLuint skinIndex =
+        buffers.skinDataEnd / sizeof(::NCL::Rendering::MeshData::Skin);
 
     GLuint submeshIndex = buffers.meshDataEnd / sizeof(MeshData);
 
-    for (const auto& data : meshData) {
-      auto& vertices = data.GetVertexData();
+    for (const auto &data : meshData) {
+      auto &vertices = data.GetVertexData();
       GLuint vSize =
-          vertices.size() * sizeof(::NCL::Rendering::MeshData::SkinnedVertex);
+          vertices.size() * sizeof(::NCL::Rendering::MeshData::Vertex);
       memcpy(vertexMapping, vertices.data(), vSize);
 
-      auto& indices = data.GetIndexData();
+      auto &skinData = data.GetSkinData();
+      GLuint sSize = skinData.size() * sizeof(::NCL::Rendering::MeshData::Skin);
+      if (sSize > 0) {
+        memcpy(skinMapping, skinData.data(), sSize);
+      }
+
+      auto &indices = data.GetIndexData();
       GLuint iSize = indices.size() * sizeof(unsigned int);
       memcpy(indexMapping, indices.data(), iSize);
 
@@ -166,7 +186,7 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData>& meshData) {
       }
 
       for (size_t i = 0; i < submeshes.size(); ++i) {
-        auto& submesh = submeshes[i];
+        auto &submesh = submeshes[i];
         submesh.index = submeshIndex++;
         MeshData d{
             .minBounds = data.GetSubMeshBounds()[i].min,
@@ -180,12 +200,15 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData>& meshData) {
       }
 
       vertexMapping += vertices.size();
+      skinMapping += skinData.size();
       indexMapping += indices.size();
 
-      meshes.emplace_back(firstVertex, firstIndex, std::move(submeshes));
+      meshes.emplace_back(firstVertex, firstIndex, vertices.size(), skinIndex,
+                          std::move(submeshes));
 
       firstVertex += vertices.size();
       firstIndex += indices.size();
+      skinIndex += skinData.size();
     }
   }
 
@@ -193,7 +216,9 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData>& meshData) {
 
   stagingBuffer.copyTo(buffers.vertices, 0, buffers.vertexEnd,
                        meshVerticesSize);
-  stagingBuffer.copyTo(buffers.indices, meshVerticesSize, buffers.indexEnd,
+  stagingBuffer.copyTo(buffers.skinData, skinDataOffset, buffers.skinDataEnd,
+                       meshSkinSize);
+  stagingBuffer.copyTo(buffers.indices, indexDataOffset, buffers.indexEnd,
                        meshIndicesSize);
   stagingBuffer.copyTo(buffers.meshData, meshDataOffset, buffers.meshDataEnd,
                        meshDataSize);
@@ -202,6 +227,7 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData>& meshData) {
   f.wait();
 
   buffers.vertexEnd += meshVerticesSize;
+  buffers.skinDataEnd += meshSkinSize;
   buffers.indexEnd += meshIndicesSize;
   buffers.meshDataEnd += meshDataSize;
 
@@ -209,26 +235,26 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData>& meshData) {
 }
 
 namespace {
-  void processNode(const std::shared_ptr<GLTFNode>& node,
-                   const std::vector<Mesh>& meshes,
-                   const std::vector<Material>& materials,
-                   LoadedGLTFNode& loadedNode) {
-    if (node->mesh != ~0u) {
-      loadedNode.mesh = meshes[node->mesh];
+void processNode(const std::shared_ptr<GLTFNode> &node,
+                 const std::vector<Mesh> &meshes,
+                 const std::vector<Material> &materials,
+                 LoadedGLTFNode &loadedNode) {
+  if (node->mesh != ~0u) {
+    loadedNode.mesh = meshes[node->mesh];
 
-      loadedNode.material = materials[node->mesh];
-    }
-
-    loadedNode.localMatrix = node->localMatrix;
-
-    for (const auto& child : node->children) {
-      loadedNode.children.emplace_back();
-      processNode(child, meshes, materials, loadedNode.children.back());
-    }
+    loadedNode.material = materials[node->mesh];
   }
+
+  loadedNode.localMatrix = node->localMatrix;
+
+  for (const auto &child : node->children) {
+    loadedNode.children.emplace_back();
+    processNode(child, meshes, materials, loadedNode.children.back());
+  }
+}
 } // namespace
 
-LoadedGLTFScene Renderer::LoadGltf(const std::string& filename) {
+LoadedGLTFScene Renderer::LoadGltf(const std::string &filename) {
   LoadedGLTFScene scene;
 
   GLTFScene rawScene;
@@ -240,9 +266,9 @@ LoadedGLTFScene Renderer::LoadGltf(const std::string& filename) {
 
   std::vector<Material> materials;
   materials.reserve(rawScene.materials.size());
-  for (const Material& material : rawScene.materials) {
+  for (const Material &material : rawScene.materials) {
     Material mat = material;
-    for (uint32_t& index : mat.indices) {
+    for (uint32_t &index : mat.indices) {
       index = materialLayers[index];
     }
     materials.emplace_back(std::move(mat));
@@ -251,7 +277,7 @@ LoadedGLTFScene Renderer::LoadGltf(const std::string& filename) {
   OGL_ASSERT(meshes.size() == rawScene.meshes.size(),
              "Mesh count mismatch when loading GLTF scene {}", filename);
 
-  for (const auto& rootNode : rawScene.rootNodes) {
+  for (const auto &rootNode : rawScene.rootNodes) {
     scene.nodes.emplace_back();
     processNode(rootNode, meshes, materials, scene.nodes.back());
   }
@@ -259,12 +285,12 @@ LoadedGLTFScene Renderer::LoadGltf(const std::string& filename) {
   return scene;
 }
 
-SharedTexture Renderer::LoadTexture(const std::string& name) {
+SharedTexture Renderer::LoadTexture(const std::string &name) {
   auto t = OGLTexture::TextureFromFile(name);
 
   OGL_ASSERT(t, "Failed to load texture {}", name);
 
-  const auto& handle = t->getHandle();
+  const auto &handle = t->getHandle();
   auto rawHandle = handle.handle();
 
   gl::Buffer staging{sizeof(gl::RawTextureHandle), &rawHandle};
@@ -291,15 +317,15 @@ SharedTexture Renderer::LoadTexture(const std::string& name) {
 }
 
 SharedTexture
-Renderer::LoadCubemap(const std::string& right, const std::string& left,
-                      const std::string& up, const std::string& down,
-                      const std::string& front, const std::string& back) {
+Renderer::LoadCubemap(const std::string &right, const std::string &left,
+                      const std::string &up, const std::string &down,
+                      const std::string &front, const std::string &back) {
   auto t = OGLTexture::LoadCubemap(right, left, up, down, front, back);
 
   OGL_ASSERT(t, "Failed to load cubemap with files {}, {}, {}, {}, {}, {}",
              right, left, up, down, front, back);
 
-  const auto& handle = t->getHandle();
+  const auto &handle = t->getHandle();
   auto rawHandle = handle.handle();
 
   gl::Buffer staging{sizeof(gl::RawTextureHandle), &rawHandle};
@@ -327,7 +353,7 @@ Renderer::LoadCubemap(const std::string& right, const std::string& left,
 }
 
 std::vector<uint32_t> Renderer::LoadMaterialLayers(
-    const std::vector<GLTFMaterialLayer>& materialLayers) {
+    const std::vector<GLTFMaterialLayer> &materialLayers) {
   std::vector<uint32_t> indices;
   indices.reserve(materialLayers.size());
 
@@ -343,11 +369,11 @@ std::vector<uint32_t> Renderer::LoadMaterialLayers(
                                gl::Buffer::Usage::DYNAMIC};
   {
     gl::Mapping mapping = stagingBuffer.map(gl::Buffer::Mapping::WRITE);
-    MaterialData* m = mapping.as<MaterialData>();
+    MaterialData *m = mapping.as<MaterialData>();
 
     uint32_t index = buffers.materialEnd / sizeof(MaterialData);
 
-    for (const auto& layer : materialLayers) {
+    for (const auto &layer : materialLayers) {
       MaterialData data{};
       data.albedo = layer.albedo ? layer.albedo->GetIndex() : ~0u;
       data.bump = layer.bump ? layer.bump->GetIndex() : ~0u;
@@ -388,8 +414,8 @@ std::vector<uint32_t> Renderer::LoadMaterialLayers(
 #ifdef OPENGL_DEBUGGING
 static void APIENTRY DebugCallback(GLenum source, GLenum type, GLuint id,
                                    GLenum severity, GLsizei length,
-                                   const GLchar* message,
-                                   const void* userParam);
+                                   const GLchar *message,
+                                   const void *userParam);
 #endif;
 
 void Renderer::recreateGBuffer() {
@@ -503,7 +529,7 @@ void Renderer::recreateBloomMips() {
   Vector2i mipSizei = windowSize;
   bloomMips = {};
   for (size_t i = 0; i < bloomMips.size(); ++i) {
-    auto& b = bloomMips[i];
+    auto &b = bloomMips[i];
     b.tf.texture.init();
     b.tf.fbo.init();
 
@@ -528,8 +554,8 @@ void Renderer::recreateBloomMips() {
 }
 
 void Renderer::createShaders() {
-  auto loadComputeShader = [this](const std::string& path,
-                                  gl::Program& program) {
+  auto loadComputeShader = [this](const std::string &path,
+                                  gl::Program &program) {
     std::string computeShaderSource{};
     OGL_ASSERT(
         Assets::ReadTextFile(Assets::SHADERDIR + path, computeShaderSource),
@@ -593,8 +619,8 @@ void Renderer::createShaders() {
   pointLightCullShader.label("Point Light Cull Compute");
 }
 
-Renderer::Renderer(Window& w, NCL::Scene& scene,
-                   const RendererResourceInfo& info)
+Renderer::Renderer(Window &w, NCL::Scene &scene,
+                   const RendererResourceInfo &info)
     : RendererBase(w, scene) {
   initState = false;
 #ifdef _WIN32
@@ -619,8 +645,7 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   buffers.indirectDraw.init();
   buffers.frameData.init();
 
-  buffers.vertices.storage(sizeof(::NCL::Rendering::MeshData::SkinnedVertex) *
-                           1'000);
+  buffers.vertices.storage(sizeof(::NCL::Rendering::MeshData::Vertex) * 1'000);
   buffers.indices.storage(sizeof(unsigned int) * 3'000);
   buffers.meshData.storage(sizeof(MeshData) * 10);
   buffers.textures.storage(sizeof(uint64_t) * 10);
@@ -643,53 +668,43 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
   buffers.frameData.label("Frame Data Buffer");
 
   GLTFLoader::SetTextureConstructionFunction(
-      [this](const std::string& str) { return LoadTexture(str); });
+      [this](const std::string &str) { return LoadTexture(str); });
 
   blankVao.init();
 
   meshVao.init();
   meshVao.bindIndexBuffer(buffers.indices.id());
   meshVao.bindVertexBuffer(0, buffers.vertices.id(), 0,
-                           sizeof(::NCL::Rendering::MeshData::SkinnedVertex));
+                           sizeof(::NCL::Rendering::MeshData::Vertex));
   meshVao.bufferDivisor(1, 1);
-  meshVao.attribFormat(
-      0, 3, GL_FLOAT, GL_FALSE,
-      offsetof(::NCL::Rendering::MeshData::SkinnedVertex, position), 0);
+  meshVao.attribFormat(0, 3, GL_FLOAT, GL_FALSE,
+                       offsetof(::NCL::Rendering::MeshData::Vertex, position),
+                       0);
   meshVao.attribFormat(1, 1, GL_FLOAT, GL_FALSE,
-                       offsetof(::NCL::Rendering::MeshData::SkinnedVertex, u),
-                       0);
-  meshVao.attribFormat(
-      2, 4, GL_FLOAT, GL_FALSE,
-      offsetof(::NCL::Rendering::MeshData::SkinnedVertex, colour), 0);
-  meshVao.attribFormat(
-      3, 3, GL_FLOAT, GL_FALSE,
-      offsetof(::NCL::Rendering::MeshData::SkinnedVertex, normal), 0);
+                       offsetof(::NCL::Rendering::MeshData::Vertex, u), 0);
+  meshVao.attribFormat(2, 4, GL_FLOAT, GL_FALSE,
+                       offsetof(::NCL::Rendering::MeshData::Vertex, colour), 0);
+  meshVao.attribFormat(3, 3, GL_FLOAT, GL_FALSE,
+                       offsetof(::NCL::Rendering::MeshData::Vertex, normal), 0);
   meshVao.attribFormat(4, 1, GL_FLOAT, GL_FALSE,
-                       offsetof(::NCL::Rendering::MeshData::SkinnedVertex, v),
+                       offsetof(::NCL::Rendering::MeshData::Vertex, v), 0);
+  meshVao.attribFormat(5, 4, GL_FLOAT, GL_FALSE,
+                       offsetof(::NCL::Rendering::MeshData::Vertex, tangent),
                        0);
-  meshVao.attribFormat(
-      5, 4, GL_FLOAT, GL_FALSE,
-      offsetof(::NCL::Rendering::MeshData::SkinnedVertex, tangent), 0);
-  meshVao.attribFormat(
-      6, 4, GL_FLOAT, GL_FALSE,
-      offsetof(::NCL::Rendering::MeshData::SkinnedVertex, skinWeight), 0);
-  meshVao.attribFormat(
-      7, 4, GL_INT, GL_FALSE,
-      offsetof(::NCL::Rendering::MeshData::SkinnedVertex, skinIndex), 0);
-  meshVao.attribFormat(8, 4, GL_FLOAT, GL_FALSE, offsetof(InstanceData, color),
+  meshVao.attribFormat(6, 4, GL_FLOAT, GL_FALSE, offsetof(InstanceData, color),
                        1);
-  meshVao.attribFormat(9, 4, GL_UNSIGNED_INT, GL_FALSE,
+  meshVao.attribFormat(7, 4, GL_UNSIGNED_INT, GL_FALSE,
                        offsetof(InstanceData, materialIndex), 1);
-  meshVao.attribFormat(10, 4, GL_FLOAT, GL_FALSE,
+  meshVao.attribFormat(8, 4, GL_FLOAT, GL_FALSE,
                        offsetof(InstanceData, modelMatrix), 1);
-  meshVao.attribFormat(11, 4, GL_FLOAT, GL_FALSE,
+  meshVao.attribFormat(9, 4, GL_FLOAT, GL_FALSE,
                        offsetof(InstanceData, modelMatrix) + sizeof(Vector4),
                        1);
   meshVao.attribFormat(
-      12, 4, GL_FLOAT, GL_FALSE,
+      10, 4, GL_FLOAT, GL_FALSE,
       offsetof(InstanceData, modelMatrix) + sizeof(Vector4) * 2, 1);
   meshVao.attribFormat(
-      13, 4, GL_FLOAT, GL_FALSE,
+      11, 4, GL_FLOAT, GL_FALSE,
       offsetof(InstanceData, modelMatrix) + sizeof(Vector4) * 3, 1);
 
   recreateFrameBuffers();
@@ -698,13 +713,13 @@ Renderer::Renderer(Window& w, NCL::Scene& scene,
 
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
-  ImGuiIO& io = ImGui::GetIO();
+  ImGuiIO &io = ImGui::GetIO();
   io.ConfigFlags |=
       ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable;
   ImGui::StyleColorsDark();
 
 #ifdef _WIN32
-  Win32Code::Win32Window* win32Window = (Win32Code::Win32Window*)&w;
+  Win32Code::Win32Window *win32Window = (Win32Code::Win32Window *)&w;
   ImGui_ImplWin32_Init(win32Window->GetHandle());
 #endif
   ImGui_ImplOpenGL3_Init("#version 460");
@@ -748,9 +763,9 @@ void Renderer::OnWindowResize(int w, int h) {
 }
 
 #ifdef _WIN32
-void Renderer::InitWithWin32(Window& w) {
+void Renderer::InitWithWin32(Window &w) {
   OGL_TRACE("Initializing OGL for Windows32");
-  Win32Code::Win32Window* realWindow = (Win32Code::Win32Window*)&w;
+  Win32Code::Win32Window *realWindow = (Win32Code::Win32Window *)&w;
 
   if (!(deviceContext = GetDC(realWindow->GetHandle()))) {
     OGL_CRITICAL("Failed to create window");
@@ -809,8 +824,8 @@ void Renderer::InitWithWin32(Window& w) {
     return;
   }
   // Now we have a temporary context, we can find out if we support OGL 4.x
-  char* ver =
-      (char*)glGetString(GL_VERSION); // ver must equal "4.1.0" (or greater!)
+  char *ver =
+      (char *)glGetString(GL_VERSION); // ver must equal "4.1.0" (or greater!)
   int major = ver[0] - '0'; // casts the 'correct' major version integer from
                             // our version string
   int minor = ver[2] - '0'; // casts the 'correct' minor version integer from
@@ -913,8 +928,8 @@ bool Renderer::SetVerticalSync(VerticalSyncState s) {
 #ifdef OPENGL_DEBUGGING
 static void APIENTRY DebugCallback(GLenum source, GLenum type, GLuint id,
                                    GLenum severity, GLsizei length,
-                                   const GLchar* message,
-                                   const void* userParam) {
+                                   const GLchar *message,
+                                   const void *userParam) {
   string sourceName;
   string typeName;
   string severityName;
@@ -979,7 +994,7 @@ static void APIENTRY DebugCallback(GLenum source, GLenum type, GLuint id,
 
 /////
 
-OGLDebugScope::OGLDebugScope(const std::string& scope) {
+OGLDebugScope::OGLDebugScope(const std::string &scope) {
   glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, scope.length(),
                    scope.c_str());
 }

@@ -43,25 +43,25 @@ void GLTFLoader::SetTextureConstructionFunction(
 }
 
 template <typename T, typename F>
-void iterateAcessor(const tinygltf::Accessor& accessor,
-                    const tinygltf::Model& model, F func) {
-  const tinygltf::BufferView& v = model.bufferViews[accessor.bufferView];
-  const tinygltf::Buffer& b = model.buffers[v.buffer];
-  const unsigned char* data = &(b.data[v.byteOffset + accessor.byteOffset]);
+void iterateAcessor(const tinygltf::Accessor &accessor,
+                    const tinygltf::Model &model, F func) {
+  const tinygltf::BufferView &v = model.bufferViews[accessor.bufferView];
+  const tinygltf::Buffer &b = model.buffers[v.buffer];
+  const unsigned char *data = &(b.data[v.byteOffset + accessor.byteOffset]);
   uint32_t stride = accessor.ByteStride(v);
 
   for (size_t i = 0; i < accessor.count; ++i) {
-    const T* aData = (const T*)(data + (stride * i));
+    const T *aData = (const T *)(data + (stride * i));
     func(i, *aData);
   }
 }
 
 template <class toType, class fromType>
-void ReadDataInternal(toType* destination, const Accessor& accessor,
-                      const Model& model, int firstElement, int elementCount) {
-  const BufferView& v = model.bufferViews[accessor.bufferView];
-  const Buffer& b = model.buffers[v.buffer];
-  const unsigned char* data = &(b.data[v.byteOffset + accessor.byteOffset]);
+void ReadDataInternal(toType *destination, const Accessor &accessor,
+                      const Model &model, int firstElement, int elementCount) {
+  const BufferView &v = model.bufferViews[accessor.bufferView];
+  const Buffer &b = model.buffers[v.buffer];
+  const unsigned char *data = &(b.data[v.byteOffset + accessor.byteOffset]);
   int stride = accessor.ByteStride(v);
 
   int inAxisCount = 1;
@@ -77,7 +77,7 @@ void ReadDataInternal(toType* destination, const Accessor& accessor,
   size_t realCount = std::min((size_t)elementCount, accessor.count);
 
   for (int i = firstElement; i < (firstElement + realCount); ++i) {
-    fromType* aData = (fromType*)(data + (stride * i));
+    fromType *aData = (fromType *)(data + (stride * i));
     for (int j = 0; j < inAxisCount; ++j) {
       *destination = (toType)*aData;
       destination++;
@@ -87,9 +87,9 @@ void ReadDataInternal(toType* destination, const Accessor& accessor,
 }
 
 template <class toType>
-void ReadData(const Accessor& accessor, const Model& model, void* d,
+void ReadData(const Accessor &accessor, const Model &model, void *d,
               int firstElement = 0, int elementCount = -1) {
-  toType* destination = (toType*)d;
+  toType *destination = (toType *)d;
   if (accessor.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT) {
     ReadDataInternal<toType, unsigned int>(destination, accessor, model,
                                            firstElement, elementCount);
@@ -109,17 +109,17 @@ void ReadData(const Accessor& accessor, const Model& model, void* d,
 }
 
 template <class vecType, class elemType>
-void CopyVectorData(std::vector<vecType>& vec, size_t destStart,
-                    const Accessor& accessor, const Model& model) {
+void CopyVectorData(std::vector<vecType> &vec, size_t destStart,
+                    const Accessor &accessor, const Model &model) {
   ReadData<elemType>(accessor, model, &vec[destStart]);
 }
 
-void GetInterpolationData(float forTime, int& indexA, int& indexB, float& t,
-                          const Accessor& accessor, const Model& model) {
-  const auto& inBufferView = model.bufferViews[accessor.bufferView];
-  const auto& inBuffer = model.buffers[inBufferView.buffer];
+void GetInterpolationData(float forTime, int &indexA, int &indexB, float &t,
+                          const Accessor &accessor, const Model &model) {
+  const auto &inBufferView = model.bufferViews[accessor.bufferView];
+  const auto &inBuffer = model.buffers[inBufferView.buffer];
 
-  const unsigned char* inData =
+  const unsigned char *inData =
       inBuffer.data.data() + inBufferView.byteOffset + accessor.byteOffset;
   int stride = accessor.ByteStride(inBufferView);
 
@@ -127,24 +127,24 @@ void GetInterpolationData(float forTime, int& indexA, int& indexB, float& t,
   float b = 0.0f;
 
   if (accessor.componentType == TINYGLTF_COMPONENT_TYPE_DOUBLE) {
-    double* ddata = (double*)inData;
+    double *ddata = (double *)inData;
     for (int i = 0; i < accessor.count; ++i) {
       if (ddata[i] > forTime) {
         indexA = i > 1 ? (i - 1) : 0;
         indexB = i;
-        b = (float)*((double*)(inData + (stride * indexB)));
-        a = (float)*((double*)(inData + (stride * indexA)));
+        b = (float)*((double *)(inData + (stride * indexB)));
+        a = (float)*((double *)(inData + (stride * indexA)));
         break;
       }
     }
   } else if (accessor.componentType == TINYGLTF_COMPONENT_TYPE_FLOAT) {
-    float* fdata = (float*)inData;
+    float *fdata = (float *)inData;
     for (int i = 0; i < accessor.count; ++i) {
       if (fdata[i] > forTime || i == accessor.count - 1) {
         indexA = i > 0 ? (i - 1) : 0;
         indexB = i;
-        b = *(float*)(inData + (stride * indexB));
-        a = *(float*)(inData + (stride * indexA));
+        b = *(float *)(inData + (stride * indexB));
+        a = *(float *)(inData + (stride * indexA));
         break;
       }
     }
@@ -157,12 +157,12 @@ void GetInterpolationData(float forTime, int& indexA, int& indexB, float& t,
 }
 
 Quaternion GetSlerpQuaterion(float t, int indexA, int indexB,
-                             const Accessor& accessor, Model& model) {
+                             const Accessor &accessor, Model &model) {
   Quaternion qa;
   Quaternion qb;
 
-  ReadData<float>(accessor, model, (float*)&qa, indexA, 1);
-  ReadData<float>(accessor, model, (float*)&qb, indexB, 1);
+  ReadData<float>(accessor, model, (float *)&qa, indexA, 1);
+  ReadData<float>(accessor, model, (float *)&qb, indexB, 1);
 
   if (indexA == indexB) {
     return qa;
@@ -172,11 +172,11 @@ Quaternion GetSlerpQuaterion(float t, int indexA, int indexB,
 
 template <class vecType>
 vecType GetInterpolatedVector(float t, int indexA, int indexB,
-                              const Accessor& accessor, Model& model) {
+                              const Accessor &accessor, Model &model) {
   vecType a;
   vecType b;
-  ReadData<float>(accessor, model, (float*)&a, indexA, 1);
-  ReadData<float>(accessor, model, (float*)&b, indexB, 1);
+  ReadData<float>(accessor, model, (float *)&a, indexA, 1);
+  ReadData<float>(accessor, model, (float *)&b, indexB, 1);
 
   if (indexA == indexB) {
     return a;
@@ -185,7 +185,7 @@ vecType GetInterpolatedVector(float t, int indexA, int indexB,
   return (a * (1.0f - t)) + (b * t);
 }
 
-bool GLTFLoader::Load(const std::string& filename, GLTFScene& intoScene) {
+bool GLTFLoader::Load(const std::string &filename, GLTFScene &intoScene) {
   TinyGLTF gltf;
   Model model;
 
@@ -234,15 +234,15 @@ bool GLTFLoader::Load(const std::string& filename, GLTFScene& intoScene) {
   return true;
 }
 
-void GLTFLoader::LoadImages(tinygltf::Model& m, GLTFScene& scene,
-                            BaseState state, const std::string& rootFile,
+void GLTFLoader::LoadImages(tinygltf::Model &m, GLTFScene &scene,
+                            BaseState state, const std::string &rootFile,
                             TextureConstructionFunction texFunc) {
   std::map<std::string, NCL::Rendering::SharedTexture> loadedTexturesMap;
 
   std::filesystem::path p = rootFile;
   std::filesystem::path subPath = p.parent_path();
 
-  for (const auto& i : m.images) {
+  for (const auto &i : m.images) {
     std::filesystem::path imagePath =
         std::filesystem::path(NCL::Assets::GLTFDIR);
     imagePath += std::filesystem::path(p.parent_path());
@@ -256,11 +256,11 @@ void GLTFLoader::LoadImages(tinygltf::Model& m, GLTFScene& scene,
   }
 }
 
-void GLTFLoader::LoadMaterials(tinygltf::Model& m, GLTFScene& scene,
+void GLTFLoader::LoadMaterials(tinygltf::Model &m, GLTFScene &scene,
                                BaseState state) {
   scene.materialLayers.reserve(scene.materialLayers.size() +
                                m.materials.size());
-  for (const auto& m : m.materials) {
+  for (const auto &m : m.materials) {
     GLTFMaterialLayer layer;
     layer.albedo =
         m.pbrMetallicRoughness.baseColorTexture.index >= 0
@@ -316,13 +316,14 @@ void GLTFLoader::LoadMaterials(tinygltf::Model& m, GLTFScene& scene,
   }
 }
 
-void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
+void GLTFLoader::LoadVertexData(tinygltf::Model &model, GLTFScene &scene,
                                 BaseState state) {
-  std::vector<MeshData::SkinnedVertex> vertices;
+  std::vector<MeshData::Vertex> vertices;
+  std::vector<MeshData::Skin> skinData;
   std::vector<unsigned int> indices;
   std::vector<SubMesh> subMeshes;
 
-  for (const auto& m : model.meshes) {
+  for (const auto &m : model.meshes) {
     auto mesh = MeshData{};
 
     if (m.primitives.empty()) {
@@ -331,6 +332,7 @@ void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
 
     subMeshes.clear();
     vertices.clear();
+    skinData.clear();
     indices.clear();
 
     bool hasAttribute[VertexAttribute::MAX_ATTRIBUTES] = {false};
@@ -338,7 +340,7 @@ void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
     Material material;
     material.indices.reserve(m.primitives.size());
 
-    for (const auto& p : m.primitives) {
+    for (const auto &p : m.primitives) {
 
       subMeshes.push_back(SubMesh{
           .start = (int)indices.size(),
@@ -361,60 +363,66 @@ void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
       }
 
       if (vPrims[VertexAttribute::Positions] != p.attributes.end()) {
-        Accessor& a =
+        Accessor &a =
             model.accessors[vPrims[VertexAttribute::Positions]->second];
 
         vertices.resize(firstVertex + a.count);
 
         iterateAcessor<Vector3>(
-            a, model, [&](uint32_t index, const Vector3& position) {
+            a, model, [&](uint32_t index, const Vector3 &position) {
               vertices[firstVertex + index].position = position;
             });
       }
       if (vPrims[VertexAttribute::TextureCoords] != p.attributes.end()) {
-        Accessor& a =
+        Accessor &a =
             model.accessors[vPrims[VertexAttribute::TextureCoords]->second];
         iterateAcessor<Vector2>(a, model,
-                                [&](uint32_t index, const Vector2& uv) {
+                                [&](uint32_t index, const Vector2 &uv) {
                                   vertices[firstVertex + index].u = uv.x;
                                   vertices[firstVertex + index].v = uv.y;
                                 });
       }
       if (vPrims[VertexAttribute::Normals] != p.attributes.end()) {
-        Accessor& a = model.accessors[vPrims[VertexAttribute::Normals]->second];
+        Accessor &a = model.accessors[vPrims[VertexAttribute::Normals]->second];
         iterateAcessor<Vector3>(a, model,
-                                [&](uint32_t index, const Vector3& normal) {
+                                [&](uint32_t index, const Vector3 &normal) {
                                   vertices[firstVertex + index].normal = normal;
                                 });
       }
       if (vPrims[VertexAttribute::Tangents] != p.attributes.end()) {
-        Accessor& a =
+        Accessor &a =
             model.accessors[vPrims[VertexAttribute::Tangents]->second];
         iterateAcessor<Vector4>(
-            a, model, [&](uint32_t index, const Vector4& tangent) {
+            a, model, [&](uint32_t index, const Vector4 &tangent) {
               vertices[firstVertex + index].tangent = tangent;
             });
       }
 
       if (vPrims[VertexAttribute::JointWeights] != p.attributes.end()) {
-        Accessor& a =
+        if (skinData.empty()) {
+          skinData.resize(vertices.size());
+        }
+        Accessor &a =
             model.accessors[vPrims[VertexAttribute::JointWeights]->second];
         iterateAcessor<Vector4>(
-            a, model, [&](uint32_t index, const Vector4& weights) {
-              vertices[firstVertex + index].skinWeight = weights;
+            a, model, [&](uint32_t index, const Vector4 &weights) {
+              skinData[firstVertex + index].skinWeight = weights;
             });
       }
       if (vPrims[VertexAttribute::JointIndices] != p.attributes.end()) {
-        Accessor& a =
+        if (skinData.empty()) {
+          skinData.resize(vertices.size());
+        }
+        Accessor &a =
             model.accessors[vPrims[VertexAttribute::JointIndices]->second];
         iterateAcessor<Vector4i>(
-            a, model, [&](uint32_t index, const Vector4i& joints) {
-              vertices[firstVertex + index].skinIndex = joints;
+            a, model, [&](uint32_t index, const Vector4i &joints) {
+              skinData[firstVertex + index].skinIndex = joints;
             });
       }
 
       if (p.indices >= 0) {
-        Accessor& a = model.accessors[p.indices];
+        Accessor &a = model.accessors[p.indices];
 
         size_t start = indices.size();
         indices.resize(start + a.count);
@@ -428,12 +436,13 @@ void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
     }
 
     mesh.SetVertices(vertices);
+    mesh.SetSkinData(skinData);
     mesh.SetIndices(indices);
     mesh.SetSubMeshes(subMeshes);
 
     std::vector<MeshData::Bounds> subMeshBounds{};
     subMeshBounds.reserve(mesh.GetSubMeshes().size());
-    for (const auto& subMesh : mesh.GetSubMeshes()) {
+    for (const auto &subMesh : mesh.GetSubMeshes()) {
       MeshData::Bounds b{
           .min = Vector3{std::numeric_limits<float>::max(),
                          std::numeric_limits<float>::max(),
@@ -444,7 +453,7 @@ void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
       };
       for (int i = subMesh.start; i < subMesh.start + subMesh.count; ++i) {
         auto index = mesh.GetIndexData()[i];
-        const MeshData::SkinnedVertex& v = vertices[index];
+        const MeshData::Vertex &v = vertices[index];
         if (v.position.x < b.min.x) {
           b.min.x = v.position.x;
         } else if (v.position.x > b.max.x) {
@@ -464,25 +473,25 @@ void GLTFLoader::LoadVertexData(tinygltf::Model& model, GLTFScene& scene,
       subMeshBounds.emplace_back(b);
     }
 
-    mesh.SetSubMeshBounds(std::move(subMeshBounds));
+    mesh.SetSubMeshBounds(subMeshBounds);
 
     scene.meshes.push_back(std::move(mesh));
     scene.materials.push_back(std::move(material));
   }
 }
 
-void GLTFLoader::AssignNodeMeshes(tinygltf::Model& model, GLTFScene& scene,
+void GLTFLoader::AssignNodeMeshes(tinygltf::Model &model, GLTFScene &scene,
                                   BaseState state) {
   for (int i = 0; i < model.nodes.size(); ++i) {
-    auto& sceneNode = scene.sceneNodes[state.firstNode + i];
-    auto& fileNode = model.nodes[i];
+    auto &sceneNode = scene.sceneNodes[state.firstNode + i];
+    auto &fileNode = model.nodes[i];
 
     if (fileNode.mesh >= 0) {
       sceneNode->mesh = state.firstMesh + fileNode.mesh;
     }
 
     if (fileNode.skin >= 0) {
-      auto& skin = model.skins[fileNode.skin];
+      auto &skin = model.skins[fileNode.skin];
 
       LoadSkinningData(model, scene, i, fileNode.skin, state);
     }
@@ -490,36 +499,35 @@ void GLTFLoader::AssignNodeMeshes(tinygltf::Model& model, GLTFScene& scene,
 }
 
 namespace {
-  struct ParentedNode {
-    std::shared_ptr<GLTFNode> node;
-    uint32_t parentIndex = ~0u;
-    std::vector<uint32_t> children;
-  };
+struct ParentedNode {
+  std::shared_ptr<GLTFNode> node;
+  uint32_t parentIndex = ~0u;
+  std::vector<uint32_t> children;
+};
 
-  void processNode(ParentedNode node, std::vector<ParentedNode>& nodes) {
-    for (auto child : node.children) {
-      auto& cNode = nodes[child];
-      cNode.node->worldMatrix =
-          node.node->worldMatrix * cNode.node->localMatrix;
-      processNode(cNode, nodes);
-    }
-
-    if (node.parentIndex != ~0u) {
-      nodes[node.parentIndex].node->children.push_back(node.node);
-    }
+void processNode(ParentedNode node, std::vector<ParentedNode> &nodes) {
+  for (auto child : node.children) {
+    auto &cNode = nodes[child];
+    cNode.node->worldMatrix = node.node->worldMatrix * cNode.node->localMatrix;
+    processNode(cNode, nodes);
   }
+
+  if (node.parentIndex != ~0u) {
+    nodes[node.parentIndex].node->children.push_back(node.node);
+  }
+}
 } // namespace
 
-void GLTFLoader::LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
+void GLTFLoader::LoadSceneNodeData(tinygltf::Model &m, GLTFScene &scene,
                                    BaseState state) {
 
   std::vector<ParentedNode> nodes{m.nodes.size()};
 
   for (int i = 0; i < m.nodes.size(); ++i) {
-    auto& pNode = nodes[i];
+    auto &pNode = nodes[i];
     pNode.node = std::make_shared<GLTFNode>();
-    auto& sceneNode = *pNode.node;
-    auto& fileNode = m.nodes[i];
+    auto &sceneNode = *pNode.node;
+    auto &fileNode = m.nodes[i];
 
     sceneNode.name = fileNode.name;
     sceneNode.nodeID = state.firstNode + i;
@@ -528,7 +536,7 @@ void GLTFLoader::LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
     Matrix4 mat;
     if (!fileNode.matrix.empty()) { // node can be defined with a matrix - never
                                     // targeted by animations!
-      float* data = (float*)(&(mat.array));
+      float *data = (float *)(&(mat.array));
       for (int j = 0; j < fileNode.matrix.size(); ++j) {
         *data = (float)fileNode.matrix[j];
         ++data;
@@ -562,15 +570,15 @@ void GLTFLoader::LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
 
     sceneNode.children.reserve(fileNode.children.size());
 
-    for (int& child : fileNode.children) {
-      auto& n = nodes[child];
+    for (int &child : fileNode.children) {
+      auto &n = nodes[child];
       n.parentIndex = i;
 
       pNode.children.push_back(child);
     }
   }
 
-  for (auto& node : nodes) {
+  for (auto &node : nodes) {
     scene.sceneNodes.push_back(node.node);
     if (node.parentIndex != ~0u) {
       processNode(node, nodes);
@@ -579,16 +587,16 @@ void GLTFLoader::LoadSceneNodeData(tinygltf::Model& m, GLTFScene& scene,
   }
 }
 
-void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
+void GLTFLoader::LoadSkinningData(tinygltf::Model &model, GLTFScene &scene,
                                   int32_t meshNode, int32_t skinID,
                                   BaseState state) {
-  auto& skin = model.skins[skinID];
-  auto& sceneNode = *scene.sceneNodes[state.firstNode + meshNode];
+  auto &skin = model.skins[skinID];
+  auto &sceneNode = *scene.sceneNodes[state.firstNode + meshNode];
 
   GLTF_ASSERT(sceneNode.mesh != ~0u, "Scene node {} has skin {}, but no mesh!",
               sceneNode.name, skinID);
 
-  MeshData& mesh = scene.meshes[sceneNode.mesh];
+  MeshData &mesh = scene.meshes[sceneNode.mesh];
 
   // for (auto& skin : model.skins) {
   GLTFSkin skinData;
@@ -604,14 +612,14 @@ void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
 
   int index = skin.inverseBindMatrices;
   if (index >= 0) {
-    Accessor& a = model.accessors[index];
+    Accessor &a = model.accessors[index];
 
-    const auto& inBufferView = model.bufferViews[a.bufferView];
-    const auto& inBuffer = model.buffers[inBufferView.buffer];
+    const auto &inBufferView = model.bufferViews[a.bufferView];
+    const auto &inBuffer = model.buffers[inBufferView.buffer];
 
-    const unsigned char* inData =
+    const unsigned char *inData =
         inBuffer.data.data() + inBufferView.byteOffset + a.byteOffset;
-    Matrix4* matData = (Matrix4*)inData;
+    Matrix4 *matData = (Matrix4 *)inData;
 
     size_t count = inBufferView.byteLength / sizeof(Matrix4);
 
@@ -625,7 +633,7 @@ void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
 
   // Build the correct list for the parent lookup later
   for (int i = 0; i < skin.joints.size(); ++i) {
-    auto& node = model.nodes[skin.joints[i]];
+    auto &node = model.nodes[skin.joints[i]];
     skinData.localJointNames.push_back(node.name);
     skinData.sceneToLocalLookup.insert({skin.joints[i], i});
     skinData.localToSceneLookup.insert({i, skin.joints[i]});
@@ -636,7 +644,7 @@ void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
   std::vector<int> localParentList;
 
   for (int i = 0; i < skin.joints.size(); ++i) {
-    GLTFNode& node = *scene.sceneNodes[state.firstNode + skin.joints[i]];
+    GLTFNode &node = *scene.sceneNodes[state.firstNode + skin.joints[i]];
 
     if (node.parent == -1) {
       localParentList.push_back(-1);
@@ -657,13 +665,13 @@ void GLTFLoader::LoadSkinningData(tinygltf::Model& model, GLTFScene& scene,
   //}
 }
 
-void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
-                                   BaseState state, MeshData& mesh,
-                                   GLTFSkin& skinData) {
+void GLTFLoader::LoadAnimationData(tinygltf::Model &model, GLTFScene &scene,
+                                   BaseState state, MeshData &mesh,
+                                   GLTFSkin &skinData) {
   size_t jointCount = mesh.GetBindPose().size();
   std::vector<int> jointParents = mesh.GetJointParents();
 
-  for (const auto& anim : model.animations) {
+  for (const auto &anim : model.animations) {
     float animLength = 0.0f;
     for (int i = 0; i < anim.samplers.size(); ++i) {
       int timeSrc = anim.samplers[i].input;
@@ -696,14 +704,14 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
       std::map<int, Vector3> frameJointScales;
       std::map<int, Quaternion> frameJointRotations;
 
-      for (auto& anim : inAnim) {
+      for (auto &anim : inAnim) {
         anim = 0;
       }
 
-      for (const auto& channel : anim.channels) {
-        const auto& sampler = anim.samplers[channel.sampler];
-        const auto& input = model.accessors[sampler.input];
-        const auto& output = model.accessors[sampler.output];
+      for (const auto &channel : anim.channels) {
+        const auto &sampler = anim.samplers[channel.sampler];
+        const auto &input = model.accessors[sampler.input];
+        const auto &output = model.accessors[sampler.output];
 
         int indexA = 0;
         int indexB = 0;
@@ -735,7 +743,7 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
       for (int i = 0; i < mesh.GetJointCount(); ++i) {
         int localNodeID = i;
         int sceneNodeID = skinData.localToSceneLookup[localNodeID];
-        GLTFNode& node = *scene.sceneNodes[state.firstNode + sceneNodeID];
+        GLTFNode &node = *scene.sceneNodes[state.firstNode + sceneNodeID];
         localMatrices.push_back(node.worldMatrix);
         worldMatrices.push_back(node.worldMatrix);
       }
@@ -747,7 +755,7 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
         if (in > 0) { // This node has a modifier of some sort
           int sceneNodeID = skinData.localToSceneLookup[localNodeID];
 
-          GLTFNode& node = *scene.sceneNodes[state.firstNode + sceneNodeID];
+          GLTFNode &node = *scene.sceneNodes[state.firstNode + sceneNodeID];
 
           Vector3 translation;
           Vector3 scale(1, 1, 1);
@@ -771,7 +779,7 @@ void GLTFLoader::LoadAnimationData(tinygltf::Model& model, GLTFScene& scene,
           if (node.parent != ~0u) { // It's a local transform!
             // We need to work out this frame's matrix for the parent node - may
             // have been animated
-            GLTFNode* parent = scene.sceneNodes[node.parent].get();
+            GLTFNode *parent = scene.sceneNodes[node.parent].get();
             int localParentID = skinData.sceneToLocalLookup[parent->nodeID];
             transform = worldMatrices[startMatrix + localParentID] * transform;
           }
