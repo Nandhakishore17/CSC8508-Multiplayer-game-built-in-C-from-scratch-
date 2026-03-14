@@ -1,6 +1,4 @@
 #include "TutorialGame.h"
-#include "GameWorld.h"
-#include "RenderObject.h"
 #include "TextureLoader.h"
 
 #include "components/camera.hpp"
@@ -13,9 +11,6 @@
 #include "settings/PhysicsSettings.hpp"
 #include "settings/TutorialSettings.hpp"
 
-#include "OrientationConstraint.h"
-#include "PositionConstraint.h"
-#include "StateGameObject.h"
 #include "Window.h"
 
 #ifdef JPH_PLATFORM_BLUE
@@ -43,6 +38,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
+#include "Debug.h"
 #include "GLTFLoader.h"
 #include "MeshAnimation.h"
 
@@ -63,19 +59,20 @@ using namespace CSC8503;
 
 class MyContactListener : public ContactListener {
 public:
-    MyContactListener(FMOD::System* system, FMOD::Channel*& channelRef)
-        : audioSystem(system), channelRef(channelRef), rng(std::random_device{}()),
-        pitchDist(0.8f, 1.5f),
+  MyContactListener(FMOD::System *system, FMOD::Channel *&channelRef)
+      : audioSystem(system), channelRef(channelRef),
+        rng(std::random_device{}()), pitchDist(0.8f, 1.5f),
         impactSound(nullptr) {
-        FMOD_RESULT res = audioSystem->createSound("Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
-    }
+    FMOD_RESULT res = audioSystem->createSound(
+        "Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+  }
 
-    ~MyContactListener() override {
-        if (impactSound) {
-            impactSound->release();
-            impactSound = nullptr;
-        }
+  ~MyContactListener() override {
+    if (impactSound) {
+      impactSound->release();
+      impactSound = nullptr;
     }
+  }
 
   // See: ContactListener
   virtual ValidateResult
@@ -94,9 +91,10 @@ public:
                               ContactSettings &ioSettings) override {
     PHYS_TRACE("A contact was added");
 
-	FMOD_RESULT result = audioSystem->createSound("Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
-	float pitch = pitchDist(rng);
-	channelRef->setPitch(pitch);
+    FMOD_RESULT result = audioSystem->createSound(
+        "Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+    float pitch = pitchDist(rng);
+    channelRef->setPitch(pitch);
     result = audioSystem->playSound(impactSound, nullptr, false, &channelRef);
   }
 
@@ -109,14 +107,15 @@ public:
   virtual void OnContactRemoved(const SubShapeIDPair &inSubShapePair) override {
     PHYS_TRACE("A contact was removed");
   }
+
 private:
-    FMOD::System* audioSystem;
-    FMOD::Channel*& channelRef;
+  FMOD::System *audioSystem;
+  FMOD::Channel *&channelRef;
 
-    std::mt19937 rng;
-    std::uniform_real_distribution<float> pitchDist;
+  std::mt19937 rng;
+  std::uniform_real_distribution<float> pitchDist;
 
-    FMOD::Sound* impactSound;
+  FMOD::Sound *impactSound;
 };
 
 TutorialGame::TutorialGame(NCL::Scene &scene,
@@ -210,7 +209,8 @@ void TutorialGame::UpdateGame(float dt) {
     accumalator -= fixedTimestep;
   }
 
-  NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, NetworkRole::None);
+  NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics,
+                                        NetworkRole::None);
 
   audioSystem->update();
 }

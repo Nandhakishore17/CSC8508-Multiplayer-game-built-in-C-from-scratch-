@@ -5,7 +5,6 @@ project(CSC8503 LANGUAGES CXX)
 ################################################################################
 set(Header_Files
     "MainMenu.h"
-    "StateGameObject.h"
     "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
@@ -25,7 +24,6 @@ source_group("Headers" FILES ${All_Header_Files})
 
 set(Source_Files
     "MainMenu.cpp"
-    "StateGameObject.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"
     "gui.cpp"

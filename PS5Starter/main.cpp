@@ -1,7 +1,6 @@
 #include "Window.h"
 
 #include "GameClient.h"
-#include "PhysicsSetup.h"
 #include <iostream>
 #include <thread>
 
@@ -23,17 +22,16 @@ extern size_t sceLibcHeapSize;
 #endif
 
 #include "GameTechRendererInterface.h"
-#include "GameWorld.h"
 #include "LobbySession.h"
 #include "MainMenu.h"
 #include "NetworkSync.h"
 #include "PhysicsSetup.h"
-#include "PhysicsSystem.h"
 #include "TestGame.h"
 #include "TutorialGame.h"
 #include "ZetaGame.h"
 #include "scene.hpp"
 
+#include "Debug.h"
 #include "components/camera.hpp"
 #include <memory>
 #include <ncl-logger.hpp>
@@ -43,6 +41,7 @@ extern size_t sceLibcHeapSize;
 #include "AudioManager.h"
 
 using namespace NCL;
+using namespace CSC8503;
 
 #ifdef _PS5
 using namespace PS5;
@@ -84,7 +83,7 @@ int main() {
 
   FMOD::System* audioSystem = AudioManager::Instance().GetAudioSystem();
 
-  FMOD::Channel* channel;
+  FMOD::Channel *channel;
 
   NetworkBase::Initialise();
 
@@ -145,8 +144,9 @@ int main() {
 
   bool lastLocalReady = true;
 
-  FMOD::Sound* sound;
-  audioSystem->createSound("Assets/Audio/menu_music.wav", FMOD_LOOP_NORMAL, nullptr, &sound);
+  FMOD::Sound *sound;
+  audioSystem->createSound("Assets/Audio/menu_music.wav", FMOD_LOOP_NORMAL,
+                           nullptr, &sound);
   audioSystem->playSound(sound, nullptr, false, &channel);
   while (window.UpdateWindow()) {
     float dt = window.GetTimer().GetTimeDeltaSeconds();
@@ -201,12 +201,12 @@ int main() {
     // Re-read state after potential toggle
     state = menu.GetState();
 
-    if (state == GameState::Playing || state == GameState::GraphicDesign || state == GameState::CharacterDesign || state == GameState::TestLevel1 || state == GameState::TestLevel2 || state == GameState::TestLevel3)
-    {
-        channel->setPaused(true);
-    }
-    else {
-		channel->setPaused(false);
+    if (state == GameState::Playing || state == GameState::GraphicDesign ||
+        state == GameState::CharacterDesign || state == GameState::TestLevel1 ||
+        state == GameState::TestLevel2 || state == GameState::TestLevel3) {
+      channel->setPaused(true);
+    } else {
+      channel->setPaused(false);
     }
 
     if (state == GameState::MainMenu) {

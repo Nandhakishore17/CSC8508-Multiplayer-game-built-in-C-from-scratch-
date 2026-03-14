@@ -4,38 +4,11 @@ project(CSC8503CoreClasses LANGUAGES CXX)
 # Source groups
 ################################################################################
 
-set(Collision_Detection_Headers
- "AABBVolume.h"
- "CapsuleVolume.h"
- "CollisionDetection.h"
- "CollisionVolume.h"
- "OBBVolume.h"
- "SphereVolume.h"
-)
-source_group("Collision Detection\\Headers" FILES ${Collision_Detection_Headers})
-set(Collision_Detection_Sources
- "CapsuleVolume.cpp"
- "CollisionDetection.cpp"
-)
-source_group("Collision Detection\\Sources" FILES ${Collision_Detection_Sources})
-
 set(Physics_Headers
- "Constraint.h"
- "OrientationConstraint.h"
- "PhysicsObject.h"
- "PhysicsSystem.h"
- "PositionConstraint.h"
  "Ray.h"
  "State.h"
 )
 source_group("Physics\\Headers" FILES ${Physics_Headers})
-set(Physics_Sources
- "OrientationConstraint.cpp"
- "PhysicsObject.cpp"
- "PhysicsSystem.cpp"
- "PositionConstraint.cpp"
-)
-source_group("Physics\\Sources" FILES ${Physics_Sources})
 
 set(Networking_Headers
  "GameClient.h"
@@ -106,9 +79,6 @@ source_group("AI\\Pathfinding\\Sources" FILES ${AI_Pathfinding_Sources})
 
 set(Header_Files
  "Debug.h"
- "GameObject.h"
- "GameWorld.h"
- "RenderObject.h"
  "Transform.h"
  "scene.hpp"
  "Notification.h"
@@ -117,9 +87,6 @@ source_group("Headers" FILES ${Header_Files})
 
 set(Source_Files
  "Debug.cpp"
- "GameObject.cpp"
- "GameWorld.cpp"
- "RenderObject.cpp"
  "Transform.cpp"
  "components/transform.cpp"
  "scene.cpp"
