@@ -1,15 +1,18 @@
 #include "GameTimer.h"
 #include "editor.hpp"
 
+#include "MeshAnimation.h"
+#include "MshLoader.h"
+
 #include "components.hpp"
 
 int main() {
-  constexpr const char* const WINDOW_TITLE = "CSC8508 Team 4 Editor (FLOAT)";
+  constexpr const char *const WINDOW_TITLE = "CSC8508 Team 4 Editor (FLOAT)";
   constexpr int WINDOW_WIDTH = 1920;
   constexpr int WINDOW_HEIGHT = 1080;
 
 #ifdef _WIN32
-  NCL::Window* window = NCL::Window::CreateGameWindow(NCL::WindowInitialisation{
+  NCL::Window *window = NCL::Window::CreateGameWindow(NCL::WindowInitialisation{
       .width = WINDOW_WIDTH,
       .height = WINDOW_HEIGHT,
       .windowTitle = WINDOW_TITLE,
@@ -29,11 +32,18 @@ int main() {
 
   auto cesiumMan = renderer.LoadGltf("CesiumMan/CesiumMan.gltf");
 
+  NCL::Rendering::MeshData roleT{};
+  NCL::Rendering::MshLoader::LoadMesh("Role_T.msh", roleT);
+  NCL::Rendering::MeshAnimation roleTAnimData("Role_T.anm");
+
+  auto roleTMsh = renderer.LoadMeshes({roleT})[0];
+  auto roleTAnim = renderer.LoadAnimation(roleT, roleTAnimData);
+
   renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 
   {
     auto floor = scene.createEntity("Floor");
-    auto& floorTransform = floor.addComponent<components::Transform>()
+    auto &floorTransform = floor.addComponent<components::Transform>()
                                .getLocalMut()
                                .SetPosition({0, -5, 0})
                                .SetScale({100, 1, 100});
@@ -42,7 +52,7 @@ int main() {
         NCL::Maths::Vector4{0.2f, 0.5f, 0.2f, 1.f});
 
     auto pointLight = scene.createEntity("Point Light");
-    auto& pointLightTransform = pointLight.addComponent<components::Transform>()
+    auto &pointLightTransform = pointLight.addComponent<components::Transform>()
                                     .getLocalMut()
                                     .SetPosition({0, 10, 0});
     pointLight.addComponent<components::PointLight>(components::PointLight{
@@ -55,6 +65,12 @@ int main() {
     cube.addComponent<components::Transform>().getLocalMut().SetPosition(
         {0, 0, 0});
     cube.addComponent<components::Mesh>(cubeMesh);
+
+    auto roleTEntity = scene.createEntity("Role_T");
+    roleTEntity.addComponent<components::Transform>().getLocalMut().SetPosition(
+        {0, 0, 0});
+    roleTEntity.addComponent<components::Mesh>(roleTMsh);
+    roleTEntity.addComponent<components::Animation>(roleTAnim);
 
     auto cesiumManEntity = scene.createEntity("Cesium Man");
     cesiumManEntity.addComponent<components::Transform>()

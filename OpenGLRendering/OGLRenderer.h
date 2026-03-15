@@ -69,6 +69,9 @@ public:
 
   std::vector<Rendering::Mesh>
   LoadMeshes(const std::vector<std::string> &names) final;
+  components::Animation
+  LoadAnimation(const Rendering::MeshData &meshData,
+                const Rendering::MeshAnimation &animation) final;
 
   std::vector<Rendering::Mesh>
   LoadMeshes(const std::vector<Rendering::MeshData> &data);
@@ -238,6 +241,7 @@ protected:
     gl::Buffer meshData = gl::Buffer::uninitialized();
     gl::Buffer textures = gl::Buffer::uninitialized();
     gl::Buffer materials = gl::Buffer::uninitialized();
+    gl::Buffer joints = gl::Buffer::uninitialized();
     gl::Buffer indirectDraw = gl::Buffer::uninitialized();
     gl::Buffer frameData = gl::Buffer::uninitialized();
     GLuint vertexEnd = 0;
@@ -246,6 +250,7 @@ protected:
     GLuint meshDataEnd = 0;
     GLuint textureEnd = 0;
     GLuint materialEnd = 0;
+    GLuint jointEnd = 0;
   };
 
   Buffers buffers{};

@@ -7,49 +7,42 @@ Comments and queries to: richard-gordon.davison AT ncl.ac.uk
 https://research.ncl.ac.uk/game/
 */
 #pragma once
-#include "Vector.h"
 #include "Matrix.h"
+#include <span>
 
 namespace NCL::Rendering {
-	using UniqueMeshAnim = std::unique_ptr<class MeshAnimation>;
-	using SharedMeshAnim = std::shared_ptr<class MeshAnimation>;
+using UniqueMeshAnim = std::unique_ptr<class MeshAnimation>;
+using SharedMeshAnim = std::shared_ptr<class MeshAnimation>;
 
-	class MeshAnimation	{
-	public:
-		MeshAnimation();
-		MeshAnimation(size_t jointCount, size_t frameCount, float frameRate, std::vector<Maths::Matrix4>& frames);
-		MeshAnimation(const std::string& filename);
+class MeshAnimation {
+public:
+  MeshAnimation();
+  MeshAnimation(size_t jointCount, size_t frameCount, float frameRate,
+                std::vector<Maths::Matrix4> &frames);
+  MeshAnimation(const std::string &filename);
 
-		virtual ~MeshAnimation();
+  ~MeshAnimation() = default;
 
-		size_t GetJointCount() const {
-			return jointCount;
-		}
+  [[nodiscard]] size_t GetJointCount() const { return jointCount; }
 
-		size_t GetFrameCount() const {
-			return frameCount;
-		}
+  [[nodiscard]] size_t GetFrameCount() const { return frameCount; }
 
-		float GetFrameRate() const {
-			return frameRate;
-		}
+  [[nodiscard]] float GetFrameRate() const { return frameRate; }
 
-		float GetFrameTime() const {
-			return 1.0f / frameRate;
-		}
+  [[nodiscard]] float GetFrameTime() const { return 1.0f / frameRate; }
 
-		float GetAnimationTime() const {
-			return frameCount / (float)frameRate;
-		}
+  [[nodiscard]] float GetAnimationTime() const {
+    return frameCount / (float)frameRate;
+  }
 
-		const Maths::Matrix4* GetJointData(size_t frame) const;
+  [[nodiscard]] const std::span<const Maths::Matrix4>
+  GetJointData(size_t frame) const;
 
-	protected:
-		size_t		jointCount;
-		size_t		frameCount;
-		float		frameRate;
+protected:
+  size_t jointCount;
+  size_t frameCount;
+  float frameRate;
 
-		std::vector<Maths::Matrix4>		allJoints;
-	};
-}
-
+  std::vector<Maths::Matrix4> allJoints;
+};
+} // namespace NCL::Rendering

@@ -81,6 +81,48 @@ Renderer::LoadMeshes(const std::vector<std::string> &names) {
   return LoadMeshes(meshData);
 }
 
+components::Animation
+Renderer::LoadAnimation(const Rendering::MeshData &meshData,
+                        const Rendering::MeshAnimation &animation) {
+  size_t jointCount = animation.GetJointCount() * animation.GetFrameCount();
+  std::vector<Matrix4> joints(jointCount);
+
+  auto &invBindPoses = meshData.GetInverseBindPose();
+
+  for (size_t frame = 0; frame < animation.GetFrameCount(); ++frame) {
+    auto frameData = animation.GetJointData(frame);
+
+    for (size_t joint = 0; joint < animation.GetJointCount(); ++joint) {
+      size_t idx = frame * animation.GetJointCount() + joint;
+
+      joints[idx] = frameData[joint] * invBindPoses[joint];
+    }
+  }
+
+  gl::Buffer stagingBuffer{static_cast<GLuint>(joints.size() * sizeof(Matrix4)),
+                           joints.data()};
+
+  GLuint jointsSize = joints.size() * sizeof(Matrix4);
+  GLuint requiredJointBufferSize = jointsSize + buffers.jointEnd;
+  if (buffers.joints.size() < requiredJointBufferSize) {
+    buffers.joints.reallocate(requiredJointBufferSize, true);
+  }
+  stagingBuffer.copyTo(buffers.joints, 0, buffers.jointEnd, jointsSize);
+
+  buffers.jointEnd += jointsSize;
+
+  uint32_t jointOffset = buffers.jointEnd / sizeof(Matrix4);
+
+  components::Animation anim{
+      .jointOffset = jointOffset,
+      .jointCount = static_cast<uint32_t>(animation.GetJointCount()),
+      .frameCount = static_cast<uint32_t>(animation.GetFrameCount()),
+      .oneOverFrameRate = 1.f / animation.GetFrameRate(),
+  };
+
+  return anim;
+}
+
 std::vector<Rendering::Mesh>
 Renderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
   GLuint meshVerticesSize = 0;
@@ -132,7 +174,7 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
 
   OGL_TRACE("Copying {} meshes to staging buffer", meshData.size());
 
-  gl::Buffer stagingBuffer{meshVerticesSize + meshIndicesSize + meshDataSize,
+  gl::Buffer stagingBuffer{meshVerticesSize + meshSkinSize + meshIndicesSize + meshDataSize,
                            nullptr, gl::Buffer::Usage::WRITE};
   stagingBuffer.label("Mesh Staging Buffer");
 
@@ -639,17 +681,21 @@ Renderer::Renderer(Window &w, NCL::Scene &scene,
 
   buffers.vertices.init();
   buffers.indices.init();
+  buffers.skinData.init();
   buffers.meshData.init();
   buffers.textures.init();
   buffers.materials.init();
+  buffers.joints.init();
   buffers.indirectDraw.init();
   buffers.frameData.init();
 
   buffers.vertices.storage(sizeof(::NCL::Rendering::MeshData::Vertex) * 1'000);
+  buffers.skinData.storage(sizeof(::NCL::Rendering::MeshData::Skin) * 1'000);
   buffers.indices.storage(sizeof(unsigned int) * 3'000);
   buffers.meshData.storage(sizeof(MeshData) * 10);
   buffers.textures.storage(sizeof(uint64_t) * 10);
   buffers.materials.storage(sizeof(MaterialData) * 10);
+  buffers.joints.storage(sizeof(Matrix4) * 1'000);
   buffers.indirectDraw.storage(sizeof(gl::DrawElementsIndirectCommand) * 1'000);
   buffers.frameData.storage(
       sizeof(components::Camera::Uniforms) * 10 + sizeof(InstanceData) * 100 +
@@ -660,6 +706,7 @@ Renderer::Renderer(Window &w, NCL::Scene &scene,
                         gl::Buffer::Mapping::FLUSH_EXPLICIT);
 
   buffers.vertices.label("Vertex Buffer");
+  buffers.skinData.label("Skin Data Buffer");
   buffers.indices.label("Index Buffer");
   buffers.meshData.label("Mesh Data Buffer");
   buffers.textures.label("Texture Buffer");
