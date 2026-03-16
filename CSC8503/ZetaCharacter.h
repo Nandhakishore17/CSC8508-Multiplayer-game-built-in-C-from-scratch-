@@ -7,6 +7,8 @@
 
 #include "fmod.hpp"
 
+class NetCodeSession;
+
 namespace NCL::CSC8503 {
 
   class ZetaCharacter : public PlayerCharacter {
@@ -37,11 +39,14 @@ namespace NCL::CSC8503 {
     };
     std::vector<ProjectileInfo>& GetProjectiles() { return projectiles; }
 
+    void SetNetcode(NetCodeSession* nc) { netcode = nc; }
+
   private:
     void FireZap(float moveX, float moveZ);
     void CheckCableTeleport();
     void UpdateProjectiles(float dt);
     void CheckProjectileCollisions();
+    void DestroyProjectile(int index);
 
     const NCL::Rendering::Mesh& sphereMesh;
 
@@ -52,6 +57,10 @@ namespace NCL::CSC8503 {
     bool interactKeyWasDown = false;
 
     std::vector<ProjectileInfo> projectiles;
+
+    int nextProjectileNetID = 10000;
+    NetCodeSession* netcode = nullptr;
+
 
 	FMOD::Channel* zapChannel = nullptr;
 	FMOD::Channel* cableTeleportChannel = nullptr;

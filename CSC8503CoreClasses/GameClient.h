@@ -21,7 +21,7 @@ namespace NCL {
 
 			bool IsConnected() const { return netPeer != nullptr && connected; }
 		protected:	
-			_ENetPeer*	netPeer;
+			_ENetPeer* netPeer = nullptr;
 			bool connected = false;
 		};
 	}

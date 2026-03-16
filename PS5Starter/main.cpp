@@ -269,48 +269,71 @@ int main() {
       }
     } else if (state == GameState::Paused) {
       menu.UpdatePauseMenu(dt);
-    } else if (state == GameState::TestMode ||
-               state == GameState::GraphicDesign) {
+
+      if (zetaGame && menu.IsPaused() && zetaGame->IsNetworkValid()) { // needs to keep updating per tech reqs
+          if (zetaGame->HasServerShutdown()) {
+              zetaGame.reset();
+              menu.ReturnToMainMenu();
+          }
+          else {
+              zetaGame->UpdateGame(dt);
+              zetaGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+          }
+      } 
+    } else if (state == GameState::TestMode || state == GameState::GraphicDesign) {
       if (!testGame) {
         game.reset();
         zetaGame.reset();
-        testGame = std::make_unique<TestGame>(scene, rendererInterface,
-                                              *joltPhysics, tempAllocator, jobSystem, state);
+        testGame = std::make_unique<TestGame>(scene, rendererInterface,*joltPhysics, tempAllocator, jobSystem, menu);
       }
       testGame->UpdateGame(dt);
 
     } else if (state == GameState::Playing) {
-      if (!zetaGame) {
-        lobbySession.reset();
-        game.reset();
-        testGame.reset();
-        zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface,
-                                              *joltPhysics, menu);
+        if (!testGame) {
+            lobbySession.reset();
+            game.reset();
+            zetaGame.reset();
+            testGame = std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem, menu);
 
-        if (!zetaGame->IsNetworkValid()) {
-          zetaGame.reset();
-          menu.ReturnToMainMenu();
+            if (!testGame->IsNetworkValid()) {
+                testGame.reset();
+                menu.ReturnToMainMenu();
+            }
         }
-      }
-      if (zetaGame) {
-        if (zetaGame->HasServerShutdown()) {
-          zetaGame.reset();
-          menu.ReturnToMainMenu();
-        } else {
-          zetaGame->UpdateGame(dt);
-        }
-      }
-    } else if (state == GameState::TestLevel1 ||
-               state == GameState::TestLevel2 ||
+          if (testGame) { 
+              if (testGame->HasServerShutdown()) {
+                  testGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+                  menu.AddNotification({ "Server has closed down.", 5.0f, ImVec4(1.0f,0.3f,0.3f,1.0f) });
+                  testGame.reset();
+                  menu.ReturnToMainMenu();
+
+              }
+              else {
+                  testGame->UpdateGame(dt);
+                  testGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+
+                  if (testGame->GetNextStateRequest() != GameState::Playing) {
+                      GameState next = testGame->GetNextStateRequest();
+                      if (next == GameState::MainMenu) {
+                          testGame.reset();
+                          menu.SetState(next);
+                      }
+                      else {
+                          testGame.reset();
+                          menu.SetState(next);
+                          ECS_INFO("Transitioning to state {}", (int)next);
+                      }
+                  }
+              }
+          }
+    } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
                state == GameState::TestLevel3) {
-      // TODO: create dedicated game instances per level
-      if (!testGame) {
-        game.reset();
-        zetaGame.reset();
-        testGame = std::make_unique<TestGame>(scene, rendererInterface,
-                                              *joltPhysics, tempAllocator, jobSystem, state);
-      }
-      testGame->UpdateGame(dt);
+        if (!zetaGame) {
+            game.reset();
+            testGame.reset();
+            zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu);
+        }
+        zetaGame->UpdateGame(dt);
     } else {
       if (!game) {
         testGame.reset();
@@ -321,9 +344,11 @@ int main() {
       game->UpdateGame(dt);
     }
 
+    menu.RenderNotifications(dt);
     renderer.Render();
     Debug::UpdateRenderables(dt);
-    if (testGame && testGame->GetNextStateRequest() != GameState::Playing) {
+
+    /*if (testGame && testGame->GetNextStateRequest() != GameState::Playing) {
       GameState next = testGame->GetNextStateRequest();
       menu.SetState(next);
       testGame.reset();
@@ -334,7 +359,7 @@ int main() {
       } else if (next == GameState::TestLevel3) {
         ECS_INFO("Transitioning to Test Level 3");
       }
-    }
+    }*/
   }
 
   NetworkBase::Destroy();

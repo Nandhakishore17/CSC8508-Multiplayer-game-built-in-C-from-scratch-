@@ -43,7 +43,7 @@ ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
   auto& ecs = scene.getEcs();
 
   // Create enemy entity
-  auto enemyEntity = scene.createEntity("Enemy");
+  auto enemyEntity = scene.createEntity("Enemy_" + std::to_string(enemySerial++));
 
   // Add transform component
   auto& transform = enemyEntity.addComponent<components::Transform>();
