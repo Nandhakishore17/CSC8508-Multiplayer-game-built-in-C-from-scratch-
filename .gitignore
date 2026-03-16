@@ -68,6 +68,3 @@ Physics/Jolt/Core/PlatformBlue.h
 
 
 **/PlatformBlue.*
-
-/vendor/FMOD/*
-!/vendor/FMOD/CMakeLists.txt
