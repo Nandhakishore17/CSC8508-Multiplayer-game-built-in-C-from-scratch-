@@ -73,13 +73,16 @@ public:
   LoadAnimation(const Rendering::MeshData &meshData,
                 const Rendering::MeshAnimation &animation) final;
 
+  Rendering::Material
+  LoadMaterial(const NCL::Rendering::MeshMaterial &mat) final;
+
   std::vector<Rendering::Mesh>
   LoadMeshes(const std::vector<Rendering::MeshData> &data);
 
   LoadedGLTFScene LoadGltf(const std::string &name) final;
 
   std::vector<uint32_t>
-  LoadMaterialLayers(const std::vector<GLTFMaterialLayer> &names);
+  LoadMaterialLayers(const std::vector<GLTFMaterialLayer> &layers) final;
 
   SharedTexture LoadTexture(const std::string &name) final;
   SharedTexture LoadCubemap(const std::string &right, const std::string &left,

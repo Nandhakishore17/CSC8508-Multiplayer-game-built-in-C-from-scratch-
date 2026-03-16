@@ -2,6 +2,7 @@
 
 #include "GLTFLoader.h"
 #include "Mesh.h"
+#include "MeshMaterial.h"
 #include "Shader.h"
 #include "Texture.h"
 #include "components/animation.hpp"
@@ -30,6 +31,11 @@ public:
   virtual components::Animation
   LoadAnimation(const Rendering::MeshData &meshData,
                 const Rendering::MeshAnimation &animation) = 0;
+  virtual Rendering::Material
+  LoadMaterial(const NCL::Rendering::MeshMaterial &mat) = 0;
+
+  virtual std::vector<uint32_t> LoadMaterialLayers(
+      const std::vector<Rendering::GLTFMaterialLayer> &layers) = 0;
 
   virtual Rendering::SharedTexture
   LoadCubemap(const std::string &right, const std::string &left,

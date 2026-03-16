@@ -2,6 +2,7 @@
 #include "editor.hpp"
 
 #include "MeshAnimation.h"
+#include "MeshMaterial.h"
 #include "MshLoader.h"
 
 #include "components.hpp"
@@ -35,9 +36,11 @@ int main() {
   NCL::Rendering::MeshData roleT{};
   NCL::Rendering::MshLoader::LoadMesh("Role_T.msh", roleT);
   NCL::Rendering::MeshAnimation roleTAnimData("Role_T.anm");
+  NCL::Rendering::MeshMaterial roleTMatData("Role_T.mat");
 
   auto roleTMsh = renderer.LoadMeshes({roleT})[0];
   auto roleTAnim = renderer.LoadAnimation(roleT, roleTAnimData);
+  auto roleTMat = renderer.LoadMaterial(roleTMatData);
 
   renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 
@@ -71,11 +74,13 @@ int main() {
         {0, 0, 0});
     roleTEntity.addComponent<components::Mesh>(roleTMsh);
     roleTEntity.addComponent<components::Animation>(roleTAnim);
+    roleTEntity.addComponent<components::Material>(roleTMat);
 
     auto cesiumManEntity = scene.createEntity("Cesium Man");
     cesiumManEntity.addComponent<components::Transform>()
         .getLocalMut()
         .SetPosition({20, 0, 0});
+
     scene.addGltfScene(cesiumMan, cesiumManEntity);
   }
 

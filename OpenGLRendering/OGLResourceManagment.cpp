@@ -122,6 +122,40 @@ Renderer::LoadAnimation(const Rendering::MeshData &meshData,
   return anim;
 }
 
+Rendering::Material
+Renderer::LoadMaterial(const NCL::Rendering::MeshMaterial &mat) {
+  const auto &materialLayers = mat.getLayers();
+  std::vector<GLTFMaterialLayer> layers{materialLayers.size()};
+
+  for (size_t i = 0; i < materialLayers.size(); ++i) {
+    const auto &layer = materialLayers[i];
+    auto &out = layers[i];
+    if (!layer.albedoTexture.empty()) {
+      out.albedo = LoadTexture(layer.albedoTexture);
+    }
+    if (!layer.bumpTexture.empty()) {
+      out.bump = LoadTexture(layer.bumpTexture);
+    }
+    if (!layer.occlusionTexture.empty()) {
+      out.occlusion = LoadTexture(layer.occlusionTexture);
+    }
+    if (!layer.emissionTexture.empty()) {
+      out.emission = LoadTexture(layer.emissionTexture);
+    }
+    if (!layer.metallicTexture.empty()) {
+      out.metallic = LoadTexture(layer.metallicTexture);
+    }
+
+    out.albedoColour = layer.albedoColour;
+    out.emissionColour = layer.emissionColour;
+    out.metallicFactor = layer.metallicFactor;
+    out.roughnessFactor = layer.roughnessFactor;
+    out.alphaCutoff = layer.alphaCutoff;
+  }
+
+  return Rendering::Material{LoadMaterialLayers(layers)};
+}
+
 std::vector<Rendering::Mesh>
 Renderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
   GLuint meshVerticesSize = 0;
