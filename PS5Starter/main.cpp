@@ -40,6 +40,8 @@ extern size_t sceLibcHeapSize;
 
 #include "fmod.hpp"
 
+#include "AudioManager.h"
+
 using namespace NCL;
 
 #ifdef _PS5
@@ -78,9 +80,9 @@ int main() {
   JPH::JobSystemThreadPool jobSystem{JPH::cMaxPhysicsJobs,
                                      JPH::cMaxPhysicsBarriers, workerCount};
 
-  FMOD::System* audioSystem;
-  FMOD_RESULT result = FMOD::System_Create(&audioSystem);
-  result = audioSystem->init(512, FMOD_INIT_NORMAL, nullptr);
+  AudioManager::Instance().Initialise();
+
+  FMOD::System* audioSystem = AudioManager::Instance().GetAudioSystem();
 
   FMOD::Channel* channel;
 
@@ -191,6 +193,10 @@ int main() {
 
     // Background input device detection (hot-switching)
     menu.DetectInputDevice();
+
+    if (Window::GetKeyboard()->KeyPressed(KeyCodes::M)) {
+		AudioManager::Instance().ToggleMute();
+    }
 
     // Re-read state after potential toggle
     state = menu.GetState();
@@ -368,6 +374,8 @@ int main() {
   Factory::sInstance = nullptr;
 
   NCL_DEBUG("Shutting Down");
+
+  AudioManager::Instance().Shutdown();
 
   return 0;
 }

@@ -12,6 +12,8 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
+#include "../Audio/AudioManager.h"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -22,16 +24,17 @@ PlayerCharacter::PlayerCharacter(NCL::Scene& scene,
                                  JPH::PhysicsSystem& physics,
                                  JPH::BodyInterface& bodyInterface)
     : scene(scene), physics(physics), bodyInterface(bodyInterface) {
-	FMOD::System_Create(&audioSystem);
-	audioSystem->init(512, FMOD_INIT_NORMAL, nullptr);
+    audioSystem = AudioManager::Instance().GetAudioSystem();
 
-    audioSystem->createSound("Assets/Audio/pain_1.wav", FMOD_DEFAULT, nullptr, &pain1Sound);
-    audioSystem->createSound("Assets/Audio/pain_2.wav", FMOD_DEFAULT, nullptr, &pain2Sound);
-    audioSystem->createSound("Assets/Audio/pain_3.wav", FMOD_DEFAULT, nullptr, &pain3Sound);
+    if (audioSystem) {
+        audioSystem->createSound("Assets/Audio/pain_1.wav", FMOD_DEFAULT, nullptr, &pain1Sound);
+        audioSystem->createSound("Assets/Audio/pain_2.wav", FMOD_DEFAULT, nullptr, &pain2Sound);
+        audioSystem->createSound("Assets/Audio/pain_3.wav", FMOD_DEFAULT, nullptr, &pain3Sound);
 
-    painSounds.push_back(pain1Sound);
-    painSounds.push_back(pain2Sound);
-    painSounds.push_back(pain3Sound);
+        painSounds.push_back(pain1Sound);
+        painSounds.push_back(pain2Sound);
+        painSounds.push_back(pain3Sound);
+    }
 }
 
 void PlayerCharacter::Update(float /*dt*/) {

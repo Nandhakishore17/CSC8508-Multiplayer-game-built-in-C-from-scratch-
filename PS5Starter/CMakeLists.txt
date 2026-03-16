@@ -73,6 +73,7 @@ target_link_libraries(${PROJECT_NAME}
   PRIVATE
     CSC8503::CSC8503
     NCL::Physics
+    NCL::Audio
     FMOD::FMOD
 )
 
