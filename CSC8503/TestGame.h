@@ -66,8 +66,8 @@ namespace NCL::CSC8503 {
 
   class TestGame {
   public:
-    TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, GameState state = GameState::TestLevel1);
+      TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
+          JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, GameState state = GameState::TestLevel1);
     ~TestGame();
 
       void UpdateGame(float dt);
