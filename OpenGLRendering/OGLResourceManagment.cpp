@@ -174,7 +174,8 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
 
   OGL_TRACE("Copying {} meshes to staging buffer", meshData.size());
 
-  gl::Buffer stagingBuffer{meshVerticesSize + meshSkinSize + meshIndicesSize + meshDataSize,
+  gl::Buffer stagingBuffer{meshVerticesSize + meshSkinSize + meshIndicesSize +
+                               meshDataSize,
                            nullptr, gl::Buffer::Usage::WRITE};
   stagingBuffer.label("Mesh Staging Buffer");
 
@@ -234,7 +235,7 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
             .minBounds = data.GetSubMeshBounds()[i].min,
             .indexCount = static_cast<uint32_t>(submesh.count),
             .maxBounds = data.GetSubMeshBounds()[i].max,
-            .firstIndex = firstIndex,
+            .firstIndex = firstIndex + submesh.start,
             .firstVertex = firstVertex,
         };
         memcpy(meshDataMapping, &d, sizeof(MeshData));
@@ -245,8 +246,14 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
       skinMapping += skinData.size();
       indexMapping += indices.size();
 
-      meshes.emplace_back(firstVertex, firstIndex, vertices.size(), skinIndex,
-                          std::move(submeshes));
+      Mesh mesh{
+          .firstVertex = firstVertex,
+          .firstIndex = firstIndex,
+          .vertexCount = static_cast<uint32_t>(vertices.size()),
+          .skinOffset = skinIndex,
+          .subMeshes = std::move(submeshes),
+      };
+      meshes.emplace_back(mesh);
 
       firstVertex += vertices.size();
       firstIndex += indices.size();
