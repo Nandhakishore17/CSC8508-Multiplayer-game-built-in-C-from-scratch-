@@ -51,7 +51,13 @@ const std::string Names[VertexAttribute::MAX_ATTRIBUTES] = {
 }; // namespace VertexAttribute
 
 struct SubMesh {
+  Vector3 minBounds = {std::numeric_limits<float>::max(),
+                       std::numeric_limits<float>::max(),
+                       std::numeric_limits<float>::max()};
   int start;
+  Vector3 maxBounds = {std::numeric_limits<float>::lowest(),
+                       std::numeric_limits<float>::lowest(),
+                       std::numeric_limits<float>::lowest()};
   int count;
   int index = ~0;
 };
@@ -208,6 +214,7 @@ public:
   }
 
   const std::vector<SubMesh> &GetSubMeshes() const { return subMeshes; }
+  std::vector<SubMesh> &GetSubMeshes() { return subMeshes; }
 
   const std::vector<MeshData::Vertex> &GetVertexData() const {
     return vertices;
@@ -223,18 +230,6 @@ public:
 
   void SetAssetID(uint32_t newID) { assetID = newID; }
 
-  struct Bounds {
-    Vector3 min;
-    Vector3 max;
-  };
-
-  [[nodiscard]] const std::vector<Bounds> &GetSubMeshBounds() const {
-    return subMeshBounds;
-  }
-  void SetSubMeshBounds(const std::vector<Bounds> &newBounds) {
-    subMeshBounds = newBounds;
-  }
-
   explicit MeshData();
 
 protected:
@@ -247,7 +242,6 @@ protected:
   std::vector<unsigned int> indices;
   std::vector<SubMesh> subMeshes;
   std::vector<std::string> subMeshNames;
-  std::vector<Bounds> subMeshBounds;
 
   std::vector<std::string> jointNames;
   std::vector<int> jointParents;

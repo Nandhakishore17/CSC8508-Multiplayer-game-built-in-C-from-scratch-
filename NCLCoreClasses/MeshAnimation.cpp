@@ -59,7 +59,7 @@ const std::span<const Matrix4> MeshAnimation::GetJointData(size_t frame) const {
 
   size_t matStart = jointCount * frame;
 
-  const Matrix4 *dataStart = (const Matrix4 *)allJoints.data();
+  const Matrix4 *dataStart = (const Matrix4 *)&allJoints[matStart];
 
-  return {dataStart + matStart, jointCount};
+  return {dataStart, jointCount};
 }

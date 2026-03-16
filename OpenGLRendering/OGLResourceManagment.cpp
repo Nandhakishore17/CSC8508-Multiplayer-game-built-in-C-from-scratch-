@@ -109,17 +109,16 @@ Renderer::LoadAnimation(const Rendering::MeshData &meshData,
   }
   stagingBuffer.copyTo(buffers.joints, 0, buffers.jointEnd, jointsSize);
 
-  buffers.jointEnd += jointsSize;
-
   uint32_t jointOffset = buffers.jointEnd / sizeof(Matrix4);
 
   components::Animation anim{
       .jointOffset = jointOffset,
       .jointCount = static_cast<uint32_t>(animation.GetJointCount()),
       .frameCount = static_cast<uint32_t>(animation.GetFrameCount()),
-      .oneOverFrameRate = 1.f / animation.GetFrameRate(),
+      .frameRate = animation.GetFrameRate(),
   };
 
+  buffers.jointEnd += jointsSize;
   return anim;
 }
 
@@ -224,17 +223,13 @@ Renderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
                 firstIndex);
 
       std::vector<Rendering::SubMesh> submeshes = data.GetSubMeshes();
-      if (submeshes.empty()) {
-        submeshes.emplace_back(0, indices.size());
-      }
 
-      for (size_t i = 0; i < submeshes.size(); ++i) {
-        auto &submesh = submeshes[i];
+      for (auto &submesh : submeshes) {
         submesh.index = submeshIndex++;
         MeshData d{
-            .minBounds = data.GetSubMeshBounds()[i].min,
+            .minBounds = submesh.minBounds,
             .indexCount = static_cast<uint32_t>(submesh.count),
-            .maxBounds = data.GetSubMeshBounds()[i].max,
+            .maxBounds = submesh.maxBounds,
             .firstIndex = firstIndex + submesh.start,
             .firstVertex = firstVertex,
         };
@@ -465,7 +460,7 @@ static void APIENTRY DebugCallback(GLenum source, GLenum type, GLuint id,
                                    GLenum severity, GLsizei length,
                                    const GLchar *message,
                                    const void *userParam);
-#endif;
+#endif
 
 void Renderer::recreateGBuffer() {
   GBuffer gBuf{};
@@ -653,6 +648,7 @@ void Renderer::createShaders() {
   loadComputeShader("glsl/cull.comp.glsl", cullComputeShader);
   loadComputeShader("glsl/lighting/pointLightCull.comp.glsl",
                     pointLightCullShader);
+  loadComputeShader("glsl/skin.comp.glsl", skinComputeShader);
 
   defaultShader->label("Deferred");
   pointLightShader->label("Point Light");
@@ -666,6 +662,7 @@ void Renderer::createShaders() {
 
   cullComputeShader.label("Cull Compute");
   pointLightCullShader.label("Point Light Cull Compute");
+  skinComputeShader.label("Skin Compute");
 }
 
 Renderer::Renderer(Window &w, NCL::Scene &scene,

@@ -6,7 +6,7 @@ struct Animation {
   uint32_t jointOffset;
   uint32_t jointCount;
   uint32_t frameCount;
-  float oneOverFrameRate;
+  float frameRate;
 
   // Can be modified
   /// Current frame of the animation. Fractional frames are valid and will be
@@ -24,6 +24,10 @@ struct Animation {
     return static_cast<uint32_t>(frame);
   }
 
+  [[nodiscard]] uint32_t getCurrentJointDataIndex() const {
+    return jointOffset + getCurrentFrame() * jointCount;
+  }
+
   /// Advances the animation by the given delta time, if it's running.
   void update(float dt) {
     if (running) {
@@ -34,7 +38,7 @@ struct Animation {
   /// Advances the animation by the given delta time, regardless of whether it's
   /// running or not.
   void advance(float dt) {
-    frame += dt * oneOverFrameRate * speed;
+    frame += dt * frameRate * speed;
     while (frame >= float(frameCount)) {
       frame -= float(frameCount);
     }

@@ -268,6 +268,7 @@ protected:
   gl::Vao blankVao = gl::Vao::uninitialized();
 
   gl::Program cullComputeShader{};
+  gl::Program skinComputeShader{};
   std::shared_ptr<OGLShader> defaultShader;
   gl::Program pointLightCullShader{};
   std::shared_ptr<OGLShader> pointLightShadowShader;

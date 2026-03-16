@@ -440,40 +440,18 @@ void GLTFLoader::LoadVertexData(tinygltf::Model &model, GLTFScene &scene,
     mesh.SetIndices(indices);
     mesh.SetSubMeshes(subMeshes);
 
-    std::vector<MeshData::Bounds> subMeshBounds{};
-    subMeshBounds.reserve(mesh.GetSubMeshes().size());
-    for (const auto &subMesh : mesh.GetSubMeshes()) {
-      MeshData::Bounds b{
-          .min = Vector3{std::numeric_limits<float>::max(),
-                         std::numeric_limits<float>::max(),
-                         std::numeric_limits<float>::max()},
-          .max = Vector3{std::numeric_limits<float>::lowest(),
-                         std::numeric_limits<float>::lowest(),
-                         std::numeric_limits<float>::lowest()},
-      };
+    for (auto &subMesh : mesh.GetSubMeshes()) {
       for (int i = subMesh.start; i < subMesh.start + subMesh.count; ++i) {
         auto index = mesh.GetIndexData()[i];
         const MeshData::Vertex &v = vertices[index];
-        if (v.position.x < b.min.x) {
-          b.min.x = v.position.x;
-        } else if (v.position.x > b.max.x) {
-          b.max.x = v.position.x;
-        }
-        if (v.position.y < b.min.y) {
-          b.min.y = v.position.y;
-        } else if (v.position.y > b.max.y) {
-          b.max.y = v.position.y;
-        }
-        if (v.position.z < b.min.z) {
-          b.min.z = v.position.z;
-        } else if (v.position.z > b.max.z) {
-          b.max.z = v.position.z;
-        }
+        subMesh.minBounds.x = std::min(subMesh.minBounds.x, v.position.x);
+        subMesh.minBounds.y = std::min(subMesh.minBounds.y, v.position.y);
+        subMesh.minBounds.z = std::min(subMesh.minBounds.z, v.position.z);
+        subMesh.maxBounds.x = std::max(subMesh.maxBounds.x, v.position.x);
+        subMesh.maxBounds.y = std::max(subMesh.maxBounds.y, v.position.y);
+        subMesh.maxBounds.z = std::max(subMesh.maxBounds.z, v.position.z);
       }
-      subMeshBounds.emplace_back(b);
     }
-
-    mesh.SetSubMeshBounds(subMeshBounds);
 
     scene.meshes.push_back(std::move(mesh));
     scene.materials.push_back(std::move(material));
