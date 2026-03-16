@@ -10,6 +10,11 @@ namespace components {
   public:
     bool recalculateGlobalTransform();
 
+    void resetFrameFlags() {
+      flags.clear(Flags::Recalculated);
+      flags.clear(Flags::WasDirty);
+    }
+
     [[nodiscard]] bool isDirty() const { return flags.has(Flags::Dirty); }
 
     void setParent(const ecs::Entity newParent) {
@@ -34,6 +39,8 @@ namespace components {
   private:
     enum class Flags : uint8_t {
       Dirty = BIT(0),
+      Recalculated = BIT(1),
+      WasDirty = BIT(2),
     };
 
     NCL::CSC8503::Transform local;

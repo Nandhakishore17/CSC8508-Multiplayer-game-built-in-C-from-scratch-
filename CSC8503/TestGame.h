@@ -30,6 +30,11 @@
 #include "Systems/PlatformSystem.h"
 #include "Systems/PoolsSystem.h"
 #include "Systems/PressurePlateSystem.h"
+#include "Components/GeneratorComponent.h"
+#include "Systems/GeneratorSystem.h"
+#include "Components/CableComponent.h"
+#include "Systems/CableSystem.h"
+#include "components/networkObj.hpp"
 
 #ifdef JPH_PLATFORM_BLUE
 #include "Jolt/Core/PlatformBlue.h"
@@ -67,11 +72,24 @@ namespace NCL::CSC8503 {
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, GameState state = GameState::TestLevel1);
+             JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state = GameState::TestLevel1);
     ~TestGame();
 
       void UpdateGame(float dt);
-    GameState GetNextStateRequest() const { return nextStateRequest; }
+
+      bool IsNetworkValid() const { return networkValid; }
+
+      bool HasServerShutdown() const {
+          return netcode && netcode->HasServerShutdown();
+      }
+
+      void ReturnNotifications(std::vector<Notification>& notifications) {
+          if (netcode) netcode->ReturnNotifications(notifications);
+      }
+
+      void ResetLevel();
+
+      GameState GetNextStateRequest() const { return nextStateRequest; }
   private:
     void InitialiseAssets();
     void InitWorld();
@@ -123,6 +141,13 @@ namespace NCL::CSC8503 {
     void UpdateCamera(float dt);
     void DrawNavigationMesh();
 
+    InputTracker GatherInputs();
+
+    bool pendingLevelSwitch = false;
+    GameState pendingLevel = GameState::TestLevel1;
+
+    void QueueLevelSwitch(GameState nextLevel);
+    void ApplyPendingLevelSwitch();
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
@@ -130,6 +155,7 @@ namespace NCL::CSC8503 {
     JPH::TempAllocatorImpl& tempAllocator;
     GameState currentState = GameState::TestLevel1;
     GameState nextStateRequest = GameState::Playing;
+    MainMenu& menu;
 
       JPH::JobSystemThreadPool& jobSystem;
 
@@ -151,6 +177,12 @@ namespace NCL::CSC8503 {
     float damageCooldown = 0.0f;
 
     float accumulator = 0.0f;
+
+    std::shared_ptr<NetCodeSession> netcode = nullptr;
+    NetworkRole mode;
+    CharacterChoice characterChoice = CharacterChoice::None;
+    std::string playerName;
+    bool networkValid;
 
     //puzzleElements System
       entt::dispatcher dispatcher;

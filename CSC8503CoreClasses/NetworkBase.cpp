@@ -26,7 +26,6 @@ bool NetworkBase::ProcessPacket(GamePacket* packet, int peerID) {
     }
     return true;
   }
-
-  NET_WARN(" no handler for packet type {}", packet->type);
+  NET_DEBUG(" no handler for packet type {}", packet->type);
   return false;
 }

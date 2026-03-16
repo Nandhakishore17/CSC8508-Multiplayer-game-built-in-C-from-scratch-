@@ -25,6 +25,7 @@ JPH_SUPPRESS_WARNINGS
 using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
+using namespace components;
 
 // ── Construction ───────────────────────────────────────────────────────────
 
@@ -53,6 +54,7 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity.addComponent<components::PlayerTag>(components::PlayerTag{.playerIndex = 1});
   entity.addComponent<ChargeableTag>(ChargeableTag{.isCharged = false});
   entity.addComponent<components::NetworkObj>();
+  entity.getComponents<components::NetworkObj>().mesh = MeshType::Theta;
 
   JPH::Ref<JPH::Shape> shape = new CapsuleShape(settings::Theta::CapsuleHalfHeight,
 	  settings::Theta::CapsuleRadius);

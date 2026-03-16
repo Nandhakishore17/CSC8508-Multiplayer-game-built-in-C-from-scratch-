@@ -48,10 +48,12 @@ public:
     return netcode && netcode->HasServerShutdown();
   }
 
-private:
-  void InitialiseAssets();
-  void InitWorld();
-  void InitWalls();
+    void ReturnNotifications(std::vector<Notification>& notifications) { if (netcode) netcode->ReturnNotifications(notifications); }
+
+  private:
+    void InitialiseAssets();
+    void InitWorld();
+    void InitWalls();
 
   void SpawnRandomObjects();
   void SpawnGenerators();

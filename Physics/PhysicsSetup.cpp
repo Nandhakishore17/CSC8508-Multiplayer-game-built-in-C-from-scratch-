@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include "../CSC8503CoreClasses/scene.hpp"
 #include "../CSC8503CoreClasses/components/transform.hpp"
+#include "../CSC8503CoreClasses/components/networkObj.hpp"
 #include "../ecs/include/ecs/entity.hpp"
 
 #ifdef JPH_PLATFORM_BLUE
