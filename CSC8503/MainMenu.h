@@ -2,6 +2,7 @@
 
 #include <string>
 #include <vector>
+#include "Notification.h"
 
 #include "LobbySession.h"
 #include <memory>
@@ -18,7 +19,6 @@ namespace NCL::CSC8503 {
     TestLevel1,
     TestLevel2,
     TestLevel3,
-    // Start Game flow
     ModeSelect,          // Singleplayer / Multiplayer
     MultiplayerLobby,    // Create Room / Join Room
     TypeName,            // Enter player name
@@ -67,8 +67,12 @@ namespace NCL::CSC8503 {
 
     /// Set remote player's ready state (called by networking layer)
     void SetRemoteReady(bool ready) { remoteReady = ready; }
+
+    /// Set the current game state (called by main loop or internally)
+    void SetState(GameState newState) { currentState = newState; }
     void SetRemoteName(const std::string& name) { remotePlayerName = name; }
     const std::string& GetRemoteName() const { return remotePlayerName; }
+
 
     /// Call when ESC is pressed during gameplay to toggle pause
     void TogglePause(GameState returnState);
@@ -77,6 +81,12 @@ namespace NCL::CSC8503 {
     void ReturnToMainMenu();
 
     void SetToPlay() { currentState = GameState::Playing; } //TODO replace with being able to click the button
+
+    void RenderNotifications(float dt);
+
+    void AddNotification(Notification notification) { globalNotifications.push_back(notification); };
+
+    std::vector<Notification>& ReferenceGlobalNotifications() { return globalNotifications; };
 
   private:
     /// Detect local IP addresses (cached after first call)
@@ -114,6 +124,8 @@ namespace NCL::CSC8503 {
     bool localReady = false;
     bool remoteReady = false;
     std::string remotePlayerName;
+
+    std::vector<NCL::CSC8503::Notification> globalNotifications;
   };
 
 } // namespace NCL::CSC8503

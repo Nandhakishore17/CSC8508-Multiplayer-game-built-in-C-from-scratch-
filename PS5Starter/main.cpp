@@ -1,8 +1,9 @@
 #include "Window.h"
 
 #include "GameClient.h"
-#include <iostream>
 #include "PhysicsSetup.h"
+#include <iostream>
+#include <thread>
 
 #ifdef _PS5
 #include "AGCRenderer.h"
@@ -10,31 +11,36 @@
 #include <ps5-logger.hpp>
 
 size_t sceUserMainThreadStackSize = 2 * 1024 * 1024;
+size_t sceLibcStdThreadStackSize = 1 * 1024 * 1024;
 extern const char sceUserMainThreadName[] = "TeamProjectGameMain";
 int sceUserMainThreadPriority = SCE_KERNEL_PRIO_FIFO_DEFAULT;
-size_t sceLibcHeapSize = 256 * 1024 * 1024;
+extern size_t sceLibcHeapSize;
 #endif
 
 #ifndef _PS5
-#include <Win32Window.h>
 #include "../OpenGLRendering/OGLRenderer.h"
+#include <Win32Window.h>
 #endif
 
 #include "GameTechRendererInterface.h"
 #include "GameWorld.h"
+#include "LobbySession.h"
 #include "MainMenu.h"
+#include "NetworkSync.h"
 #include "PhysicsSetup.h"
 #include "PhysicsSystem.h"
 #include "TestGame.h"
 #include "TutorialGame.h"
 #include "ZetaGame.h"
 #include "scene.hpp"
-#include "NetworkSync.h"
-#include "LobbySession.h"
 
 #include "components/camera.hpp"
 #include <memory>
 #include <ncl-logger.hpp>
+
+#include "fmod.hpp"
+
+#include "AudioManager.h"
 
 using namespace NCL;
 
@@ -42,17 +48,16 @@ using namespace NCL;
 using namespace PS5;
 #endif
 
-
 int main() {
 
   // TODO: Remove "FLOAT" in release, it only makes it play nice with my window
   // manager
-  constexpr const char* const WINDOW_TITLE = "CSC8508 Team 4 (FLOAT)";
+  constexpr const char *const WINDOW_TITLE = "CSC8508 Team 4 (FLOAT)";
   constexpr int WINDOW_WIDTH = 1920;
   constexpr int WINDOW_HEIGHT = 1080;
 
 #ifdef _WIN32
-  Window& window = *Window::CreateGameWindow(WindowInitialisation{
+  Window &window = *Window::CreateGameWindow(WindowInitialisation{
       .width = WINDOW_WIDTH,
       .height = WINDOW_HEIGHT,
       .windowTitle = WINDOW_TITLE,
@@ -64,17 +69,32 @@ int main() {
   NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
   NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
   NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
-  JPH::PhysicsSystem* joltPhysics = NCL::Physics::CreatePhysicsSystem(
+  JPH::PhysicsSystem *joltPhysics = NCL::Physics::CreatePhysicsSystem(
       {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
+  JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+
+  unsigned hw = std::thread::hardware_concurrency();
+
+  int workerCount = (hw <= 1) ? 0 : static_cast<int>(hw - 1);
+
+  JPH::JobSystemThreadPool jobSystem{JPH::cMaxPhysicsJobs,
+                                     JPH::cMaxPhysicsBarriers, workerCount};
+
+  AudioManager::Instance().Initialise();
+
+  FMOD::System* audioSystem = AudioManager::Instance().GetAudioSystem();
+
+  FMOD::Channel* channel;
 
   NetworkBase::Initialise();
 
   NCL::Scene scene{};
 
+  scene.enablePhysicsCleanup(joltPhysics->GetBodyInterface());
+
   NCL::Rendering::RendererResourceInfo rendererInfo{
 
   };
-
 
 #ifdef _PS5
   PS5_TRACE("Creating PS5 Window");
@@ -84,7 +104,7 @@ int main() {
   AGCRenderer renderer{window, scene};
 
   PS5_TRACE("Mapping controller inputs");
-  PS5Controller* c = window.GetController();
+  PS5Controller *c = window.GetController();
 
   c->MapAxis(0, "LeftX");
   c->MapAxis(1, "LeftY");
@@ -110,11 +130,11 @@ int main() {
   c->MapButton(0, "Up");
   c->MapButton(2, "Down");
 #else
-    Renderer renderer{window, scene, rendererInfo};
+  Renderer renderer{window, scene, rendererInfo};
 
 #endif
 
-  GameTechRendererInterface& rendererInterface = renderer;
+  GameTechRendererInterface &rendererInterface = renderer;
 
   MainMenu menu;
 
@@ -125,6 +145,9 @@ int main() {
 
   bool lastLocalReady = true;
 
+  FMOD::Sound* sound;
+  audioSystem->createSound("Assets/Audio/menu_music.wav", FMOD_LOOP_NORMAL, nullptr, &sound);
+  audioSystem->playSound(sound, nullptr, false, &channel);
   while (window.UpdateWindow()) {
     float dt = window.GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
@@ -136,42 +159,55 @@ int main() {
     }
 
     if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
-        switch (state) {
-        case GameState::Playing:
-            menu.TogglePause(GameState::Playing);
-            break;
-        case GameState::Paused:
-            menu.TogglePause(GameState::Paused);
-            break;
-        case GameState::TestLevelSelect:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::ModeSelect:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::MultiplayerLobby:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::TypeName:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::SelectCharacter:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::WaitingRoom:
-            menu.ReturnToMainMenu();
-            break;
-        default:// TestMode, GraphicsDesign, CharacterDesign, TestLevel1, TestLevel2, testLevel3
-            menu.TogglePause(state);
-            break;
-        }
+      switch (state) {
+      case GameState::Playing:
+        menu.TogglePause(GameState::Playing);
+        break;
+      case GameState::Paused:
+        menu.TogglePause(GameState::Paused);
+        break;
+      case GameState::TestLevelSelect:
+        menu.ReturnToMainMenu();
+        break;
+      case GameState::ModeSelect:
+        menu.ReturnToMainMenu();
+        break;
+      case GameState::MultiplayerLobby:
+        menu.ReturnToMainMenu();
+        break;
+      case GameState::TypeName:
+        menu.ReturnToMainMenu();
+        break;
+      case GameState::SelectCharacter:
+        menu.ReturnToMainMenu();
+        break;
+      case GameState::WaitingRoom:
+        menu.ReturnToMainMenu();
+        break;
+      default: // TestMode, GraphicsDesign, CharacterDesign, TestLevel1,
+               // TestLevel2, testLevel3
+        menu.TogglePause(state);
+        break;
+      }
     }
 
     // Background input device detection (hot-switching)
     menu.DetectInputDevice();
 
+    if (Window::GetKeyboard()->KeyPressed(KeyCodes::M)) {
+		AudioManager::Instance().ToggleMute();
+    }
+
     // Re-read state after potential toggle
     state = menu.GetState();
+
+    if (state == GameState::Playing || state == GameState::GraphicDesign || state == GameState::CharacterDesign || state == GameState::TestLevel1 || state == GameState::TestLevel2 || state == GameState::TestLevel3)
+    {
+        channel->setPaused(true);
+    }
+    else {
+		channel->setPaused(false);
+    }
 
     if (state == GameState::MainMenu) {
       // Destroy game instances when returning to menu
@@ -200,86 +236,110 @@ int main() {
     } else if (state == GameState::SelectCharacter) {
       menu.UpdateSelectCharacter(dt);
     } else if (state == GameState::WaitingRoom) {
-        if (!lobbySession) {
-            bool isHost = (menu.GetNetworkRole() == NetworkRole::Host);
-            lastLocalReady = false;
-            const int lobbyPort = menu.GetHostPort() + 1;
-            lobbySession = std::make_unique<LobbySession>(isHost, lobbyPort, menu.GetHostIP());
-            lobbySession->SendName(menu.GetPlayerName());
+      if (!lobbySession) {
+        bool isHost = (menu.GetNetworkRole() == NetworkRole::Host);
+        lastLocalReady = false;
+        const int lobbyPort = menu.GetHostPort() + 1;
+        lobbySession =
+            std::make_unique<LobbySession>(isHost, lobbyPort, menu.GetHostIP());
+        lobbySession->SendName(menu.GetPlayerName());
+      }
+
+      if (lobbySession) {
+        lobbySession->Update();
+
+        menu.SetRemoteReady(lobbySession->RemoteIsReady());
+        menu.SetRemoteName(lobbySession->GetRemoteName());
+
+        if (menu.IsLocalReady() != lastLocalReady) {
+          lastLocalReady = menu.IsLocalReady();
+          lobbySession->SendReady(lastLocalReady);
         }
 
-        if (lobbySession) {
-            lobbySession->Update();
+        menu.UpdateWaitingRoom(dt);
 
-            menu.SetRemoteReady(lobbySession->RemoteIsReady());
-            menu.SetRemoteName(lobbySession->GetRemoteName());
-
-            if (menu.IsLocalReady() != lastLocalReady) {
-                lastLocalReady = menu.IsLocalReady();
-                lobbySession->SendReady(lastLocalReady);
-            }
-
-            menu.UpdateWaitingRoom(dt);
-
-            if (menu.GetNetworkRole() == NetworkRole::Host
-                && menu.IsLocalReady()
-                && lobbySession->RemoteIsReady()) {
-                lobbySession->SendStart();
-                lobbySession->Update();
-            }
-
-            if (lobbySession->WantsToStart()
-                || (menu.GetNetworkRole() == NetworkRole::Host
-                    && menu.IsLocalReady()
-                    && lobbySession->RemoteIsReady())) {
-                lobbySession.reset();
-                menu.SetToPlay();
-            }
-        } else {
-            menu.UpdateWaitingRoom(dt);
+        if (menu.GetNetworkRole() == NetworkRole::Host && menu.IsLocalReady() &&
+            lobbySession->RemoteIsReady()) {
+          lobbySession->SendStart();
+          lobbySession->Update();
         }
+
+        if (lobbySession->WantsToStart() ||
+            (menu.GetNetworkRole() == NetworkRole::Host &&
+             menu.IsLocalReady() && lobbySession->RemoteIsReady())) {
+          lobbySession.reset();
+          menu.SetToPlay();
+        }
+      } else {
+        menu.UpdateWaitingRoom(dt);
+      }
     } else if (state == GameState::Paused) {
       menu.UpdatePauseMenu(dt);
+
+      if (zetaGame && menu.IsPaused() && zetaGame->IsNetworkValid()) { // needs to keep updating per tech reqs
+          if (zetaGame->HasServerShutdown()) {
+              zetaGame.reset();
+              menu.ReturnToMainMenu();
+          }
+          else {
+              zetaGame->UpdateGame(dt);
+              zetaGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+          }
+      } 
     } else if (state == GameState::TestMode || state == GameState::GraphicDesign) {
       if (!testGame) {
         game.reset();
         zetaGame.reset();
-        testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
+        testGame = std::make_unique<TestGame>(scene, rendererInterface,*joltPhysics, tempAllocator, jobSystem, menu);
       }
       testGame->UpdateGame(dt);
 
     } else if (state == GameState::Playing) {
-          if (!zetaGame) {
-              lobbySession.reset();
-                game.reset();
-                testGame.reset();
-                zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu);
+        if (!testGame) {
+            lobbySession.reset();
+            game.reset();
+            zetaGame.reset();
+            testGame = std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem, menu);
 
-                if (!zetaGame->IsNetworkValid()) {
-                        zetaGame.reset(); 
-                        menu.ReturnToMainMenu(); 
-                }
-          }
-          if (zetaGame) { 
-              if (zetaGame->HasServerShutdown()) {
-                  zetaGame.reset();
+            if (!testGame->IsNetworkValid()) {
+                testGame.reset();
+                menu.ReturnToMainMenu();
+            }
+        }
+          if (testGame) { 
+              if (testGame->HasServerShutdown()) {
+                  testGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+                  menu.AddNotification({ "Server has closed down.", 5.0f, ImVec4(1.0f,0.3f,0.3f,1.0f) });
+                  testGame.reset();
                   menu.ReturnToMainMenu();
+
               }
               else {
-                  zetaGame->UpdateGame(dt);
+                  testGame->UpdateGame(dt);
+                  testGame->ReturnNotifications(menu.ReferenceGlobalNotifications());
+
+                  if (testGame->GetNextStateRequest() != GameState::Playing) {
+                      GameState next = testGame->GetNextStateRequest();
+                      if (next == GameState::MainMenu) {
+                          testGame.reset();
+                          menu.SetState(next);
+                      }
+                      else {
+                          testGame.reset();
+                          menu.SetState(next);
+                          ECS_INFO("Transitioning to state {}", (int)next);
+                      }
+                  }
               }
           }
     } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
                state == GameState::TestLevel3) {
-      // TODO: create dedicated game instances per level
-      if (!testGame) {
-        game.reset();
-        zetaGame.reset();
-        testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics,state);
-      }
-      testGame->UpdateGame(dt);
+        if (!zetaGame) {
+            game.reset();
+            testGame.reset();
+            zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu);
+        }
+        zetaGame->UpdateGame(dt);
     } else {
       if (!game) {
         testGame.reset();
@@ -290,13 +350,32 @@ int main() {
       game->UpdateGame(dt);
     }
 
+    menu.RenderNotifications(dt);
     renderer.Render();
     Debug::UpdateRenderables(dt);
+
+    /*if (testGame && testGame->GetNextStateRequest() != GameState::Playing) {
+      GameState next = testGame->GetNextStateRequest();
+      menu.SetState(next);
+      testGame.reset();
+      if (next == GameState::TestLevel1) {
+        ECS_INFO("Transitioning to Test Level 1");
+      } else if (next == GameState::TestLevel2) {
+        ECS_INFO("Transitioning to Test Level 2");
+      } else if (next == GameState::TestLevel3) {
+        ECS_INFO("Transitioning to Test Level 3");
+      }
+    }*/
   }
 
   NetworkBase::Destroy();
 
+  delete Factory::sInstance;
+  Factory::sInstance = nullptr;
+
   NCL_DEBUG("Shutting Down");
+
+  AudioManager::Instance().Shutdown();
 
   return 0;
 }

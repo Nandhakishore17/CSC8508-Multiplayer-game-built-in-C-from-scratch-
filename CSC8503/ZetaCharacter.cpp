@@ -8,7 +8,7 @@
 
 #include "settings/PhysicsSettings.hpp"
 #include "settings/ZetaSettings.hpp"
-
+#include "NetworkSync.h"
 #include "Debug.h"
 #include "Window.h"
 
@@ -18,14 +18,24 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 
 #include "PhysicsSetup.h"
+
+#include "fmod.hpp"
 
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
+using namespace components;
+
+namespace {
+    struct MarkedForDestroy {};
+}
 
 // ── Construction ───────────────────────────────────────────────────────────
 
@@ -56,10 +66,14 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
   entity.addComponent<components::PlayerTag>(
       components::PlayerTag{.playerIndex = 0});
   entity.addComponent<components::NetworkObj>();
+  entity.getComponents<components::NetworkObj>().mesh = MeshType::Zeta;
 
   // Create physics body
+  JPH::Ref<JPH::Shape> shape =
+	  new CapsuleShape(0.5f, 1.0f); 
+
   BodyCreationSettings bodySettings(
-      new CapsuleShape(0.5f, 1.0f),
+      shape,
       RVec3(position.x, settings::Zeta::GroundY, position.y), Quat::sIdentity(),
       EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   bodySettings.mOverrideMassProperties =
@@ -83,6 +97,11 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
 
   lEntity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f,
                                                10.0f);
+
+  if (audioSystem) {
+      audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr, &zapSound);
+      audioSystem->createSound("Assets/Audio/cable_teleport.mp3", FMOD_DEFAULT, nullptr, &cableTeleportSound);
+  }
 }
 
 // ── HandleInput ────────────────────────────────────────────────────────────
@@ -108,7 +127,6 @@ void ZetaCharacter::HandleInput(float dt) {
     fireKeyWasDown = fDown;
 
     bool eDown = kb->KeyDown(KeyCodes::E);
-    if (eDown && !interactKeyWasDown)
       interactPressed = true;
     interactKeyWasDown = eDown;
   }
@@ -185,6 +203,15 @@ void ZetaCharacter::Update(float dt) {
   PlayerCharacter::Update(dt);
   UpdateProjectiles(dt);
   CheckProjectileCollisions();
+
+  if (cableSoundTimer > 0.0f) {
+      cableSoundTimer -= dt;
+      if (cableSoundTimer <= 0.0f) {
+          if (cableTeleportChannel) cableTeleportChannel->stop();
+      }
+  }
+
+  audioSystem->update();
 }
 
 // ── Rock Vulnerability ─────────────────────────────────────────────────────
@@ -215,6 +242,8 @@ void ZetaCharacter::DrawHUD(float &yOffset) {
 // ── Fire Zap ───────────────────────────────────────────────────────────────
 
 void ZetaCharacter::FireZap(float moveX, float moveZ) {
+
+  audioSystem->playSound(zapSound, nullptr, false, &zapChannel);
   auto playerPos =
       entity.getComponents<components::Transform>().getLocal().GetPosition();
 
@@ -245,8 +274,15 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
       .direction = dir,
   });
 
+  JPH::Ref<JPH::Shape> shape = new SphereShape(r);
+
+  // Register for network replication so remote clients can see the projectile
+  auto& netObj = proj.addComponent<components::NetworkObj>();
+  netObj.networkID = nextProjectileNetID++;
+  netObj.mesh = components::MeshType::Sphere;
+
   BodyCreationSettings projSettings(
-      new SphereShape(r), RVec3(spawnPos.x, spawnPos.y, spawnPos.z),
+      shape, RVec3(spawnPos.x, spawnPos.y, spawnPos.z),
       Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   projSettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
@@ -264,13 +300,24 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
       .handle = proj.getHandle(),
       .bodyID = projBody->GetID(),
   });
+
+  if (netcode) {
+      SpawnPacket sp;
+      sp.networkID = netObj.networkID;
+      sp.position = spawnPos;
+      sp.orientation = NCL::Maths::Quaternion();
+      sp.scale = { r, r, r };
+      sp.color = settings::Zeta::ProjectileColor;
+      sp.meshType = components::MeshType::Sphere;
+      netcode->BroadcastSpawn(sp);
+  }
 }
 
 // ── Cable Teleport ─────────────────────────────────────────────────────────
 
 void ZetaCharacter::CheckCableTeleport() {
-  if (!entity.isValid())
-    return;
+    if (!entity.isValid())
+        return;
 
   auto playerPos =
       entity.getComponents<components::Transform>().getLocal().GetPosition();
@@ -294,6 +341,14 @@ void ZetaCharacter::CheckCableTeleport() {
                                   RVec3(destPos.x, destPos.y + 1.0f, destPos.z),
                                   EActivation::Activate);
         bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
+
+        if (cableTeleportChannel) {
+            bool playing = false;
+            cableTeleportChannel->isPlaying(&playing);
+            if (playing) cableTeleportChannel->stop();
+        }
+        audioSystem->playSound(cableTeleportSound, nullptr, false, &cableTeleportChannel);
+        cableSoundTimer = CableSoundDuration;
       }
       break;
     }
@@ -316,107 +371,118 @@ void ZetaCharacter::UpdateProjectiles(float dt) {
     proj.lifetime += dt;
 
     if (proj.lifetime >= proj.maxLifetime) {
-      bodyInterface.RemoveBody(pi.bodyID);
-      bodyInterface.DestroyBody(pi.bodyID);
-      ecs.destroy(pi.handle);
-      projectiles.erase(projectiles.begin() + i);
+        DestroyProjectile(i);
     }
   }
+}
+
+void ZetaCharacter::DestroyProjectile(int index) {
+    auto& ecs = scene.getEcs();
+    auto& pi = projectiles[index];
+
+    int netID = -1;
+    if (ecs.all_of<components::NetworkObj>(pi.handle)) {
+        netID = ecs.get<components::NetworkObj>(pi.handle).networkID;
+    }
+
+    ecs.destroy(pi.handle);
+    projectiles.erase(projectiles.begin() + index);
+
+    if (netcode && netID >= 0) {
+        netcode->BroadcastDestroy(netID);
+    }
 }
 
 // ── Projectile collisions (Generator + Water enemies) ──────────────────────
 
 void ZetaCharacter::CheckProjectileCollisions() {
-  auto &ecs = scene.getEcs();
+    auto& ecs = scene.getEcs();
+    const JPH::NarrowPhaseQuery& narrowPhase = physics.GetNarrowPhaseQuery();
 
-  for (int i = static_cast<int>(projectiles.size()) - 1; i >= 0; --i) {
-    auto &pi = projectiles[i];
-    if (!ecs.valid(pi.handle))
-      continue;
+    for (int i = static_cast<int>(projectiles.size()) - 1; i >= 0; --i) {
+        auto& pi = projectiles[i];
+        if (!ecs.valid(pi.handle))
+            continue;
 
-    auto projPos =
-        ecs.get<components::Transform>(pi.handle).getLocal().GetPosition();
-    auto &proj = ecs.get<Projectile>(pi.handle);
-    bool destroyed = false;
+        auto& proj = ecs.get<Projectile>(pi.handle);
+        if (proj.element != ElementType::Electric)
+            continue;
 
-    // Generators
-    auto genView = ecs.view<Generator, components::Transform>();
-    for (auto [genEntity, gen, genT] : genView.each()) {
-      auto genPos = genT.getLocal().GetPosition();
-      float dx = projPos.x - genPos.x;
-      float dy = projPos.y - genPos.y;
-      float dz = projPos.z - genPos.z;
-      float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+        JPH::RVec3 projPos = bodyInterface.GetCenterOfMassPosition(pi.bodyID);
 
-      if (dist < 1.5f && proj.element == ElementType::Electric && !gen.isOn) {
-        gen.isOn = true;
-        if (ecs.all_of<components::Color>(genEntity)) {
-          ecs.get<components::Color>(genEntity).color =
-              settings::Zeta::GeneratorOnColor;
+        JPH::SphereShape queryShape(settings::Zeta::ProjectileRadius * 2.0f);
+
+        JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+        narrowPhase.CollideShape(
+            &queryShape,
+            JPH::Vec3::sReplicate(1.0f),
+            JPH::RMat44::sTranslation(projPos),
+            JPH::CollideShapeSettings{},
+            JPH::RVec3::sZero(),
+            collector,
+            {},
+            {},
+            JPH::IgnoreSingleBodyFilter(pi.bodyID)
+        );
+
+        bool destroyed = false;
+
+        if (!collector.mHits.empty()) {
+            for (const JPH::CollideShapeResult& hit : collector.mHits) {
+                JPH::BodyID hitBodyID = hit.mBodyID2;
+
+                auto bodyView = ecs.view<JPH::BodyID>();
+                for (auto [e, bodyId] : bodyView.each()) {
+                    if (bodyId != hitBodyID)
+                        continue;
+
+                    if (ecs.all_of<Generator>(e)) {
+                        auto& gen = ecs.get<Generator>(e);
+                        if (!gen.isOn) {
+                            gen.isOn = true;
+                            if (ecs.all_of<components::Color>(e)) {
+                                ecs.get<components::Color>(e).color = settings::Zeta::GeneratorOnColor;
+                            }
+                        }
+                    }
+                    else if (ecs.all_of<EnemyTag>(e)) {
+                        auto& enemy = ecs.get<EnemyTag>(e);
+                        if (enemy.alive && enemy.element == ElementType::Water) {
+                            enemy.alive = false;
+                            enemy.health = 0;
+                            ecs.emplace_or_replace<MarkedForDestroy>(e);
+                        }
+                    }
+                    // Check if it's Chargeable (Theta)
+                    else if (ecs.all_of<ChargeableTag>(e)) {
+                        auto& charge = ecs.get<ChargeableTag>(e);
+                        charge.isCharged = true;
+                        charge.chargeTimer = charge.chargeDuration;
+                        if (ecs.all_of<components::Color>(e)) {
+                            ecs.get<components::Color>(e).color = NCL::Maths::Vector4{ 0.3f, 0.8f, 1.0f, 1.0f };
+                        }
+                    }
+                    break;
+                }
+            }
+            destroyed = true;
         }
-        bodyInterface.RemoveBody(pi.bodyID);
-        bodyInterface.DestroyBody(pi.bodyID);
-        ecs.destroy(pi.handle);
-        projectiles.erase(projectiles.begin() + i);
-        destroyed = true;
-        break;
-      }
-    }
-    if (destroyed)
-      continue;
 
-    // Water enemies
-    auto enemyView = ecs.view<EnemyTag, components::Transform>();
-    for (auto [enemyEntity, enemy, enemyT] : enemyView.each()) {
-      if (!enemy.alive)
-        continue;
-
-      auto enemyPos = enemyT.getLocal().GetPosition();
-      float dx = projPos.x - enemyPos.x;
-      float dy = projPos.y - enemyPos.y;
-      float dz = projPos.z - enemyPos.z;
-      float dist = sqrtf(dx * dx + dy * dy + dz * dz);
-
-      if (dist < 1.2f && proj.element == ElementType::Electric &&
-          enemy.element == ElementType::Water) {
-        enemy.alive = false;
-        enemy.health = 0;
-        enemyT.getLocalMut().SetScale({0, 0, 0});
-        bodyInterface.RemoveBody(pi.bodyID);
-        bodyInterface.DestroyBody(pi.bodyID);
-        ecs.destroy(pi.handle);
-        projectiles.erase(projectiles.begin() + i);
-        destroyed = true;
-        break;
-      }
-    }
-    if (destroyed)
-      continue;
-
-    // Chargeable entities (Theta)
-    auto chargeView = ecs.view<ChargeableTag, components::Transform>();
-    for (auto [ce, charge, chargeT] : chargeView.each()) {
-      auto cPos = chargeT.getLocal().GetPosition();
-      float dx = projPos.x - cPos.x;
-      float dy = projPos.y - cPos.y;
-      float dz = projPos.z - cPos.z;
-      float dist = sqrtf(dx * dx + dy * dy + dz * dz);
-
-      if (dist < 2.5f && proj.element == ElementType::Electric) {
-        charge.isCharged = true;
-        charge.chargeTimer = charge.chargeDuration;
-        // Visual feedback — electric glow
-        if (ecs.all_of<components::Color>(ce)) {
-          ecs.get<components::Color>(ce).color =
-              NCL::Maths::Vector4{0.3f, 0.8f, 1.0f, 1.0f}; // electric blue
+        if (destroyed) {
+            DestroyProjectile(i);
         }
-        bodyInterface.RemoveBody(pi.bodyID);
-        bodyInterface.DestroyBody(pi.bodyID);
-        ecs.destroy(pi.handle);
-        projectiles.erase(projectiles.begin() + i);
-        destroyed = true;
-        break;
-      }
     }
-  }
+
+
+    auto destroyView = ecs.view<MarkedForDestroy>();
+    for (auto [e] : destroyView.each()) {
+        if (netcode && ecs.all_of<components::NetworkObj>(e)) {
+            auto& netObj = ecs.get<components::NetworkObj>(e);
+            if (netObj.networkID >= 0) {
+                netcode->BroadcastDestroy(netObj.networkID);
+            }
+        }
+        ecs.destroy(e);
+    }
 }
+

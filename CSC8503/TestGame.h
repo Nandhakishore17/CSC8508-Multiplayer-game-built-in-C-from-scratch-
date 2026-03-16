@@ -1,37 +1,43 @@
 #pragma once
 
-#include "GameTechRendererInterface.h"
-#include "Shader.h"
-#include "scene.hpp"
 #include "EnemyGameObject.h"
-#include "ZetaComponents.h"
+#include "GameTechRendererInterface.h"
 #include "MainMenu.h"
+#include "NavigationMesh.h"
+#include "Shader.h"
+#include "ZetaComponents.h"
+#include "scene.hpp"
 
 #include <ecs/entity.hpp>
-#include <vector>
 #include <memory>
+#include <vector>
 
-//puzzleelements
-#include "Components/DoorComponent.h"
-#include "Events/PuzzleEvents.h"
-#include "Systems/DoorSystem.h"
+// puzzleelements
 #include "Components/ButtonComponent.h"
-#include "Systems/ButtonSystem.h"
-#include "Components/PlatformComponent.h"
-#include "Systems/PlatformSystem.h"
-#include "Components/PressurePlateComponent.h"
-#include "Systems/PressurePlateSystem.h"
+#include "Components/CableComponent.h"
+#include "Components/DoorComponent.h"
+#include "Components/GeneratorComponent.h"
 #include "Components/KeyComponent.h"
-#include "Systems/KeySystem.h"
+#include "Components/PlatformComponent.h"
 #include "Components/PoolsComponent.h"
+#include "Components/PressurePlateComponent.h"
+#include "Events/PuzzleEvents.h"
+#include "Systems/ButtonSystem.h"
+#include "Systems/CableSystem.h"
+#include "Systems/DoorSystem.h"
+#include "Systems/GeneratorSystem.h"
+#include "Systems/KeySystem.h"
+#include "Systems/PlatformSystem.h"
 #include "Systems/PoolsSystem.h"
+#include "Systems/PressurePlateSystem.h"
 #include "Components/GeneratorComponent.h"
 #include "Systems/GeneratorSystem.h"
 #include "Components/CableComponent.h"
 #include "Systems/CableSystem.h"
+#include "components/networkObj.hpp"
 
 #ifdef JPH_PLATFORM_BLUE
-#include "Jolt/Core/PlatformBlue.h" 
+#include "Jolt/Core/PlatformBlue.h"
 #endif
 
 #include <Jolt/Jolt.h>
@@ -47,9 +53,9 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
-#include "NetworkSync.h"
-#include "GameServer.h"
 #include "GameClient.h"
+#include "GameServer.h"
+#include "NetworkSync.h"
 
 namespace NCL::CSC8503 {
 
@@ -57,21 +63,40 @@ namespace NCL::CSC8503 {
   class ZetaCharacter;
   class ThetaCharacter;
 
+  struct EnemySpawnConfig {
+      Vector3 spawnPosition;
+      Vector3 patrolPointA;
+      Vector3 patrolPointB;
+  };
+
   class TestGame {
   public:
-    TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics, GameState state = GameState::TestLevel1);
+      TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
+          JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state = GameState::TestLevel1);
     ~TestGame();
 
       void UpdateGame(float dt);
 
+      bool IsNetworkValid() const { return networkValid; }
+
+      bool HasServerShutdown() const {
+          return netcode && netcode->HasServerShutdown();
+      }
+
+      void ReturnNotifications(std::vector<Notification>& notifications) {
+          if (netcode) netcode->ReturnNotifications(notifications);
+      }
+
+      void ResetLevel();
+
+      GameState GetNextStateRequest() const { return nextStateRequest; }
   private:
     void InitialiseAssets();
     void InitWorld();
     // Object spawning
     void SpawnRandomObjects();
     void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
-    void SpawnEnemies();
+    void SpawnEnemies(const std::vector<EnemySpawnConfig>& enemyConfigs);
     void SpawnDoors(const std::string& doorName,
                     const Vector3& position, const Vector3& scale,const Vector3& rotation, 
                     bool isExit, bool isRepeatable,
@@ -108,23 +133,31 @@ namespace NCL::CSC8503 {
     void InitLevel_1();
     void InitLevel_2();
     void InitLevel_3();
+    void OnLevelComplete(const Events::LevelCompleteEvent& e);
 
     void HandleCharacterSwitch();
     //void HandlePlayerInput(float dt);
     void UpdateParticles(float dt);
     void UpdateCamera(float dt);
+    void DrawNavigationMesh();
 
+    InputTracker GatherInputs();
+
+    bool pendingLevelSwitch = false;
+    GameState pendingLevel = GameState::TestLevel1;
+
+    void QueueLevelSwitch(GameState nextLevel);
+    void ApplyPendingLevelSwitch();
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
-    JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+    JPH::TempAllocatorImpl& tempAllocator;
     GameState currentState = GameState::TestLevel1;
+    GameState nextStateRequest = GameState::Playing;
+    MainMenu& menu;
 
-
-      JPH::JobSystemThreadPool jobSystem{
-          JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
-          static_cast<int>(std::thread::hardware_concurrency() - 1)};
+      JPH::JobSystemThreadPool& jobSystem;
 
       JPH::BodyInterface* bodyInterface;
 
@@ -143,6 +176,14 @@ namespace NCL::CSC8503 {
     bool tabKeyWasDown = false;
     float damageCooldown = 0.0f;
 
+    float accumulator = 0.0f;
+
+    std::shared_ptr<NetCodeSession> netcode = nullptr;
+    NetworkRole mode;
+    CharacterChoice characterChoice = CharacterChoice::None;
+    std::string playerName;
+    bool networkValid;
+
     //puzzleElements System
       entt::dispatcher dispatcher;
       std::unique_ptr<systems::DoorSystem> doorSystem;
@@ -155,11 +196,14 @@ namespace NCL::CSC8503 {
       std::unique_ptr<systems::CableSystem> cableSystem;
       // Enemy system
       std::unique_ptr<EnemySystem> enemySystem;
+      // Exit state tracking
+      bool zetaExited = false;
+      bool thetaExited = false;
 
       // Input state
       enum class InputDevice { Keyboard, Gamepad };
       InputDevice activeInput = InputDevice::Keyboard;
-
+   
       // Particle tracking
       struct ParticleInfo {
         ecs::EntityHandle handle;
@@ -168,5 +212,8 @@ namespace NCL::CSC8503 {
         float maxLifetime;
       };
       std::vector<ParticleInfo> particles;
+
+      //Nav mesh
+      std::unique_ptr<NavigationMesh> navMesh;
     };
 } // namespace NCL::CSC8503

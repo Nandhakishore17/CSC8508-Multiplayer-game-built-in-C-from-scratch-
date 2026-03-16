@@ -98,7 +98,7 @@ void DoorSystem::Update(float dt) {
             Vector3 diff = playerPos - doorPos;
             float distance = Vector::Length(diff);
 
-            const float touchThreshold = 2.0f; 
+            const float touchThreshold = 4.0f; 
 
             if (distance <= touchThreshold) {
 
@@ -136,6 +136,8 @@ void DoorSystem::OnPlayerTouchDoor(entt::entity doorEntity, int playerIndex) {
     if (!door.PlayerExited) {
       door.PlayerExited = true;
       ECS_INFO("Player {} exited through the door!", playerIndex);
+
+      dispatcher.trigger(LevelCompleteEvent{playerIndex});
 
       if (door.solveSignalID != -1) {
         dispatcher.trigger(PuzzleSignalEvent{door.solveSignalID, true});

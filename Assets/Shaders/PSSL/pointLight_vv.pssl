@@ -1,0 +1,34 @@
+#include "Buffers.psslh"
+#include "SkinnedVertex.psslh"
+
+using namespace sce::Agc::Core;
+static constexpr VertexLayout vl = VertexLayout::Create(
+    #include "SkinnedVertexLayout.psslh"
+    #include "PointLightInstanceLayout.psslh"
+);
+
+struct VS_OUTPUT {
+	float4 position : S_POSITION;
+	nointerp float3 lightPosition : POSITION;
+	nointerp float radius : RADIUS;
+	nointerp float3 color : COLOR;
+	nointerp uint shadowMapIndex : SHADOWMAPINDEX;
+};
+
+[CxxSymbol("PointLightShader::gs"), profile("vs_vs"), vertexLayout(vl)]
+VS_OUTPUT main(SkinnedVertex v, PointLightData light) {
+	VS_OUTPUT output;
+	Camera cam = Cameras[0];
+
+	float3 scaledPosition = v.position * light.radius;
+	float4 worldPosition = float4(light.position + scaledPosition, 1.0);
+
+	output.position = mul(cam.viewProj, worldPosition);
+
+	output.lightPosition = light.position;
+	output.radius = light.radius;
+	output.color = light.color;
+	output.shadowMapIndex = light.shadowMapIndex;
+
+	return output;
+}

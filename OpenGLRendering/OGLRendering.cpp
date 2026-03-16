@@ -34,6 +34,11 @@ void Renderer::RenderImGui() {
 void Renderer::Render() {
   activeScene.view<components::Transform>().each(
       [](components::Transform &transform) {
+        transform.resetFrameFlags();
+      });
+
+  activeScene.view<components::Transform>().each(
+      [](components::Transform &transform) {
         transform.recalculateGlobalTransform();
       });
 

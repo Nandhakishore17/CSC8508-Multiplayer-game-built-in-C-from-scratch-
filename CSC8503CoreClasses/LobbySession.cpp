@@ -74,7 +74,12 @@ void LobbySession::SendReady(bool ready) {
 	std::cout << "[LobbySession] Sending READY packet: " << ready << "\n";
 
 	LobbyReadyPacket pkt(ready);
-	if (client) client->SendPacket(pkt);
+	if (host && server) {
+		server->SendGlobalPacket(pkt);
+	}
+	else if (client) {
+		client->SendPacket(pkt);
+	}
 }
 
 void LobbySession::SendStart() {

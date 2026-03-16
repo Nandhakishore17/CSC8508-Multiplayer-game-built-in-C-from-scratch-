@@ -1,8 +1,11 @@
 #include "EnemyGameObject.h"
 #include "State.h"
 #include "StateTransition.h"
+#include "NavigationMesh.h"
+#include "NavigationPath.h"
 #include "components/color.hpp"
 #include "components/transform.hpp"
+#include "Debug.h"
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/Body.h>
@@ -16,8 +19,8 @@ using namespace CSC8503;
 using namespace JPH;
 
 EnemySystem::EnemySystem(NCL::Scene& scene, JPH::BodyInterface& bodyInterface,
-                         JPH::PhysicsSystem& inPhysics)
-    : scene(scene), bodyInterface(bodyInterface), physics(inPhysics) {}
+                         JPH::PhysicsSystem& inPhysics, NavigationMesh* navMesh)
+	: scene(scene), bodyInterface(bodyInterface), physics(inPhysics), navigationMesh(navMesh) {}
 
 EnemySystem::~EnemySystem() {
   // Clean up all state machines
@@ -40,7 +43,7 @@ ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
   auto& ecs = scene.getEcs();
 
   // Create enemy entity
-  auto enemyEntity = scene.createEntity("Enemy");
+  auto enemyEntity = scene.createEntity("Enemy_" + std::to_string(enemySerial++));
 
   // Add transform component
   auto& transform = enemyEntity.addComponent<components::Transform>();
@@ -82,6 +85,7 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
       return;
 
     auto& ai = ecs.get<EnemyAI>(enemyHandle);
+    ai.currentStateName = "PATROL";
     PatrolBehavior(enemyHandle, ai, dt);
   });
 
@@ -93,6 +97,7 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
       return;
 
     auto& ai = ecs.get<EnemyAI>(enemyHandle);
+    ai.currentStateName = "CHASE";
     ChaseBehavior(enemyHandle, ai, dt);
   });
 
@@ -104,6 +109,7 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
       return;
 
     auto& ai = ecs.get<EnemyAI>(enemyHandle);
+    ai.currentStateName = "ATTACK";
     AttackBehavior(enemyHandle, ai, dt);
   });
 
@@ -146,12 +152,14 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
         if (dist > ai.chaseRange * 1.5f) {
           ai.lostSightTimer = 0.0f;
           ai.hasLineOfSight = false;
+          ai.currentPath.clear();
           return true;
         }
         
         // Lost sight for too long
         if (!ai.hasLineOfSight && ai.lostSightTimer >= ai.lostSightDelay) {
           ai.lostSightTimer = 0.0f;
+          ai.currentPath.clear();
           return true;
         }
         
@@ -195,6 +203,7 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
         if (dist > ai.chaseRange * 1.5f) {
           ai.lostSightTimer = 0.0f;
           ai.hasLineOfSight = false;
+          ai.currentPath.clear();
           return true;
         }
         
@@ -211,82 +220,197 @@ void EnemySystem::UpdateEnemies(float dt) {
     if (ai.stateMachine) {
       ai.stateMachine->Update(dt);
     }
+    // Draw debug info for this enemy
+    DrawDebugInfo(ecs::EntityHandle(entity), ai);
   }
+}
+
+void EnemySystem::DrawDebugInfo(ecs::EntityHandle enemyHandle, const EnemyAI& ai) {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle) || !ecs.all_of<components::Transform>(enemyHandle))
+        return;
+
+    auto& transform = ecs.get<components::Transform>(enemyHandle);
+    Vector3 enemyPos = transform.getLocal().GetPosition();
+
+    // Draw current path
+    if (!ai.currentPath.empty()) {
+        // Draw line from enemy to first waypoint
+        Debug::DrawLine(enemyPos, ai.currentPath[0], Debug::MAGENTA);
+
+        // Draw lines between waypoints
+        for (size_t i = 0; i < ai.currentPath.size() - 1; ++i) {
+            Debug::DrawLine(ai.currentPath[i], ai.currentPath[i + 1], Debug::MAGENTA);
+        }
+
+        // Draw spheres at waypoints
+        for (size_t i = 0; i < ai.currentPath.size(); ++i) {
+            Vector4 waypointColor = (i == ai.currentPathIndex) ? Debug::YELLOW : Debug::CYAN;
+
+            // Draw a small cross at each waypoint
+            Vector3 wp = ai.currentPath[i];
+            float size = 0.3f;
+            Debug::DrawLine(wp + Vector3(-size, 0, 0), wp + Vector3(size, 0, 0), waypointColor);
+            Debug::DrawLine(wp + Vector3(0, -size, 0), wp + Vector3(0, size, 0), waypointColor);
+            Debug::DrawLine(wp + Vector3(0, 0, -size), wp + Vector3(0, 0, size), waypointColor);
+        }
+    }
+
+    // Draw patrol points
+    Debug::DrawLine(ai.patrolPointA, ai.patrolPointA + Vector3(0, 2, 0), Debug::GREEN);
+    Debug::DrawLine(ai.patrolPointB, ai.patrolPointB + Vector3(0, 2, 0), Debug::GREEN);
+
+    // Draw line to current target
+    Debug::DrawLine(enemyPos, ai.currentTarget, Debug::BLUE);
+
+    // Draw chase range
+    // (simplified as forward/back/left/right lines)
+    float range = ai.chaseRange;
+    Debug::DrawLine(enemyPos, enemyPos + Vector3(range, 0, 0), Debug::YELLOW);
+    Debug::DrawLine(enemyPos, enemyPos + Vector3(-range, 0, 0), Debug::YELLOW);
+    Debug::DrawLine(enemyPos, enemyPos + Vector3(0, 0, range), Debug::YELLOW);
+    Debug::DrawLine(enemyPos, enemyPos + Vector3(0, 0, -range), Debug::YELLOW);
+
+    // Draw line to player if we have line of sight
+    if (ecs.valid(ai.playerHandle) && ecs.all_of<components::Transform>(ai.playerHandle)) {
+        auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+        Vector3 playerPos = playerTransform.getLocal().GetPosition();
+
+        Vector4 sightColor = ai.hasLineOfSight ? Debug::RED : Debug::WHITE;
+        Debug::DrawLine(enemyPos, playerPos, sightColor);
+    }
+
+    // Draw state name above enemy
+    Debug::Print(ai.currentStateName +
+        (navigationMesh ? " [NAV]" : " [DIRECT]"),
+        Vector2(enemyPos.x, enemyPos.y + 3.0f), Debug::WHITE);
+
+    // Draw path info
+    if (!ai.currentPath.empty()) {
+        std::string pathInfo = "Path: " + std::to_string(ai.currentPathIndex) +
+            "/" + std::to_string(ai.currentPath.size());
+        Debug::Print(pathInfo, Vector2(enemyPos.x, enemyPos.y + 2.5f), Debug::CYAN);
+    }
 }
 
 void EnemySystem::PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
-                                 float dt) {
-  auto& ecs = scene.getEcs();
+    float dt) {
+    auto& ecs = scene.getEcs();
 
-  if (!ecs.valid(enemyHandle))
-    return;
-  if (!ecs.all_of<components::Transform, JPH::BodyID>(enemyHandle))
-    return;
+    if (!ecs.valid(enemyHandle))
+        return;
+    if (!ecs.all_of<components::Transform, JPH::BodyID>(enemyHandle))
+        return;
 
-  auto& transform = ecs.get<components::Transform>(enemyHandle);
-  Vector3 currentPos = transform.getLocal().GetPosition();
+    auto& transform = ecs.get<components::Transform>(enemyHandle);
+    Vector3 currentPos = transform.getLocal().GetPosition();
 
-  Vector3 direction = ai.currentTarget - currentPos;
-  float distance = NCL::Maths::Vector::LengthSquared(direction);
+    // Check if new path is needed
+    if (ai.currentPath.empty() ||
+        NCL::Maths::Vector::LengthSquared(ai.currentTarget - currentPos) < 1.0f) {
 
-  if (distance < 1.0f) {
-    // Reached patrol point, switch target
-    ai.movingToA = !ai.movingToA;
-    ai.currentTarget = ai.movingToA ? ai.patrolPointA : ai.patrolPointB;
-  } else {
-    // Move towards patrol point
-    direction = NCL::Maths::Vector::Normalise(direction);
+        // Reached patrol point or no path, switch target
+        ai.movingToA = !ai.movingToA;
+        ai.currentTarget = ai.movingToA ? ai.patrolPointA : ai.patrolPointB;
 
-    auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
-    JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
-    JPH::Vec3 newVel =
-        JPH::Vec3(direction.x * ai.patrolSpeed, currentVel.GetY(),
-                  direction.z * ai.patrolSpeed);
-    bodyInterface.SetLinearVelocity(bodyID, newVel);
-  }
+        // Calculate path to new target if using navigation mesh
+        if (navigationMesh) {
+            bool pathFound = FindPath(currentPos, ai.currentTarget, ai.currentPath);
+            ai.currentPathIndex = 0;
+
+            // Debug output
+            if (pathFound) {
+                std::cout << "Enemy Patrol: Found path with " << ai.currentPath.size() << " waypoints" << std::endl;
+            }
+            else {
+                std::cout << "Enemy Patrol: Failed to find path!" << std::endl;
+            }
+        }
+    }
+
+    // ONLY use navmesh - no fallback
+    if (navigationMesh && !ai.currentPath.empty()) {
+        FollowPath(enemyHandle, ai, ai.patrolSpeed, dt);
+    }
+    else {
+        // DISABLED FALLBACK - Stop moving if no path
+        auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
+        JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
+        JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
+        bodyInterface.SetLinearVelocity(bodyID, newVel);
+
+        std::cout << "Enemy STOPPED - No navmesh path available!" << std::endl;
+    }
 }
 
 void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
-                                float dt) {
-  auto& ecs = scene.getEcs();
+    float dt) {
+    auto& ecs = scene.getEcs();
 
-  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
-    return;
-  if (!ecs.all_of<components::Transform, JPH::BodyID>(enemyHandle))
-    return;
-  if (!ecs.all_of<components::Transform>(ai.playerHandle))
-    return;
+    if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
+        return;
+    if (!ecs.all_of<components::Transform, JPH::BodyID>(enemyHandle))
+        return;
+    if (!ecs.all_of<components::Transform>(ai.playerHandle))
+        return;
 
-  auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
-  auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+    auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+    auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
 
-  Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
-  Vector3 playerPos = playerTransform.getLocal().GetPosition();
+    Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+    Vector3 playerPos = playerTransform.getLocal().GetPosition();
 
-  // Check line of sight
-  bool canSeeNow = CanSeePlayer(enemyHandle, ai);
-  
-  if (canSeeNow) {
-    // Can see player, reset timer and update last known position
-    ai.hasLineOfSight = true;
-    ai.lostSightTimer = 0.0f;
-    ai.lastKnownPlayerPosition = playerPos;
-  } else {
-    // Lost sight, start/increment timer
-    ai.hasLineOfSight = false;
-    ai.lostSightTimer += dt;
-  }
+    // Check line of sight
+    bool canSeeNow = CanSeePlayer(enemyHandle, ai);
 
-  // Chase towards current or last known position
-  Vector3 targetPos = ai.hasLineOfSight ? playerPos : ai.lastKnownPlayerPosition;
-  Vector3 direction = targetPos - enemyPos;
-  direction = NCL::Maths::Vector::Normalise(direction);
+    if (canSeeNow) {
+        // Can see player, reset timer and update last known position
+        ai.hasLineOfSight = true;
+        ai.lostSightTimer = 0.0f;
+        ai.lastKnownPlayerPosition = playerPos;
+    }
+    else {
+        // Lost sight, start/increment timer
+        ai.hasLineOfSight = false;
+        ai.lostSightTimer += dt;
+    }
 
-  auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
-  JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
-  JPH::Vec3 newVel = JPH::Vec3(direction.x * ai.chaseSpeed, currentVel.GetY(),
-                               direction.z * ai.chaseSpeed);
-  bodyInterface.SetLinearVelocity(bodyID, newVel);
+    // Pathfinding - recalculate path periodically
+    ai.pathRecalculateTimer += dt;
+
+    Vector3 targetPos = ai.hasLineOfSight ? playerPos : ai.lastKnownPlayerPosition;
+
+    if (navigationMesh &&
+        (ai.currentPath.empty() ||
+            ai.pathRecalculateTimer >= ai.pathRecalculateInterval)) {
+
+        bool pathFound = FindPath(enemyPos, targetPos, ai.currentPath);
+        ai.currentPathIndex = 0;
+        ai.pathRecalculateTimer = 0.0f;
+
+        // Debug output
+        if (pathFound) {
+            std::cout << "Enemy Chase: Recalculated path with " << ai.currentPath.size() << " waypoints" << std::endl;
+        }
+        else {
+            std::cout << "Enemy Chase: Failed to find path to player!" << std::endl;
+        }
+    }
+
+    // ONLY use navmesh - no fallback
+    if (navigationMesh && !ai.currentPath.empty()) {
+        FollowPath(enemyHandle, ai, ai.chaseSpeed, dt);
+    }
+    else {
+        // DISABLED FALLBACK - Stop moving if no path
+        auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
+        JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
+        JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
+        bodyInterface.SetLinearVelocity(bodyID, newVel);
+
+        std::cout << "Enemy STOPPED - No navmesh path to player!" << std::endl;
+    }
 }
 
 void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
@@ -304,10 +428,88 @@ void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
   bodyInterface.SetLinearVelocity(bodyID, newVel);
 
+  // Clear path when attacking
+  ai.currentPath.clear();
+
   // TODO: Implement attack logic
   // - Play attack animation
   // - Deal damage to player
   // - Attack cooldown
+}
+
+bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
+    std::vector<Vector3>& outPath) {
+    if (!navigationMesh) {
+       // std::cout << "FindPath: No navigation mesh!" << std::endl;
+        return false;
+    }
+
+    NavigationPath navPath;
+    bool foundPath = navigationMesh->FindPath(start, end, navPath);
+
+    //std::cout << "FindPath from (" << start.x << "," << start.y << "," << start.z << ") to ("
+     //   << end.x << "," << end.y << "," << end.z << "): "
+     //   << (foundPath ? "SUCCESS" : "FAILED") << std::endl;
+
+    if (foundPath) {
+        // Convert NavigationPath to vector of Vector3
+        outPath.clear();
+        Vector3 waypoint;
+        while (navPath.PopWaypoint(waypoint)) {
+            outPath.push_back(waypoint);
+        }
+
+        std::reverse(outPath.begin(), outPath.end());
+
+        //std::cout << "Path has " << outPath.size() << " waypoints" << std::endl;
+        return !outPath.empty();
+    }
+
+    return false;
+}
+
+void EnemySystem::FollowPath(ecs::EntityHandle enemyHandle, EnemyAI& ai,
+    float speed, float dt) {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle))
+        return;
+    if (!ecs.all_of<components::Transform, JPH::BodyID>(enemyHandle))
+        return;
+    if (ai.currentPath.empty())
+        return;
+
+    auto& transform = ecs.get<components::Transform>(enemyHandle);
+    Vector3 currentPos = transform.getLocal().GetPosition();
+
+    // Get current waypoint
+    if (ai.currentPathIndex >= static_cast<int>(ai.currentPath.size())) {
+        // Reached end of path
+        ai.currentPath.clear();
+        ai.currentPathIndex = 0;
+        //std::cout << "Enemy reached end of path!" << std::endl;
+        return;
+    }
+
+    Vector3 targetWaypoint = ai.currentPath[ai.currentPathIndex];
+    Vector3 direction = targetWaypoint - currentPos;
+    float distanceToWaypoint = NCL::Maths::Vector::Length(direction);
+
+    // Check if we've reached this waypoint
+    if (distanceToWaypoint < 1.0f) {
+        ai.currentPathIndex++;
+        //std::cout << "Enemy reached waypoint " << ai.currentPathIndex << "/" << ai.currentPath.size() << std::endl;
+        return; // Wait for next frame to start moving to next waypoint
+    }
+
+    // Move towards waypoint
+    direction = NCL::Maths::Vector::Normalise(direction);
+
+    auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
+    JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
+    JPH::Vec3 newVel =
+        JPH::Vec3(direction.x * speed, currentVel.GetY(), direction.z * speed);
+    bodyInterface.SetLinearVelocity(bodyID, newVel);
 }
 
 float EnemySystem::GetDistanceToPlayer(const ecs::EntityHandle& enemyHandle,

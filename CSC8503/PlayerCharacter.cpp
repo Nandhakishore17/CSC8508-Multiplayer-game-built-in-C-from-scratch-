@@ -1,7 +1,7 @@
 #include "PlayerCharacter.h"
 
-#include "Window.h"
 #include "components/transform.hpp"
+#include "Window.h"
 
 #include <cmath>
 
@@ -12,7 +12,7 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
-#include "InputActions.h"
+#include "../Audio/AudioManager.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -20,30 +20,73 @@ using namespace JPH;
 using namespace NCL;
 using namespace CSC8503;
 
-PlayerCharacter::PlayerCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
+PlayerCharacter::PlayerCharacter(NCL::Scene& scene,
+                                 JPH::PhysicsSystem& physics,
                                  JPH::BodyInterface& bodyInterface)
-    : scene(scene), physics(physics), bodyInterface(bodyInterface) {}
+    : scene(scene), physics(physics), bodyInterface(bodyInterface) {
+    audioSystem = AudioManager::Instance().GetAudioSystem();
 
-void PlayerCharacter::Update(float /*dt*/) { UpdateGroundDetection(); }
+    if (audioSystem) {
+        audioSystem->createSound("Assets/Audio/pain_1.wav", FMOD_DEFAULT, nullptr, &pain1Sound);
+        audioSystem->createSound("Assets/Audio/pain_2.wav", FMOD_DEFAULT, nullptr, &pain2Sound);
+        audioSystem->createSound("Assets/Audio/pain_3.wav", FMOD_DEFAULT, nullptr, &pain3Sound);
+
+        painSounds.push_back(pain1Sound);
+        painSounds.push_back(pain2Sound);
+        painSounds.push_back(pain3Sound);
+    }
+}
+
+void PlayerCharacter::Update(float /*dt*/) {
+  UpdateGroundDetection();
+
+  audioSystem->update();
+}
 
 void PlayerCharacter::TakeDamage(float amount, ElementType /*type*/) {
   health -= amount;
   if (health < 0.0f) {
     health = 0.0f;
   }
+
+  bool shouldPlay = false;
+  if (hurtChannel) {
+      bool isPlaying = false;
+      hurtChannel->isPlaying(&isPlaying);
+      if (!isPlaying) shouldPlay = true;
+  }
+  else {
+      shouldPlay = true;
+  }
+
+  if (shouldPlay && audioSystem && !painSounds.empty()) {
+      audioSystem->playSound(painSounds[rand() % painSounds.size()], nullptr, false, &hurtChannel);
+  }
 }
 
 PlayerCharacter::MovementInput PlayerCharacter::ReadWASD() const {
-  MovementInput out;
+  MovementInput input;
+  const Keyboard* kb = Window::GetKeyboard();
+  if (!kb)
+    return input;
 
-  auto actions = NCL::CSC8503::Input::GetActions();
+  if (kb->KeyDown(KeyCodes::W)) input.moveZ += 1.0f;
+  if (kb->KeyDown(KeyCodes::S)) input.moveZ -= 1.0f;
+  if (kb->KeyDown(KeyCodes::A)) input.moveX -= 1.0f;
+  if (kb->KeyDown(KeyCodes::D)) input.moveX += 1.0f;
 
-  out.moveX = actions.moveX;
-  out.moveZ = actions.moveZ;
+  bool jumpKeyDown = kb->KeyDown(KeyCodes::SPACE);
+  // NOTE: jumpPressed is edge-detected by the caller using jumpKeyWasDown
+  input.jumpPressed = jumpKeyDown;
 
-  out.jumpPressed = actions.jumpPressed;
+  // Normalize diagonal
+  float len = sqrtf(input.moveX * input.moveX + input.moveZ * input.moveZ);
+  if (len > 1.0f) {
+    input.moveX /= len;
+    input.moveZ /= len;
+  }
 
-  return out;
+  return input;
 }
 
 void PlayerCharacter::ApplyMovement(float moveX, float moveZ, float speed) {
@@ -57,11 +100,12 @@ void PlayerCharacter::ApplyMovement(float moveX, float moveZ, float speed) {
 void PlayerCharacter::UpdateGroundDetection() {
   constexpr float kGroundProbe = 0.15f;
   RVec3 physPos = bodyInterface.GetCenterOfMassPosition(bodyID);
-  RRayCast groundRay(physPos, Vec3(0, -(capsuleHalfExtent + kGroundProbe), 0));
+  RRayCast groundRay(physPos,
+                     Vec3(0, -(capsuleHalfExtent + kGroundProbe), 0));
   RayCastResult groundHit;
   IgnoreSingleBodyFilter ignoreMe(bodyID);
   grounded = physics.GetNarrowPhaseQuery().CastRay(groundRay, groundHit, {}, {},
-                                                   ignoreMe);
+                                                    ignoreMe);
 }
 
 void PlayerCharacter::PerformJump(float impulse) {
