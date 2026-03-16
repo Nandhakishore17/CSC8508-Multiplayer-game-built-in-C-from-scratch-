@@ -3,6 +3,9 @@
 #include <string>
 #include <vector>
 
+#include "LobbySession.h"
+#include <memory>
+
 namespace NCL::CSC8503 {
 
   enum class GameState {
@@ -100,6 +103,8 @@ namespace NCL::CSC8503 {
     char ipBuffer[64] = {};
     int hostPort = 1234;
     std::string hostIP;
+
+    std::unique_ptr<LobbySession> lobbySession;
 
     // Local IP detection (cached)
     std::vector<std::string> localIPs;
