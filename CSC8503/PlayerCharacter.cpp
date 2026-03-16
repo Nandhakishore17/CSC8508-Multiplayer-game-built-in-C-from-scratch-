@@ -21,16 +21,43 @@ using namespace CSC8503;
 PlayerCharacter::PlayerCharacter(NCL::Scene& scene,
                                  JPH::PhysicsSystem& physics,
                                  JPH::BodyInterface& bodyInterface)
-    : scene(scene), physics(physics), bodyInterface(bodyInterface) {}
+    : scene(scene), physics(physics), bodyInterface(bodyInterface) {
+	FMOD::System_Create(&audioSystem);
+	audioSystem->init(512, FMOD_INIT_NORMAL, nullptr);
+
+    audioSystem->createSound("Assets/Audio/pain_1.wav", FMOD_DEFAULT, nullptr, &pain1Sound);
+    audioSystem->createSound("Assets/Audio/pain_2.wav", FMOD_DEFAULT, nullptr, &pain2Sound);
+    audioSystem->createSound("Assets/Audio/pain_3.wav", FMOD_DEFAULT, nullptr, &pain3Sound);
+
+    painSounds.push_back(pain1Sound);
+    painSounds.push_back(pain2Sound);
+    painSounds.push_back(pain3Sound);
+}
 
 void PlayerCharacter::Update(float /*dt*/) {
   UpdateGroundDetection();
+
+  audioSystem->update();
 }
 
 void PlayerCharacter::TakeDamage(float amount, ElementType /*type*/) {
   health -= amount;
   if (health < 0.0f) {
     health = 0.0f;
+  }
+
+  bool shouldPlay = false;
+  if (hurtChannel) {
+      bool isPlaying = false;
+      hurtChannel->isPlaying(&isPlaying);
+      if (!isPlaying) shouldPlay = true;
+  }
+  else {
+      shouldPlay = true;
+  }
+
+  if (shouldPlay && audioSystem && !painSounds.empty()) {
+      audioSystem->playSound(painSounds[rand() % painSounds.size()], nullptr, false, &hurtChannel);
   }
 }
 

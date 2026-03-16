@@ -53,8 +53,6 @@ namespace NCL::CSC8503 {
 
     std::vector<ProjectileInfo> projectiles;
 
-	FMOD::System* audioSystem;
-
 	FMOD::Channel* zapChannel = nullptr;
 	FMOD::Channel* cableTeleportChannel = nullptr;
 

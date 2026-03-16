@@ -96,11 +96,10 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
   lEntity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f,
                                                10.0f);
 
-  FMOD_RESULT result = FMOD::System_Create(&audioSystem);
-  result = audioSystem->init(512, FMOD_INIT_NORMAL, nullptr);
-
-  result = audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr, &zapSound);
-  result = audioSystem->createSound("Assets/Audio/cable_teleport.mp3", FMOD_DEFAULT, nullptr, &cableTeleportSound);
+  if (audioSystem) {
+      audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr, &zapSound);
+      audioSystem->createSound("Assets/Audio/cable_teleport.mp3", FMOD_DEFAULT, nullptr, &cableTeleportSound);
+  }
 }
 
 // ── HandleInput ────────────────────────────────────────────────────────────
@@ -126,7 +125,6 @@ void ZetaCharacter::HandleInput(float dt) {
     fireKeyWasDown = fDown;
 
     bool eDown = kb->KeyDown(KeyCodes::E);
-    if (eDown && !interactKeyWasDown)
       interactPressed = true;
     interactKeyWasDown = eDown;
   }
@@ -243,7 +241,7 @@ void ZetaCharacter::DrawHUD(float &yOffset) {
 
 void ZetaCharacter::FireZap(float moveX, float moveZ) {
 
-  FMOD_RESULT result = audioSystem->playSound(zapSound, nullptr, false, &zapChannel);
+  audioSystem->playSound(zapSound, nullptr, false, &zapChannel);
   auto playerPos =
       entity.getComponents<components::Transform>().getLocal().GetPosition();
 
