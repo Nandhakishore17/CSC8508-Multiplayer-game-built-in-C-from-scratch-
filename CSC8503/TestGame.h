@@ -64,7 +64,13 @@ namespace NCL::CSC8503 {
     ~TestGame();
 
       void UpdateGame(float dt);
-    GameState GetNextStateRequest() const { return nextStateRequest; }
+    GameState GetNextStateRequest() const {
+        if (nextStateRequest == GameState::TestLevel1 ||
+            nextStateRequest == GameState::TestLevel2 ||
+            nextStateRequest == GameState::TestLevel3) {
+            return GameState::Playing;
+        } 
+        return nextStateRequest; }
   private:
     void InitialiseAssets();
     void InitWorld();
@@ -122,6 +128,7 @@ namespace NCL::CSC8503 {
     JPH::TempAllocatorImpl& tempAllocator;
     GameState currentState = GameState::TestLevel1;
     GameState nextStateRequest = GameState::Playing;
+	bool isLoading = false;
 
       JPH::JobSystemThreadPool& jobSystem;
 
