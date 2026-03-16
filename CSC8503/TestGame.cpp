@@ -100,18 +100,15 @@ GamepadState PollGamepad() {
 }
 } // namespace
 
-TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-                   JPH::PhysicsSystem& physics,
-                   JPH::JobSystemThreadPool& inJobSystem, JPH::TempAllocatorImpl& inTempAllocator, MainMenu& ref,
-                   GameState state)
+TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer, JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state)
     : scene(scene),
       renderer(renderer),
       physics(physics),
       currentState(state),
       menu(ref),
       networkValid(true),
-      tempAllocator(inTempAllocator),
-      jobSystem(inJobSystem) 
+      tempAllocator(tempAllocator),
+      jobSystem(jobSystem) 
     {
   srand(static_cast<unsigned>(time(nullptr)));
 
@@ -336,6 +333,7 @@ void TestGame::InitWorld() {
     InitLevel_3();
     break;
   }
+
 }
 
 void TestGame::HandleCharacterSwitch() {
@@ -923,7 +921,7 @@ void TestGame::SpawnRandomObjects() {
 }
 
 void TestGame::UpdateParticles(float dt) {
-  if (!activeCharacter->GetEntity().isValid())
+  if (!activeCharacter || !activeCharacter->GetEntity().isValid())
     return;
   if (!activeCharacter->GetEntity()
            .hasAllComponents<components::ParticleEmitter>())
@@ -1041,8 +1039,8 @@ void TestGame::UpdateParticles(float dt) {
 }
 
 void TestGame::UpdateCamera(float dt) {
-  if (!activeCharacter->GetEntity().isValid() || !cameraEntity.isValid() ||
-      !activeCharacter)
+  if (!activeCharacter || !activeCharacter->GetEntity().isValid() || !cameraEntity.isValid()
+      )
     return;
 
   auto playerPos = activeCharacter->GetEntity()

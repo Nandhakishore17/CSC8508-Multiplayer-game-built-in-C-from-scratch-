@@ -96,7 +96,7 @@ namespace NCL::CSC8503 {
     // Object spawning
     void SpawnRandomObjects();
     void SpawnWall(const Vector3& startPos, const Vector3& endPos, float height,float thickness);
-    void SpawnEnemies();
+    void SpawnEnemies(const std::vector<EnemySpawnConfig>& enemyConfigs);
     void SpawnDoors(const std::string& doorName,
                     const Vector3& position, const Vector3& scale,const Vector3& rotation, 
                     bool isExit, bool isRepeatable,
@@ -142,6 +142,12 @@ namespace NCL::CSC8503 {
     void DrawNavigationMesh();
 
     InputTracker GatherInputs();
+
+    bool pendingLevelSwitch = false;
+    GameState pendingLevel = GameState::TestLevel1;
+
+    void QueueLevelSwitch(GameState nextLevel);
+    void ApplyPendingLevelSwitch();
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;

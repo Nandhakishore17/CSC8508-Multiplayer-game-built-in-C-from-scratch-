@@ -284,8 +284,7 @@ int main() {
       if (!testGame) {
         game.reset();
         zetaGame.reset();
-        testGame = std::make_unique<TestGame>(scene, rendererInterface,
-                                              *joltPhysics, tempAllocator, jobSystem, menu, state);
+        testGame = std::make_unique<TestGame>(scene, rendererInterface,*joltPhysics, tempAllocator, jobSystem, menu);
       }
       testGame->UpdateGame(dt);
 
@@ -294,7 +293,7 @@ int main() {
             lobbySession.reset();
             game.reset();
             zetaGame.reset();
-            testGame = std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, jobSystem, menu);
+            testGame = std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, tempAllocator, jobSystem, menu);
 
             if (!testGame->IsNetworkValid()) {
                 testGame.reset();
