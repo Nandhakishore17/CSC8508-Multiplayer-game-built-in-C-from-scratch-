@@ -5,6 +5,8 @@
 
 #include <vector>
 
+#include "fmod.hpp"
+
 class NetCodeSession;
 
 namespace NCL::CSC8503 {
@@ -58,6 +60,17 @@ namespace NCL::CSC8503 {
 
     int nextProjectileNetID = 10000;
     NetCodeSession* netcode = nullptr;
+
+	FMOD::System* audioSystem;
+
+	FMOD::Channel* zapChannel = nullptr;
+	FMOD::Channel* cableTeleportChannel = nullptr;
+
+	FMOD::Sound* zapSound;
+	FMOD::Sound* cableTeleportSound;
+
+    float cableSoundTimer = 0.0f;
+	static constexpr float CableSoundDuration = 0.5f; 
   };
 
 } // namespace NCL::CSC8503

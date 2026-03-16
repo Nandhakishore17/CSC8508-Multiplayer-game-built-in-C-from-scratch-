@@ -24,6 +24,8 @@
 
 #include "PhysicsSetup.h"
 
+#include "fmod.hpp"
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -95,6 +97,12 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
 
   lEntity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f,
                                                10.0f);
+
+  FMOD_RESULT result = FMOD::System_Create(&audioSystem);
+  result = audioSystem->init(512, FMOD_INIT_NORMAL, nullptr);
+
+  result = audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr, &zapSound);
+  result = audioSystem->createSound("Assets/Audio/cable_teleport.mp3", FMOD_DEFAULT, nullptr, &cableTeleportSound);
 }
 
 // ── HandleInput ────────────────────────────────────────────────────────────
@@ -197,6 +205,15 @@ void ZetaCharacter::Update(float dt) {
   PlayerCharacter::Update(dt);
   UpdateProjectiles(dt);
   CheckProjectileCollisions();
+
+  if (cableSoundTimer > 0.0f) {
+      cableSoundTimer -= dt;
+      if (cableSoundTimer <= 0.0f) {
+          if (cableTeleportChannel) cableTeleportChannel->stop();
+      }
+  }
+
+  audioSystem->update();
 }
 
 // ── Rock Vulnerability ─────────────────────────────────────────────────────
@@ -227,6 +244,8 @@ void ZetaCharacter::DrawHUD(float &yOffset) {
 // ── Fire Zap ───────────────────────────────────────────────────────────────
 
 void ZetaCharacter::FireZap(float moveX, float moveZ) {
+
+  FMOD_RESULT result = audioSystem->playSound(zapSound, nullptr, false, &zapChannel);
   auto playerPos =
       entity.getComponents<components::Transform>().getLocal().GetPosition();
 
@@ -299,8 +318,8 @@ void ZetaCharacter::FireZap(float moveX, float moveZ) {
 // ── Cable Teleport ─────────────────────────────────────────────────────────
 
 void ZetaCharacter::CheckCableTeleport() {
-  if (!entity.isValid())
-    return;
+    if (!entity.isValid())
+        return;
 
   auto playerPos =
       entity.getComponents<components::Transform>().getLocal().GetPosition();
@@ -324,6 +343,14 @@ void ZetaCharacter::CheckCableTeleport() {
                                   RVec3(destPos.x, destPos.y + 1.0f, destPos.z),
                                   EActivation::Activate);
         bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
+
+        if (cableTeleportChannel) {
+            bool playing = false;
+            cableTeleportChannel->isPlaying(&playing);
+            if (playing) cableTeleportChannel->stop();
+        }
+        audioSystem->playSound(cableTeleportSound, nullptr, false, &cableTeleportChannel);
+        cableSoundTimer = CableSoundDuration;
       }
       break;
     }

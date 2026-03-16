@@ -59,15 +59,21 @@
 
 namespace NCL::CSC8503 {
 
-class PlayerCharacter;
-class ZetaCharacter;
-class ThetaCharacter;
+  class PlayerCharacter;
+  class ZetaCharacter;
+  class ThetaCharacter;
+
+  struct EnemySpawnConfig {
+      Vector3 spawnPosition;
+      Vector3 patrolPointA;
+      Vector3 patrolPointB;
+  };
 
   class TestGame {
   public:
-      TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-               JPH::PhysicsSystem& physics, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state = GameState::TestLevel1);
-      ~TestGame();
+    TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
+             JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state = GameState::TestLevel1);
+    ~TestGame();
 
       void UpdateGame(float dt);
 
@@ -129,45 +135,42 @@ class ThetaCharacter;
     void InitLevel_3();
     void OnLevelComplete(const Events::LevelCompleteEvent& e);
 
-  void HandleCharacterSwitch();
-  // void HandlePlayerInput(float dt);
-  void UpdateParticles(float dt);
-  void UpdateCamera(float dt);
-  void DrawNavigationMesh();
+    void HandleCharacterSwitch();
+    //void HandlePlayerInput(float dt);
+    void UpdateParticles(float dt);
+    void UpdateCamera(float dt);
+    void DrawNavigationMesh();
 
     InputTracker GatherInputs();
 
     NCL::Scene& scene;
     GameTechRendererInterface& renderer;
     JPH::PhysicsSystem& physics;
+    JPH::TempAllocatorImpl& tempAllocator;
     GameState currentState = GameState::TestLevel1;
     GameState nextStateRequest = GameState::Playing;
     MainMenu& menu;
 
-  JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
+      JPH::JobSystemThreadPool& jobSystem;
 
-  JPH::JobSystemThreadPool jobSystem{
-      JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
-      static_cast<int>(std::thread::hardware_concurrency() - 1)};
+      JPH::BodyInterface* bodyInterface;
 
-  JPH::BodyInterface *bodyInterface;
+      NCL::Rendering::Mesh cubeMesh{};
+      NCL::Rendering::Mesh capsuleMesh{};
+      NCL::Rendering::Mesh sphereMesh{};
+      NCL::Rendering::SharedShader basicShader = nullptr;
+      NCL::Rendering::SharedTexture skybox = nullptr;
 
-  NCL::Rendering::Mesh cubeMesh{};
-  NCL::Rendering::Mesh capsuleMesh{};
-  NCL::Rendering::Mesh sphereMesh{};
-  NCL::Rendering::SharedShader basicShader = nullptr;
-  NCL::Rendering::SharedTexture skybox = nullptr;
+    ecs::Entity cameraEntity{};
 
-  ecs::Entity cameraEntity{};
+    std::unique_ptr<ZetaCharacter> zeta;
+    std::unique_ptr<ThetaCharacter> theta;
+    PlayerCharacter* activeCharacter = nullptr;
 
-  std::unique_ptr<ZetaCharacter> zeta;
-  std::unique_ptr<ThetaCharacter> theta;
-  PlayerCharacter *activeCharacter = nullptr;
+    bool tabKeyWasDown = false;
+    float damageCooldown = 0.0f;
 
-  bool tabKeyWasDown = false;
-  float damageCooldown = 0.0f;
-
-  float accumulator = 0.0f;
+    float accumulator = 0.0f;
 
     std::shared_ptr<NetCodeSession> netcode = nullptr;
     NetworkRole mode;
@@ -191,20 +194,20 @@ class ThetaCharacter;
       bool zetaExited = false;
       bool thetaExited = false;
 
-  // Input state
-  enum class InputDevice { Keyboard, Gamepad };
-  InputDevice activeInput = InputDevice::Keyboard;
+      // Input state
+      enum class InputDevice { Keyboard, Gamepad };
+      InputDevice activeInput = InputDevice::Keyboard;
+   
+      // Particle tracking
+      struct ParticleInfo {
+        ecs::EntityHandle handle;
+        JPH::BodyID bodyID;
+        float lifetime;
+        float maxLifetime;
+      };
+      std::vector<ParticleInfo> particles;
 
-  // Particle tracking
-  struct ParticleInfo {
-    ecs::EntityHandle handle;
-    JPH::BodyID bodyID;
-    float lifetime;
-    float maxLifetime;
-  };
-  std::vector<ParticleInfo> particles;
-
-  // Nav mesh
-  std::unique_ptr<NavigationMesh> navMesh;
-};
+      //Nav mesh
+      std::unique_ptr<NavigationMesh> navMesh;
+    };
 } // namespace NCL::CSC8503
