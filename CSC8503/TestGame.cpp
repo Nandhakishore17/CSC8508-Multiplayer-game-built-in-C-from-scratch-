@@ -700,11 +700,19 @@ void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig>& enemyConfigs) {
     // Initialize enemy system
     enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics, navMesh.get());
 
+    // Collect both player handles
+    std::vector<ecs::EntityHandle> playerHandles;
+    if (zeta && zeta->GetEntity().isValid()) {
+        playerHandles.push_back(zeta->GetEntity().getHandle());
+    }
+    if (theta && theta->GetEntity().isValid()) {
+        playerHandles.push_back(theta->GetEntity().getHandle());
+    }
+
     for (const auto& config : enemyConfigs) {
         // Spawn enemy through the system
         auto enemy = enemySystem->SpawnEnemy(config.spawnPosition, config.patrolPointA,
-            config.patrolPointB,
-            activeCharacter->GetEntity().getHandle());
+            config.patrolPointB, playerHandles);
 
         // Add mesh
         enemy.addComponent<Rendering::Mesh>(capsuleMesh);
