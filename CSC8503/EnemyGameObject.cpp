@@ -36,32 +36,88 @@ EnemySystem::~EnemySystem() {
   }
 }
 
+// Get type-specific parameters
+EnemyTypeParams EnemySystem::GetTypeParams(EnemyType type) const {
+    EnemyTypeParams params;
+
+    switch (type) {
+    case EnemyType::Metal: {
+        // Heavy, slow, high damage metal enemy
+        params.patrolSpeed = 4.0f;
+        params.chaseSpeed = 8.0f;
+        params.chaseRange = 12.0f;
+        params.attackRange = 4.0f;
+        params.lostSightDelay = 3.0f;
+        params.color = { 1.0f, 0.0f, 0.0f, 1.0f }; // Red
+        params.scale = { 1.0f, 1.8f, 1.0f }; // Taller, bulkier
+        break;
+    }
+    case EnemyType::Water: {
+        // Fast, agile, lower damage water enemy
+        params.patrolSpeed = 7.0f;
+        params.chaseSpeed = 14.0f;
+        params.chaseRange = 18.0f;
+        params.attackRange = 2.5f;
+        params.lostSightDelay = 1.0f;
+        params.color = { 0.2f, 0.5f, 1.0f, 1.0f }; // Blue
+        params.scale = { 0.6f, 1.3f, 0.6f }; // Smaller, sleeker
+        break;
+    }
+    default:
+        break;
+    }
+
+    return params;
+}
 
 ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
                                     const Vector3& patrolA,
                                     const Vector3& patrolB,
                                     const std::vector<ecs::EntityHandle>& playerHandles) {
+
+    // return default type (Metal) for now
+    return SpawnEnemyOfType(EnemyType::Metal, position, patrolA, patrolB, playerHandles);
+}
+
+ecs::Entity EnemySystem::SpawnEnemyOfType(EnemyType type,
+                                          const Vector3& position,
+                                          const Vector3& patrolA,
+                                          const Vector3& patrolB,
+                                          const std::vector<ecs::EntityHandle>& playerHandles) {
+
   auto& ecs = scene.getEcs();
 
+  // Get type-specific parameters
+  EnemyTypeParams typeParams = GetTypeParams(type);
+
   // Create enemy entity
-  auto enemyEntity = scene.createEntity("Enemy_" + std::to_string(enemySerial++));
+  std::string enemyName = (type == EnemyType::Metal) ? "MetalEnemy_" : "WaterEnemy_";
+  auto enemyEntity = scene.createEntity(enemyName + std::to_string(enemySerial++));
 
   // Add transform component
   auto& transform = enemyEntity.addComponent<components::Transform>();
   transform.getLocalMut().SetPosition(position).SetScale({0.8f, 1.5f, 0.8f});
 
   // Add visual components
-  enemyEntity.addComponent<components::Color>(
-      NCL::Maths::Vector4{1.0f, 0.2f, 0.2f, 1.0f}); // Red color
+  enemyEntity.addComponent<components::Color>(typeParams.color);
 
 
   // Create and initialize AI component
   EnemyAI ai;
+  ai.type = type;
+  ai.typeParams = typeParams;
   ai.playerHandles = playerHandles;
   ai.patrolPointA = patrolA;
   ai.patrolPointB = patrolB;
   ai.currentTarget = patrolA;
   ai.stateMachine = new StateMachine();
+
+  // Set AI parameters from type params
+  ai.patrolSpeed = typeParams.patrolSpeed;
+  ai.chaseSpeed = typeParams.chaseSpeed;
+  ai.chaseRange = typeParams.chaseRange;
+  ai.attackRange = typeParams.attackRange;
+  ai.lostSightDelay = typeParams.lostSightDelay;
 
   // Get enemy handle before adding component
   ecs::EntityHandle enemyHandle = enemyEntity.getHandle();

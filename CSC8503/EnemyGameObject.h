@@ -14,8 +14,28 @@ namespace NCL::CSC8503 {
 
   class NavigationMesh; // Forward declaration
 
+  // Enemy type enumeration
+  enum class EnemyType {
+      Metal,   // Heavy, slow, high damage
+      Water    // Fast, agile, lower damage
+  };
+
+  // Type-specific parameters for different enemy variants
+  struct EnemyTypeParams {
+      float patrolSpeed = 5.0f;
+      float chaseSpeed = 10.0f;
+      float chaseRange = 15.0f;
+      float attackRange = 3.0f;
+      float lostSightDelay = 2.0f;
+      Vector4 color = { 1.0f, 0.2f, 0.2f, 0.0f }; //rgba
+      Vector3 scale = { 0.8f, 1.5f, 0.8f };
+  };
+
   // ECS component to store enemy AI data
   struct EnemyAI {
+    EnemyType type = EnemyType::Metal;
+    EnemyTypeParams typeParams;
+
     std::vector<ecs::EntityHandle> playerHandles;
     ecs::EntityHandle currentTargetPlayer;
 
@@ -54,11 +74,18 @@ namespace NCL::CSC8503 {
                 JPH::PhysicsSystem& physics, NavigationMesh* navMesh = nullptr);
     ~EnemySystem();
 
-    // Create an enemy entity with AI
+    // Create an enemy entity with AI - default type (Metal)
     ecs::Entity SpawnEnemy(const Vector3& position,
                            const Vector3& patrolA,
                            const Vector3& patrolB,
                            const std::vector<ecs::EntityHandle>& playerHandles);
+
+    // Create an enemy entity with specific type
+    ecs::Entity SpawnEnemyOfType(EnemyType type,
+                                 const Vector3& position,
+                                 const Vector3& patrolA,
+                                 const Vector3& patrolB,
+                                 const std::vector<ecs::EntityHandle>& playerHandles);
 
     ecs::Entity
         RaycastFind(const JPH::Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
@@ -69,6 +96,8 @@ namespace NCL::CSC8503 {
     void UpdateEnemies(float dt);
 
   private:
+    EnemyTypeParams GetTypeParams(EnemyType type) const;
+
     void InitializeStateMachine(EnemyAI& ai, ecs::EntityHandle enemyHandle);
 
     // State behaviors
