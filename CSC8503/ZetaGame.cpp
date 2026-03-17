@@ -22,6 +22,11 @@
 #include <cmath>
 #include <cstdlib>
 
+#ifdef _WIN32
+#include <Xinput.h>
+#pragma comment(lib, "Xinput.lib")
+#endif
+
 #ifdef JPH_PLATFORM_BLUE
 #include "Jolt/Core/PlatformBlue.h" 
 #endif
@@ -645,15 +650,29 @@ void ZetaGame::SpawnPressurePlates(vector<Vector2> spawns) {
 
 void ZetaGame::HandleCharacterSwitch() {
     if (mode == NetworkRole::None) {
+        bool switchPressed = false;
+
         const Keyboard* kb = Window::GetKeyboard();
-        if (!kb) return;
-        bool tabDown = kb->KeyDown(KeyCodes::TAB);
-        if (tabDown && !tabKeyWasDown) {
+        if (kb) {
+            switchPressed = kb->KeyDown(KeyCodes::TAB);
+        }
+
+#ifdef _WIN32
+        XINPUT_STATE state{};
+        if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+            if (state.Gamepad.wButtons & XINPUT_GAMEPAD_Y) {
+                switchPressed = true;
+            }
+        }
+#endif
+
+        if (switchPressed && !tabKeyWasDown) {
             activeCharacter = (activeCharacter == zeta.get())
                 ? static_cast<PlayerCharacter*>(theta.get())
                 : static_cast<PlayerCharacter*>(zeta.get());
         }
-        tabKeyWasDown = tabDown;
+
+        tabKeyWasDown = switchPressed;
     }
 }
 
@@ -721,11 +740,11 @@ void ZetaGame::DrawHUD() {
   std::string nameDisplay = playerName.empty() ? "" : (" [" + playerName + "] ");
   Debug::Print(std::string("Active: ") + activeStr + nameDisplay, Vector2(5, 5),
                isZeta ? Debug::CYAN : Debug::YELLOW);
-  Debug::Print("Tab: Switch | WASD: Move | Space: Jump", Vector2(5, 10), Debug::WHITE);
+  Debug::Print("Tab/Y: Switch | WASD/Left Stick: Move | Space/A: Jump", Vector2(5, 10), Debug::WHITE);
   if (isZeta)
-    Debug::Print("F: Zap | E: Cable Teleport", Vector2(5, 15), Debug::WHITE);
+      Debug::Print("F/X: Zap | E or Q / B: Cable Teleport", Vector2(5, 15), Debug::WHITE);
   else
-    Debug::Print("Q: Lockdown | F: Ground Slam (in air)", Vector2(5, 15), Debug::WHITE);
+      Debug::Print("Q or B: Lockdown | F or X: Ground Slam (in air)", Vector2(5, 15), Debug::WHITE);
 
   float yOffset = 22.0f;
   if (zeta)  zeta->DrawHUD(yOffset);
@@ -754,57 +773,6 @@ void ZetaGame::DrawHUD() {
   }
 }
 
-// == Main update ==============================================================
-
-void ZetaGame::UpdateGame(float dt) {
-  damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
-
-  HandleCharacterSwitch();
-
-  InputTracker currentInputs = GatherInputs();
-
-  if (netcode) {
-      netcode->Update(dt, currentInputs);
-  }
-
-  if (mode != NetworkRole::Client) {
-      if (activeCharacter) activeCharacter->HandleInput(dt);
-      if (zeta)  zeta->Update(dt);
-      if (theta) {
-          theta->Update(dt);
-          theta->CheckPressurePlates();
-      }
-
-	  constexpr float fixedTimestep = 1.0f / 60.0f;
-
-      const int cCollisionSteps = 1;
-      static float accumalator = 0.0f;
-      accumalator += dt;
-
-      while (accumalator >= fixedTimestep) {
-          physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
-              &jobSystem);
-          accumalator -= fixedTimestep;
-      }
-      NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
-  }
-  else {
-      if (zeta) {
-          zeta->Update(dt);
-      }
-      if (theta) {
-          theta->Update(dt);
-          theta->CheckPressurePlates();
-      }
-  }
-
-  CheckEnemyCollisions();
-  UpdateCamera(dt);
-  DrawHUD();
-
-}
-
-// Input Tracker
 InputTracker ZetaGame::GatherInputs() {
     InputTracker inputs{};
 
@@ -815,37 +783,121 @@ InputTracker ZetaGame::GatherInputs() {
     inputs.player1 = (activeCharacter == zeta.get());
 
     const Keyboard* kb = Window::GetKeyboard();
-    if (!kb) return inputs;
 
-    // Movement input
-    if (kb->KeyDown(KeyCodes::W)) inputs.moveZ += 1.0f;
-    if (kb->KeyDown(KeyCodes::S)) inputs.moveZ -= 1.0f;
-    if (kb->KeyDown(KeyCodes::A)) inputs.moveX -= 1.0f;
-    if (kb->KeyDown(KeyCodes::D)) inputs.moveX += 1.0f;
+    if (kb) {
+        if (kb->KeyDown(KeyCodes::W)) inputs.moveZ += 1.0f;
+        if (kb->KeyDown(KeyCodes::S)) inputs.moveZ -= 1.0f;
+        if (kb->KeyDown(KeyCodes::A)) inputs.moveX -= 1.0f;
+        if (kb->KeyDown(KeyCodes::D)) inputs.moveX += 1.0f;
+
+        inputs.jump = inputs.jump || kb->KeyDown(KeyCodes::SPACE);
+        inputs.f = inputs.f || kb->KeyDown(KeyCodes::F);
+        inputs.q = inputs.q || kb->KeyDown(KeyCodes::E) || kb->KeyDown(KeyCodes::Q);
+    }
+
+#ifdef _WIN32
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+        const SHORT lx = state.Gamepad.sThumbLX;
+        const SHORT ly = state.Gamepad.sThumbLY;
+        const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
+
+        float padX = 0.0f;
+        float padZ = 0.0f;
+
+        if (std::abs(lx) > deadzone) {
+            padX = static_cast<float>(lx) / 32767.0f;
+        }
+        if (std::abs(ly) > deadzone) {
+            padZ = static_cast<float>(ly) / 32767.0f;
+        }
+
+        inputs.moveX += padX;
+        inputs.moveZ += padZ;
+
+        WORD buttons = state.Gamepad.wButtons;
+        inputs.jump = inputs.jump || (buttons & XINPUT_GAMEPAD_A);
+        inputs.f = inputs.f || (buttons & XINPUT_GAMEPAD_X);
+        inputs.q = inputs.q || (buttons & XINPUT_GAMEPAD_B);
+    }
+#endif
 
     float len = sqrtf(inputs.moveX * inputs.moveX + inputs.moveZ * inputs.moveZ);
     if (len > 1.0f) {
         inputs.moveX /= len;
         inputs.moveZ /= len;
     }
-  /*constexpr float fixedTimestep = 1.0f / 60.0f;
-
-  const int cCollisionSteps = 1;
-  static float accumulator = 0.0f;
-  accumulator += dt;
-
-  while (accumulator >= fixedTimestep) {
-    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
-    accumulator -= fixedTimestep;
-  }
-
-  SyncPhysicsToTransforms();
-}*/
-
-    // Action inputs
-    inputs.jump = kb->KeyDown(KeyCodes::SPACE);
-    inputs.f = kb->KeyDown(KeyCodes::F);
-    inputs.q = kb->KeyDown(KeyCodes::E) || kb->KeyDown(KeyCodes::Q);
 
     return inputs;
+}
+
+// == Main update ==============================================================
+
+void ZetaGame::UpdateGame(float dt) {
+    damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
+
+    bool paused = menu.IsPaused();
+
+    if (!paused) {
+        HandleCharacterSwitch();
+    }
+
+    InputTracker currentInputs = paused ? InputTracker() : GatherInputs();
+
+    if (netcode) {
+        netcode->Update(dt, currentInputs);
+    }
+
+    constexpr float fixedTimestep = 1.0f / 60.0f;
+    const int cCollisionSteps = 1;
+    static float accumalator = 0.0f;
+
+    switch (mode) {
+    case NetworkRole::Host:
+        if ((!paused && IsNetworkValid()) || mode == NetworkRole::None) {
+            if (activeCharacter) activeCharacter->HandleInput(dt);
+        }
+
+        if (zeta)  zeta->Update(dt);
+        if (theta) {
+            theta->Update(dt);
+            theta->CheckPressurePlates();
+        }
+
+        accumalator += dt;
+
+        while (accumalator >= fixedTimestep) {
+            physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
+                &jobSystem);
+            accumalator -= fixedTimestep;
+        }
+        NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
+        break;
+    case NetworkRole::Client:
+        if (theta) { theta->Update(dt); theta->CheckPressurePlates(); };
+        break;
+    case NetworkRole::None:
+        if (!paused) {
+            if (activeCharacter) activeCharacter->HandleInput(dt);
+            if (zeta)  zeta->Update(dt);
+            if (theta) {
+                theta->Update(dt);
+                theta->CheckPressurePlates();
+            }
+
+            accumalator += dt;
+
+            while (accumalator >= fixedTimestep) {
+                physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
+                    &jobSystem);
+                accumalator -= fixedTimestep;
+            }
+            NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
+        }
+        break;
+    }
+
+    CheckEnemyCollisions();
+    UpdateCamera(dt);
+    DrawHUD();
 }

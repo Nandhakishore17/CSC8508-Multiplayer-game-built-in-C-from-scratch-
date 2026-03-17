@@ -14,6 +14,11 @@
 
 #include <cmath>
 
+#ifdef _WIN32
+#include <Xinput.h>
+#pragma comment(lib, "Xinput.lib")
+#endif
+
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
@@ -107,57 +112,86 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
 // ── HandleInput ────────────────────────────────────────────────────────────
 
 void ZetaCharacter::HandleInput(float dt) {
-  if (!entity.isValid())
-    return;
+    if (!entity.isValid())
+        return;
 
-  auto input = ReadWASD();
+    const Keyboard* kb = Window::GetKeyboard();
 
-  // Jump edge detection for double-jump
-  bool jumpEdge = input.jumpPressed && !jumpKeyWasDown;
-  jumpKeyWasDown = input.jumpPressed;
+    float moveX = 0.0f;
+    float moveZ = 0.0f;
+    bool jumpPressed = false;
+    bool zapPressed = false;
+    bool cablePressed = false;
 
-  // Fire edge detection (F key)
-  const Keyboard *kb = Window::GetKeyboard();
-  bool firePressed = false;
-  bool interactPressed = false;
-  if (kb) {
-    bool fDown = kb->KeyDown(KeyCodes::F);
-    if (fDown && !fireKeyWasDown)
-      firePressed = true;
-    fireKeyWasDown = fDown;
+    if (kb) {
+        if (kb->KeyDown(KeyCodes::W)) moveZ += 1.0f;
+        if (kb->KeyDown(KeyCodes::S)) moveZ -= 1.0f;
+        if (kb->KeyDown(KeyCodes::A)) moveX -= 1.0f;
+        if (kb->KeyDown(KeyCodes::D)) moveX += 1.0f;
 
-    bool eDown = kb->KeyDown(KeyCodes::E);
-      interactPressed = true;
-    interactKeyWasDown = eDown;
-  }
-
-  // Movement
-  ApplyMovement(input.moveX, input.moveZ, moveSpeed);
-
-  // Ground resets jump count
-  if (grounded) {
-    jumpCount = 0;
-  }
-
-  // Double jump
-  if (jumpEdge && jumpCount < maxJumps) {
-    if (jumpCount > 0) {
-      Vec3 v = bodyInterface.GetLinearVelocity(bodyID);
-      bodyInterface.SetLinearVelocity(bodyID, Vec3(v.GetX(), 0.0f, v.GetZ()));
+        jumpPressed = jumpPressed || kb->KeyDown(KeyCodes::SPACE);
+        zapPressed = zapPressed || kb->KeyDown(KeyCodes::F);
+        cablePressed = cablePressed || kb->KeyDown(KeyCodes::E) || kb->KeyDown(KeyCodes::Q);
     }
-    PerformJump(jumpImpulse);
-    jumpCount++;
-  }
 
-  // Zap
-  if (firePressed) {
-    FireZap(input.moveX, input.moveZ);
-  }
+#ifdef _WIN32
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+        const SHORT lx = state.Gamepad.sThumbLX;
+        const SHORT ly = state.Gamepad.sThumbLY;
+        const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
 
-  // Cable teleport
-  if (interactPressed) {
-    CheckCableTeleport();
-  }
+        float padX = 0.0f;
+        float padZ = 0.0f;
+
+        if (std::abs(lx) > deadzone) {
+            padX = static_cast<float>(lx) / 32767.0f;
+        }
+        if (std::abs(ly) > deadzone) {
+            padZ = static_cast<float>(ly) / 32767.0f;
+        }
+
+        moveX += padX;
+        moveZ += padZ;
+
+        WORD buttons = state.Gamepad.wButtons;
+        jumpPressed = jumpPressed || (buttons & XINPUT_GAMEPAD_A);
+        zapPressed = zapPressed || (buttons & XINPUT_GAMEPAD_X);
+        cablePressed = cablePressed || (buttons & XINPUT_GAMEPAD_B);
+    }
+#endif
+
+    float len = std::sqrt(moveX * moveX + moveZ * moveZ);
+    if (len > 1.0f) {
+        moveX /= len;
+        moveZ /= len;
+    }
+
+    ApplyMovement(moveX, moveZ, moveSpeed);
+
+    if (grounded) {
+        jumpCount = 0;
+    }
+
+    bool jumpEdge = jumpPressed && !jumpKeyWasDown;
+    jumpKeyWasDown = jumpPressed;
+
+    if (jumpEdge && jumpCount < maxJumps) {
+        if (jumpCount > 0) {
+            JPH::Vec3 v = bodyInterface.GetLinearVelocity(bodyID);
+            bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3(v.GetX(), 0.0f, v.GetZ()));
+        }
+        PerformJump(jumpImpulse);
+        jumpCount++;
+    }
+
+    if (zapPressed) {
+        FireZap(moveX, moveZ);
+    }
+
+    if (cablePressed) {
+        CheckCableTeleport();
+    }
 }
 
 void ZetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump,

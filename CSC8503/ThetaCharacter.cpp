@@ -14,6 +14,11 @@
 #include <cmath>
 #include <vector>
 
+#ifdef _WIN32
+#include <Xinput.h>
+#pragma comment(lib, "Xinput.lib")
+#endif
+
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
@@ -82,67 +87,107 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
 // ── HandleInput ────────────────────────────────────────────────────────────
 
 void ThetaCharacter::HandleInput(float dt) {
-  if (!entity.isValid())
-    return;
+    if (!entity.isValid())
+        return;
+    const Keyboard* kb = Window::GetKeyboard();
 
-  const Keyboard* kb = Window::GetKeyboard();
-  if (!kb)
-    return;
+    float moveX = 0.0f;
+    float moveZ = 0.0f;
+    bool jumpPressed = false;
+    bool slamPressed = false;
+    bool lockdownPressed = false;
 
-  // Lockdown toggle (Q key)
-  bool lockdownKeyDown = kb->KeyDown(KeyCodes::Q);
-  if (lockdownKeyDown && !lockdownKeyWasDown) {
+    if (kb) {
+        if (kb->KeyDown(KeyCodes::W)) moveZ += 1.0f;
+        if (kb->KeyDown(KeyCodes::S)) moveZ -= 1.0f;
+        if (kb->KeyDown(KeyCodes::A)) moveX -= 1.0f;
+        if (kb->KeyDown(KeyCodes::D)) moveX += 1.0f;
+
+        jumpPressed = jumpPressed || kb->KeyDown(KeyCodes::SPACE);
+        slamPressed = slamPressed || kb->KeyDown(KeyCodes::F);
+        lockdownPressed = lockdownPressed || kb->KeyDown(KeyCodes::Q) || kb->KeyDown(KeyCodes::E);
+    }
+
+#ifdef _WIN32
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+        const SHORT lx = state.Gamepad.sThumbLX;
+        const SHORT ly = state.Gamepad.sThumbLY;
+        const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
+
+        float padX = 0.0f;
+        float padZ = 0.0f;
+
+        if (std::abs(lx) > deadzone) {
+            padX = static_cast<float>(lx) / 32767.0f;
+        }
+        if (std::abs(ly) > deadzone) {
+            padZ = static_cast<float>(ly) / 32767.0f;
+        }
+
+        moveX += padX;
+        moveZ += padZ;
+
+        WORD buttons = state.Gamepad.wButtons;
+        jumpPressed = jumpPressed || (buttons & XINPUT_GAMEPAD_A);
+        slamPressed = slamPressed || (buttons & XINPUT_GAMEPAD_X);
+        lockdownPressed = lockdownPressed || (buttons & XINPUT_GAMEPAD_B);
+    }
+#endif
+
+    //float len = std::sqrt(moveX * moveX + moveZ * moveZ);
+    //if (len > 1.0f) {
+    //    moveX /= len;
+    //    moveZ /= len;
+    //}
+
+   if (lockdownPressed && !lockdownKeyWasDown) {
     isLockedDown = !isLockedDown;
     if (isLockedDown) {
-      bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
-      bodyInterface.SetMotionType(bodyID, EMotionType::Kinematic,
-                                  EActivation::DontActivate);
-    } else {
-      bodyInterface.SetMotionType(bodyID, EMotionType::Dynamic,
-                                  EActivation::Activate);
+        bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3(0, 0, 0));
+        bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Kinematic,
+            JPH::EActivation::DontActivate);
     }
-  }
-  lockdownKeyWasDown = lockdownKeyDown;
+    else {
+        bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Dynamic,
+            JPH::EActivation::Activate);
+    }
+}
+lockdownKeyWasDown = lockdownPressed;
 
-  // If locked down, freeze and ignore input
-  if (isLockedDown) {
+if (isLockedDown)
     return;
-  }
 
-  auto input = ReadWASD();
+bool jumpEdge = jumpPressed && !jumpKeyWasDown;
+jumpKeyWasDown = jumpPressed;
 
-  // Jump edge detection (single jump only)
-  bool jumpEdge = input.jumpPressed && !jumpKeyWasDown;
-  jumpKeyWasDown = input.jumpPressed;
+bool slamEdge = slamPressed && !slamKeyWasDown;
+slamKeyWasDown = slamPressed;
 
-  // Ground slam edge detection (F key)
-  bool slamKeyDown = kb->KeyDown(KeyCodes::F);
-  bool slamPressed = slamKeyDown && !slamKeyWasDown;
-  slamKeyWasDown = slamKeyDown;
+prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
 
-  // Store Y velocity before this frame's changes for slam landing detection
-  prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
+float len = std::sqrt(moveX * moveX + moveZ * moveZ);
+if (len > 1.0f) {
+    moveX /= len;
+    moveZ /= len;
+}
 
-  // Movement
-  ApplyMovement(input.moveX, input.moveZ, moveSpeed);
+ApplyMovement(moveX, moveZ, moveSpeed);
 
-  // Single jump
-  if (jumpEdge && grounded) {
+if (jumpEdge && grounded) {
     PerformJump(jumpImpulse);
-  }
+}
 
-  // Ground slam (only in air) — press F to activate
-  if (slamPressed && !grounded) {
+if (slamEdge && !grounded) {
     slamActivated = true;
     bodyInterface.AddImpulse(bodyID,
-                             Vec3(0, -settings::Theta::SlamImpulse, 0));
-  }
+        JPH::Vec3(0, -settings::Theta::SlamImpulse, 0));
+}
 
-  // AoE only triggers on landing if slam was activated by pressing F
-  if (grounded && slamActivated) {
+if (grounded && slamActivated) {
     slamActivated = false;
     PerformGroundSlam();
-  }
+}
 }
 
 void ThetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) {
