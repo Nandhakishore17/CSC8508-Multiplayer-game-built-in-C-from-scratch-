@@ -329,7 +329,7 @@ protected:
 
 class GameServerWrapper {
 public:
-	GameServerWrapper(std::string name);
+	GameServerWrapper(std::string name, int serverPort);
 
 	void Update();
 	void SendStringMessage(std::string msg);

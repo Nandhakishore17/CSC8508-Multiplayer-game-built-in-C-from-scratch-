@@ -110,17 +110,23 @@ void GameClientWrapper::SendGamePacket(ClientPacket c) {
 	client.SendPacket(c);
 }
 
-GameServerWrapper::GameServerWrapper(std::string name) {
-	port = NetworkBase::GetDefaultPort();
+GameServerWrapper::GameServerWrapper(std::string name, int serverPort) {
+	port = serverPort;
+
+	std::cout << "[GameServerWrapper] Creating gameplay server on port "
+		<< port << "\n";
+
 	server = std::make_unique<NCL::CSC8503::GameServer>(port, 2);
 	clientPacketReceiver = std::make_unique<ClientPacketReceiver>(name);
 	dcPacketReceiver = std::make_unique<DCPacketReceiver>();
+
 	server->RegisterPacketHandler(BasicNetworkMessages::Client_State, clientPacketReceiver.get());
 	server->RegisterPacketHandler(BasicNetworkMessages::Player_Disconnected, dcPacketReceiver.get());
+
 	server->SetDisconnectCallback([this](int peerID) {
 		peerDisconnected = true;
-	});
-	
+		});
+
 	highestPacketID = 0;
 	highestAck.assign(2, 0);
 }
@@ -380,29 +386,12 @@ void NetworkSync::UpdateLocalStateHistory(ecs::Entity entity, int minID) {
 	}
 }
 
-NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::PhysicsSystem& physics) : scene(scene), physics(physics), runningServer(runningServer), Gclient("client", 1, scene), Gserver(nullptr) {
-	if (runningServer) {
-		Gserver = std::make_unique<GameServerWrapper>("Host");
-		Gclient.ChangeClientID(0);
-		this->singleplayer = false;
-		lastClientCount++;
-
-		Gserver->SetCallback([this](int peerID, const ClientPacket& packet) {
-
-			if (peerID == 0) {
-				NET_DEBUG("SERVER: Ignoring packet from host's own client (peerID=0)\n");
-				return;
-			}
-
-			if (clientCharacter == nullptr) {
-				NET_DEBUG("SERVER: clientCharacter is null - was SetPlayerCharacters called?\n");
-				return;
-			}
-			
-			lastClientInput = packet;
-			hasClientInput = true;
-		});
-	}
+NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::PhysicsSystem& physics)
+	: scene(scene)
+	, physics(physics)
+	, runningServer(runningServer)
+	, Gclient("client", 1, scene)
+	, Gserver(nullptr) {
 }
 
 void NetCodeSession::BroadcastSnapshot() {
@@ -546,30 +535,63 @@ void NetCodeSession::UpdateAsClient(float dt, InputTracker inputList) {
 }
 
 bool NetCodeSession::SetupNetworking() {
-    if (runningServer && Gserver != nullptr) {
-        std::atomic<bool> connected{ false };
-        std::atomic<bool> keepRunning{ true };
+	if (runningServer) {
+		if (Gserver == nullptr) {
+			std::cout << "[NetCodeSession] Starting gameplay server on port "
+				<< connectPort << "\n";
 
-        std::thread serverConnectionThread([this, &keepRunning]() {
-            while (keepRunning) {
-                Gserver->Update();
-                std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            }
-        });
+			Gserver = std::make_unique<GameServerWrapper>("Host", connectPort);
+			Gclient.ChangeClientID(0);
+			singleplayer = false;
+			lastClientCount++;
 
-        Gclient.SetPort(connectPort);
-        connected = Gclient.AttemptConnection(connectIP);
+			Gserver->SetCallback([this](int peerID, const ClientPacket& packet) {
+				if (peerID == 0) {
+					NET_DEBUG("SERVER: Ignoring packet from host's own client (peerID=0)\n");
+					return;
+				}
 
-        keepRunning = false;
-        if (serverConnectionThread.joinable()) {
-            serverConnectionThread.join();
-        }
+				if (clientCharacter == nullptr) {
+					NET_DEBUG("SERVER: clientCharacter is null - was SetPlayerCharacters called?\n");
+					return;
+				}
 
-        return connected;
-    }
+				lastClientInput = packet;
+				hasClientInput = true;
+				});
+		}
 
-    Gclient.SetPort(connectPort); 
-    return Gclient.AttemptConnection(connectIP);
+		std::atomic<bool> connected{ false };
+		std::atomic<bool> keepRunning{ true };
+
+		std::thread serverConnectionThread([this, &keepRunning]() {
+			while (keepRunning) {
+				Gserver->Update();
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			}
+			});
+
+		Gclient.SetPort(connectPort);
+
+		std::cout << "[NetCodeSession] Host local client connecting to "
+			<< connectIP << ":" << connectPort << "\n";
+
+		connected = Gclient.AttemptConnection(connectIP);
+
+		keepRunning = false;
+		if (serverConnectionThread.joinable()) {
+			serverConnectionThread.join();
+		}
+
+		return connected;
+	}
+
+	Gclient.SetPort(connectPort);
+
+	std::cout << "[NetCodeSession] Client connecting to "
+		<< connectIP << ":" << connectPort << "\n";
+
+	return Gclient.AttemptConnection(connectIP);
 }
 
 bool NetCodeSession::IsConnected() const {

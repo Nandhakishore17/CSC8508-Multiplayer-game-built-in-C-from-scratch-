@@ -77,8 +77,16 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
             << gameplayPort << "\n";
 
         netcode = new NetCodeSession(scene, true, inPhysics);
-        netcode->SetPlayerCharacters(zeta.get(), theta.get());
         netcode->SetPort(gameplayPort);
+
+        if (characterChoice == CharacterChoice::Theta) {
+            std::cout << "[ZetaGame] Host owns THETA, client owns ZETA\n";
+            netcode->SetPlayerCharacters(theta.get(), zeta.get());
+        }
+        else {
+            std::cout << "[ZetaGame] Host owns ZETA, client owns THETA\n";
+            netcode->SetPlayerCharacters(zeta.get(), theta.get());
+        }
 
         networkValid = netcode->SetupNetworking();
         if (!networkValid) {
@@ -99,6 +107,12 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
 
         netcode->SetEntityCreatedCallback([this](ecs::Entity& entity, const EntityData& data) {
             std::string entityName(data.entityName, data.nameLength);
+
+            std::cout << "[ZetaGame] EntityCreatedCallback name="
+                << entityName
+                << " meshType=" << static_cast<int>(data.meshType)
+                << " networkID=" << data.networkID
+                << "\n";
 
             switch (data.meshType) {
             case NetMeshType::Sphere:
@@ -180,6 +194,10 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                 entity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f, 10.0f);
             }
             });
+
+        std::cout << "[ZetaGame] Client local character choice = "
+            << (characterChoice == CharacterChoice::Theta ? "THETA" : "ZETA")
+            << "\n";
 
         networkValid = netcode->SetupNetworking();
         if (!networkValid) {
