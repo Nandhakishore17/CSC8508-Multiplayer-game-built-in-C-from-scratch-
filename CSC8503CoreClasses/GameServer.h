@@ -27,6 +27,9 @@ namespace NCL {
 
 			void Flush();
 
+			using DisconnectCallback = std::function<void(int peerID)>;
+			void SetDisconnectCallback(DisconnectCallback cb) { onPeerDisconnect = std::move(cb); }
+
 		protected:
 			int			port;
 			int			clientMax;
@@ -37,6 +40,8 @@ namespace NCL {
 
 			int incomingDataRate;
 			int outgoingDataRate;
+
+			DisconnectCallback onPeerDisconnect;
 		};
 	}
 }

@@ -93,6 +93,8 @@ add_subdirectory(vendor/FMOD)
 
 add_subdirectory(Physics)
 
+add_subdirectory(Audio)
+
 if(PS5)
   add_subdirectory(PS5Core)
 else()

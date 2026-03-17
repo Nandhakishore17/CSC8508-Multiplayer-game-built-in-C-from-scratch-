@@ -11,6 +11,8 @@
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
+#include "fmod.hpp"
+
 namespace NCL {
   class Keyboard;
   namespace Rendering {
@@ -77,6 +79,16 @@ namespace NCL::CSC8503 {
 
     bool grounded = false;
     bool jumpKeyWasDown = false;
+
+    FMOD::System* audioSystem;
+
+    std::vector<FMOD::Sound*> painSounds;
+
+    FMOD::Sound* pain1Sound;
+    FMOD::Sound* pain2Sound;
+    FMOD::Sound* pain3Sound;
+
+    FMOD::Channel* hurtChannel = nullptr;
   };
 
 } // namespace NCL::CSC8503

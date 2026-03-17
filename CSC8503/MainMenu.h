@@ -2,6 +2,7 @@
 
 #include <string>
 #include <vector>
+#include "Notification.h"
 
 namespace NCL::CSC8503 {
 
@@ -15,7 +16,6 @@ namespace NCL::CSC8503 {
     TestLevel1,
     TestLevel2,
     TestLevel3,
-    // Start Game flow
     ModeSelect,          // Singleplayer / Multiplayer
     MultiplayerLobby,    // Create Room / Join Room
     TypeName,            // Enter player name
@@ -79,6 +79,12 @@ namespace NCL::CSC8503 {
 
     void SetToPlay() { currentState = GameState::Playing; } //TODO replace with being able to click the button
 
+    void RenderNotifications(float dt);
+
+    void AddNotification(Notification notification) { globalNotifications.push_back(notification); };
+
+    std::vector<Notification>& ReferenceGlobalNotifications() { return globalNotifications; };
+
   private:
     /// Detect local IP addresses (cached after first call)
     void RefreshLocalIPs();
@@ -113,6 +119,8 @@ namespace NCL::CSC8503 {
     bool localReady = false;
     bool remoteReady = false;
     std::string remotePlayerName;
+
+    std::vector<NCL::CSC8503::Notification> globalNotifications;
   };
 
 } // namespace NCL::CSC8503

@@ -16,7 +16,8 @@ namespace NCL::CSC8503 {
 
   // ECS component to store enemy AI data
   struct EnemyAI {
-    ecs::EntityHandle playerHandle;
+    std::vector<ecs::EntityHandle> playerHandles;
+    ecs::EntityHandle currentTargetPlayer;
 
     // Patrol
     Vector3 patrolPointA;
@@ -57,7 +58,7 @@ namespace NCL::CSC8503 {
     ecs::Entity SpawnEnemy(const Vector3& position,
                            const Vector3& patrolA,
                            const Vector3& patrolB,
-                           ecs::EntityHandle playerHandle);
+                           const std::vector<ecs::EntityHandle>& playerHandles);
 
     ecs::Entity
         RaycastFind(const JPH::Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
@@ -78,8 +79,12 @@ namespace NCL::CSC8503 {
     // Helper methods
     float GetDistanceToPlayer(const ecs::EntityHandle& enemyHandle,
                               const EnemyAI& ai) const;
+
     bool CanSeePlayer(const ecs::EntityHandle& enemyHandle,
                       const EnemyAI& ai) const;
+
+    ecs::EntityHandle FindClosestVisiblePlayer(const ecs::EntityHandle& enemyHandle,
+        const EnemyAI& ai) const;
 
     // Pathfinding functions
     bool FindPath(const Vector3& start, const Vector3& end,
@@ -92,6 +97,8 @@ namespace NCL::CSC8503 {
     JPH::BodyInterface& bodyInterface;
     JPH::PhysicsSystem& physics;
     NavigationMesh* navigationMesh;
+
+    int enemySerial = 0;
   };
 
 } // namespace NCL::CSC8503

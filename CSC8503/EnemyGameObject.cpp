@@ -36,14 +36,15 @@ EnemySystem::~EnemySystem() {
   }
 }
 
+
 ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
                                     const Vector3& patrolA,
                                     const Vector3& patrolB,
-                                    ecs::EntityHandle playerHandle) {
+                                    const std::vector<ecs::EntityHandle>& playerHandles) {
   auto& ecs = scene.getEcs();
 
   // Create enemy entity
-  auto enemyEntity = scene.createEntity("Enemy");
+  auto enemyEntity = scene.createEntity("Enemy_" + std::to_string(enemySerial++));
 
   // Add transform component
   auto& transform = enemyEntity.addComponent<components::Transform>();
@@ -56,7 +57,7 @@ ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
 
   // Create and initialize AI component
   EnemyAI ai;
-  ai.playerHandle = playerHandle;
+  ai.playerHandles = playerHandles;
   ai.patrolPointA = patrolA;
   ai.patrolPointB = patrolB;
   ai.currentTarget = patrolA;
@@ -127,6 +128,14 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
           return false;
 
         auto& ai = ecs.get<EnemyAI>(enemyHandle);
+
+        // Find closest visible player first
+        ai.currentTargetPlayer = FindClosestVisiblePlayer(enemyHandle, ai);
+
+        if (!ecs.valid(ai.currentTargetPlayer))
+            return false;
+
+		// Then check distance and line of sight
         float dist = GetDistanceToPlayer(enemyHandle, ai);
         bool canSee = CanSeePlayer(enemyHandle, ai);
         
@@ -146,6 +155,15 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
           return false;
 
         auto& ai = ecs.get<EnemyAI>(enemyHandle);
+
+        // Make sure we still have a valid target
+        if (!ecs.valid(ai.currentTargetPlayer)) {
+            ai.currentTargetPlayer = FindClosestVisiblePlayer(enemyHandle, ai);
+        }
+
+        if (!ecs.valid(ai.currentTargetPlayer))
+            return true; // No more targets, go back to patrol
+
         float dist = GetDistanceToPlayer(enemyHandle, ai);
         
         // Player escaped too far
@@ -174,6 +192,10 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
           return false;
 
         const auto& ai = ecs.get<EnemyAI>(enemyHandle);
+
+        if (!ecs.valid(ai.currentTargetPlayer))
+            return false;
+
         float dist = GetDistanceToPlayer(enemyHandle, ai);
         return dist < ai.attackRange;
       }));
@@ -186,6 +208,10 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
           return false;
 
         const auto& ai = ecs.get<EnemyAI>(enemyHandle);
+
+        if (!ecs.valid(ai.currentTargetPlayer))
+            return false;
+
         float dist = GetDistanceToPlayer(enemyHandle, ai);
         return dist > ai.attackRange * 1.2f && dist < ai.chaseRange;
       }));
@@ -198,6 +224,13 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
           return false;
 
         auto& ai = ecs.get<EnemyAI>(enemyHandle);
+
+        if (!ecs.valid(ai.currentTargetPlayer)) {
+            ai.currentTargetPlayer = FindClosestVisiblePlayer(enemyHandle, ai);
+            if (!ecs.valid(ai.currentTargetPlayer))
+                return true;
+        }
+
         float dist = GetDistanceToPlayer(enemyHandle, ai);
         
         if (dist > ai.chaseRange * 1.5f) {
@@ -273,8 +306,8 @@ void EnemySystem::DrawDebugInfo(ecs::EntityHandle enemyHandle, const EnemyAI& ai
     Debug::DrawLine(enemyPos, enemyPos + Vector3(0, 0, -range), Debug::YELLOW);
 
     // Draw line to player if we have line of sight
-    if (ecs.valid(ai.playerHandle) && ecs.all_of<components::Transform>(ai.playerHandle)) {
-        auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+    if (ecs.valid(ai.currentTargetPlayer) && ecs.all_of<components::Transform>(ai.currentTargetPlayer)) {
+        auto& playerTransform = ecs.get<components::Transform>(ai.currentTargetPlayer);
         Vector3 playerPos = playerTransform.getLocal().GetPosition();
 
         Vector4 sightColor = ai.hasLineOfSight ? Debug::RED : Debug::WHITE;
@@ -348,15 +381,15 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
     float dt) {
     auto& ecs = scene.getEcs();
 
-    if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
+    if (!ecs.valid(enemyHandle) || !ecs.valid(ai.currentTargetPlayer))
         return;
     if (!ecs.all_of<components::Transform, JPH::BodyID>(enemyHandle))
         return;
-    if (!ecs.all_of<components::Transform>(ai.playerHandle))
+    if (!ecs.all_of<components::Transform>(ai.currentTargetPlayer))
         return;
 
     auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
-    auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+    auto& playerTransform = ecs.get<components::Transform>(ai.currentTargetPlayer);
 
     Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
     Vector3 playerPos = playerTransform.getLocal().GetPosition();
@@ -516,15 +549,15 @@ float EnemySystem::GetDistanceToPlayer(const ecs::EntityHandle& enemyHandle,
                                        const EnemyAI& ai) const {
   auto& ecs = scene.getEcs();
 
-  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
+  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.currentTargetPlayer))
     return 99999.0f;
   if (!ecs.all_of<components::Transform>(enemyHandle))
     return 99999.0f;
-  if (!ecs.all_of<components::Transform>(ai.playerHandle))
+  if (!ecs.all_of<components::Transform>(ai.currentTargetPlayer))
     return 99999.0f;
 
   auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
-  auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+  auto& playerTransform = ecs.get<components::Transform>(ai.currentTargetPlayer);
 
   Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
   Vector3 playerPos = playerTransform.getLocal().GetPosition();
@@ -537,16 +570,16 @@ bool EnemySystem::CanSeePlayer(const ecs::EntityHandle& enemyHandle,
   auto& ecs = scene.getEcs();
 
   // Validate entities and components
-  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.playerHandle))
+  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.currentTargetPlayer))
     return false;
   if (!ecs.all_of<components::Transform>(enemyHandle))
     return false;
-  if (!ecs.all_of<components::Transform>(ai.playerHandle))
+  if (!ecs.all_of<components::Transform>(ai.currentTargetPlayer))
     return false;
 
   // Get positions
   auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
-  auto& playerTransform = ecs.get<components::Transform>(ai.playerHandle);
+  auto& playerTransform = ecs.get<components::Transform>(ai.currentTargetPlayer);
 
   Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
   Vector3 playerPos = playerTransform.getLocal().GetPosition();
@@ -572,8 +605,60 @@ bool EnemySystem::CanSeePlayer(const ecs::EntityHandle& enemyHandle,
     return true;
   }
 
-  // If we hit something, check if it's the player
-  return hitEntity.getHandle() == ai.playerHandle;
+  // If we hit something, check if it's the target player
+  return hitEntity.getHandle() == ai.currentTargetPlayer;
+}
+
+ecs::EntityHandle EnemySystem::FindClosestVisiblePlayer(
+    const ecs::EntityHandle& enemyHandle, const EnemyAI& ai) const {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle) || !ecs.all_of<components::Transform>(enemyHandle))
+        return ecs::EntityHandle();
+
+    auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+    Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+
+    ecs::EntityHandle closestPlayer = ecs::EntityHandle();
+    float closestDistance = ai.chaseRange;
+
+    // Check all players
+    for (const auto& playerHandle : ai.playerHandles) {
+        if (!ecs.valid(playerHandle) || !ecs.all_of<components::Transform>(playerHandle))
+            continue;
+
+        auto& playerTransform = ecs.get<components::Transform>(playerHandle);
+        Vector3 playerPos = playerTransform.getLocal().GetPosition();
+
+        // Calculate direction and distance
+        Vector3 directionToPlayer = playerPos - enemyPos;
+        float distanceToPlayer = NCL::Maths::Vector::Length(directionToPlayer);
+
+        // Only consider players within chase range
+        if (distanceToPlayer >= closestDistance)
+            continue;
+
+        if (distanceToPlayer < 0.1f) {
+            // Player is practically at the same position
+            closestPlayer = playerHandle;
+            closestDistance = distanceToPlayer;
+            continue;
+        }
+
+        // Normalize direction and perform raycast
+        Vector3 rayDirection = NCL::Maths::Vector::Normalise(directionToPlayer);
+        JPH::Vec3 rayOrigin(enemyPos.x, enemyPos.y, enemyPos.z);
+        ecs::Entity hitEntity = const_cast<EnemySystem*>(this)->RaycastFind(
+            rayOrigin, rayDirection, distanceToPlayer, enemyHandle);
+
+        // Check if we can see this player
+        if (!hitEntity.isValid() || hitEntity.getHandle() == playerHandle) {
+            closestPlayer = playerHandle;
+            closestDistance = distanceToPlayer;
+        }
+    }
+
+    return closestPlayer;
 }
 
 ecs::Entity

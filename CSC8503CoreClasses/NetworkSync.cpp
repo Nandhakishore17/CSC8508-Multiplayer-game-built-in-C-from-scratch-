@@ -4,6 +4,7 @@
 #include "GameClient.h"
 #include <iostream>
 #include <string>
+#include "net-logger.hpp"
 
 #include "components/transform.hpp"
 #include "components/networkObj.hpp"
@@ -18,12 +19,17 @@
 using namespace NCL;
 using namespace CSC8503;
 using namespace NCL::Maths;
+using namespace components;
 
-std::vector<unsigned int> IPTokenise(std::string& rawList, std::string delim) {
+bool IPTokenise(std::string& rawList, std::vector<unsigned int>& ipreference) {
     std::vector<unsigned int> tokens(4, 0);
-    sscanf_s(rawList.c_str(), "%u.%u.%u.%u",
-             &tokens[0], &tokens[1], &tokens[2], &tokens[3]);
-    return tokens;
+	if (sscanf_s(rawList.c_str(), "%u.%u.%u.%u", &tokens[0], &tokens[1], &tokens[2], &tokens[3]) == 4) {
+		if ((tokens[0] < 1000 && tokens[1] < 1000 && tokens[2] < 1000 && tokens[3] < 1000)) {
+			ipreference = tokens;
+			return true;
+}
+	}
+	return false;
 }
 
 // manage server and client here
@@ -32,43 +38,50 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 	: port(NetworkBase::GetDefaultPort()),
 	client(),
 	clientID(clientID),
-	fullPcktReceiver(new FullPacketReceiver(name, scene)),
-	shutdownReceiver(new ShutdownPacketReceiver(name)),
-	scene(scene),
-	wrldReceiver(new WorldDataReceiver(scene))
+	scene(scene)
 {
-	client.RegisterPacketHandler(Full_State, fullPcktReceiver);
-	client.RegisterPacketHandler(Delta_State, fullPcktReceiver);
-	client.RegisterPacketHandler(Shutdown, shutdownReceiver);
-	client.RegisterPacketHandler(Hello, wrldReceiver);
+	fullPcktReceiver = std::make_unique<FullPacketReceiver>(name,scene);
+	shutdownReceiver = std::make_unique<ShutdownPacketReceiver>(name);
+	wrldReceiver = std::make_unique<WorldDataReceiver>(scene);
+	spwnReceiver = std::make_shared<SpawnPacketReceiver>(scene);
+	dstryReceiver = std::make_unique<DestroyPacketReceiver>(scene);
+
+	client.RegisterPacketHandler(Full_State, fullPcktReceiver.get());
+	client.RegisterPacketHandler(Delta_State, fullPcktReceiver.get());
+	client.RegisterPacketHandler(Shutdown, shutdownReceiver.get());
+	client.RegisterPacketHandler(Hello, wrldReceiver.get());
+	client.RegisterPacketHandler(Spawn_Object, spwnReceiver.get());
+	client.RegisterPacketHandler(Destroy_Object, dstryReceiver.get());
 	latestPacketID = 0;
 }
 
 bool GameClientWrapper::AttemptConnection(std::string charIP) {
-	std::vector<unsigned int> ipSegments = IPTokenise(charIP,".");
-	if (ipSegments.size() != 4) {
-		std::cout << "CLIENT: IP segments were incorrect!";
-		return false;
+	std::vector<unsigned int> ipSegments;
+		
+	if (IPTokenise(charIP, ipSegments)) {
+		if (ipSegments.size() != 4) {
+			NET_INFO("IP Segments are incorrect!");
+		}
+		else {
+			return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
+		}
 	}
-	else {
-		return AttemptConnection(ipSegments[0], ipSegments[1], ipSegments[2], ipSegments[3]);
-	}
+	return false;
 }
 
 bool GameClientWrapper::AttemptConnection(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
-	//bool success = client.Connect(127, 0, 0, 1, port, 5000);
 	constexpr int maxRetries = 10;
-	constexpr int retryDelayMs = 1000; // wait 1 s between attempts
+	constexpr int retryDelayMs = 1000;
 
 	for (int attempt = 0; attempt < maxRetries; ++attempt) {
 		bool success = client.Connect(a, b, c, d, port, retryDelayMs);
 		if (success) {
 			return true;
 		}
-		std::cout << "CLIENT: Attempt " << (attempt + 1) << "/" << maxRetries
-			<< " failed, retrying...\n";
+		NET_DEBUG("CLIENT: Attempt " + std::to_string(attempt + 1) + "/" + std::to_string(maxRetries)
+			+ " failed, retrying...\n");
 	}
-	std::cout << "CLIENT: All connection attempts exhausted.\n";
+	NET_DEBUG("CLIENT: All connection attempts exhausted.\n");
 	return false;
 }
 
@@ -86,10 +99,10 @@ void GameClientWrapper::ClientDisconnect() {
 	ShutdownPacket end;
 	client.SendPacket(end);
 	if (client.Disconnect()) {
-		std::cout << "Disconnected...\n";
+		NET_DEBUG("Disconnected...\n");
 	}
 	else {
-		std::cout << "Failure: Is not connected\n";
+		NET_DEBUG("Failure: Is not connected\n");
 	}
 }
 
@@ -101,7 +114,13 @@ GameServerWrapper::GameServerWrapper(std::string name) {
 	port = NetworkBase::GetDefaultPort();
 	server = std::make_unique<NCL::CSC8503::GameServer>(port, 2);
 	clientPacketReceiver = std::make_unique<ClientPacketReceiver>(name);
+	dcPacketReceiver = std::make_unique<DCPacketReceiver>();
 	server->RegisterPacketHandler(BasicNetworkMessages::Client_State, clientPacketReceiver.get());
+	server->RegisterPacketHandler(BasicNetworkMessages::Player_Disconnected, dcPacketReceiver.get());
+	server->SetDisconnectCallback([this](int peerID) {
+		peerDisconnected = true;
+	});
+	
 	highestPacketID = 0;
 	highestAck.assign(2, 0);
 }
@@ -130,6 +149,19 @@ void GameServerWrapper::SendPacket(GamePacket* p, int player) {
 
 void GameServerWrapper::ServerDisconnect() {
 	server->Shutdown();
+}
+
+bool GameServerWrapper::HasPlayerDisconnected() {
+	if (peerDisconnected) {
+		NET_DEBUG("SERVER: PLAYER HAS DISCONNECTED.");
+		peerDisconnected = false;
+		return true;
+	}
+	if (dcPacketReceiver && dcPacketReceiver->GetReceivedDC()) { //backup
+		NET_DEBUG("SERVER: PLAYER HAS DISCONNECTED.");
+		return true;
+	}
+	return false;
 }
 
 void GameServerWrapper::Flush() {
@@ -246,6 +278,10 @@ bool NetworkSync::ReadFullPacket(ecs::Entity entity, FullPacket& p) {
 		localTransform.SetOrientation(netObj.lastFullState.orientation);
 	}
 
+	if (entity.hasAllComponents<components::Color>()) {
+		entity.getComponents<components::Color>().color = netObj.lastFullState.color;
+	}
+
 	netObj.stateHistory.emplace_back(netObj.lastFullState);
 
 	return true;
@@ -306,6 +342,10 @@ bool NetworkSync::WriteFullPacket(ecs::Entity entity, GamePacket** p) {
 	fp->fullState.orientation = localTransform.GetOrientation();
 	fp->fullState.stateID = netObj.lastFullState.stateID++;
 
+	if (entity.hasAllComponents<components::Color>()) {
+		fp->fullState.color = entity.getComponents<components::Color>().color;
+	}
+
 	*p = fp;
 	return true;
 }
@@ -350,12 +390,12 @@ NetCodeSession::NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::Physi
 		Gserver->SetCallback([this](int peerID, const ClientPacket& packet) {
 
 			if (peerID == 0) {
-				std::cout << "SERVER: Ignoring packet from host's own client (peerID=0)\n";
+				NET_DEBUG("SERVER: Ignoring packet from host's own client (peerID=0)\n");
 				return;
 			}
 
 			if (clientCharacter == nullptr) {
-				std::cout << "SERVER: clientCharacter is null - was SetPlayerCharacters called?\n";
+				NET_DEBUG("SERVER: clientCharacter is null - was SetPlayerCharacters called?\n");
 				return;
 			}
 			
@@ -401,6 +441,25 @@ void NetCodeSession::BroadcastSnapshot() {
     }
 }
 
+void NetCodeSession::BroadcastSpawn(const SpawnPacket& spawnPacket) {
+	if (!Gserver) return;
+	SpawnPacket pkt = spawnPacket;
+	for (int i = 0; i < Gserver->GetCount(); i++) {
+		Gserver->SendPacket(pkt, i);
+	}
+	Gserver->Flush();
+}
+
+void NetCodeSession::BroadcastDestroy(int networkID) {
+	if (!Gserver) return;
+	DestroyPacket pkt;
+	pkt.networkID = networkID;
+	for (int i = 0; i < Gserver->GetCount(); i++) {
+		Gserver->SendPacket(pkt, i);
+	}
+	Gserver->Flush();
+}
+
 void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 	WorldDataPacket worldPacket;
 
@@ -411,6 +470,7 @@ void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 		ecs::Entity entity(enttEntity, registry);
 
 		auto& netObj = entity.getComponents<components::NetworkObj>();
+		MeshType mt = netObj.mesh;
 		auto& transform = entity.getComponents<components::Transform>();
 		const auto& localTransform = transform.getLocal();
 
@@ -418,8 +478,7 @@ void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 		if (entity.hasAllComponents<components::Name>()) {
 			name = entity.getComponents<components::Name>().name;
 		}
-
-		worldPacket.AddEntity(netObj.networkID, name, localTransform.GetPosition(), localTransform.GetOrientation());
+		worldPacket.AddEntity(netObj.networkID, name, localTransform.GetPosition(), localTransform.GetOrientation(), netObj.mesh);
 		
 		auto& ed = worldPacket.entities[worldPacket.entityCount - 1];
 		ed.scale = localTransform.GetScale();
@@ -431,15 +490,7 @@ void NetCodeSession::SendWorldState(NCL::Scene&, int peerID) {
 			ed.color = NCL::Maths::Vector4(1,1,1,1);
 		}
 		
-		if (name.find("Sphere") != std::string::npos) {
-			ed.meshType = NetMeshType::Sphere;
-		}
-		else if (name.find("Capsule") != std::string::npos || name.find("Zeta") != std::string::npos || name.find("Theta") != std::string::npos) {
-			ed.meshType = NetMeshType::Capsule;
-		}
-		else {
-			ed.meshType = NetMeshType::Cube;
-		}
+		ed.meshType = mt;
 
 		ed.isStatic = true;
 		if (entity.hasAllComponents<JPH::BodyID>()) {
@@ -526,18 +577,20 @@ bool NetCodeSession::IsConnected() const {
 }
 
 void NetCodeSession::CloseNetworking() {
+	Gclient.ClientDisconnect();
 	if (runningServer) {
 		Gserver->ServerDisconnect();
 	}
-	Gclient.ClientDisconnect();
-
 }
-
-	
 
 void NetCodeSession::Update(float dt, InputTracker inputList) {
 	if (runningServer) {
 		Gserver->Update();
+
+		if (Gserver->HasPlayerDisconnected()) {
+			localNotifications.push_back({ "Player has disconnected.", 5.0f, ImVec4(1.0f,0.3f,0.3f,1.0f)});
+			NET_DEBUG("SERVER: Player Disconnect.");
+		}
 
 		if (clientCharacter != nullptr && hasClientInput) {
 			float moveX = static_cast<float>(static_cast<signed char>(lastClientInput.buttonstates[8])) / 127.0f;
@@ -547,14 +600,20 @@ void NetCodeSession::Update(float dt, InputTracker inputList) {
 			bool actionQ = lastClientInput.buttonstates[7] != 0;
 			clientCharacter->ApplyNetworkInput(moveX, moveZ, jump, actionF, actionQ);
 		}
-		/*snapshotTimer += dt;
-		if (snapshotTimer >= snapshotInterval) {
-			snapshotTimer -= snapshotInterval;*/
-			BroadcastSnapshot();
-		//}
+
+		BroadcastSnapshot();
+
 	}
 	Gclient.Update();
 	if (!runningServer) {
 		UpdateAsClient(dt, inputList);
 	}
+}
+
+void NetCodeSession::ReturnNotifications(std::vector<NCL::CSC8503::Notification>& notifications) {
+	if (localNotifications.empty()) {
+		return;
+	}
+	notifications.insert(std::end(notifications),std::begin(localNotifications), std::end(localNotifications));
+	localNotifications.clear();
 }

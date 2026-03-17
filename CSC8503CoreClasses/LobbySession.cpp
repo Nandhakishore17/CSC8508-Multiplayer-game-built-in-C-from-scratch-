@@ -46,7 +46,12 @@ void LobbySession::Update() {
 
 void LobbySession::SendReady(bool ready) {
 	LobbyReadyPacket pkt(ready);
-	if (client) client->SendPacket(pkt);
+	if (host && server) {
+		server->SendGlobalPacket(pkt);
+	}
+	else if (client) {
+		client->SendPacket(pkt);
+	}
 }
 
 void LobbySession::SendStart() {

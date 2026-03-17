@@ -236,9 +236,9 @@ as it is currently ignoring height. You might find tri/plane raycasting is handy
 
 const NavigationMesh::NavTri* NavigationMesh::GetTriForPosition(const Vector3& pos) const {
 	// Stricter tolerances to avoid picking triangles on the other side of walls
-	const float heightTolerance = 1.0f; // allow ~1 unit height difference
+	const float heightTolerance = 5.0f; // allow ~1 unit height difference
 	const float baryEpsilon = 1e-4f;    // barycentric tolerance
-	const float fallbackDistThreshold = 2.0f; // only use closest triangle if very close
+	const float fallbackDistThreshold = 5.0f; // only use closest triangle if very close
 
 	const NavTri* closestTri = nullptr;
 	float closestDist = FLT_MAX;

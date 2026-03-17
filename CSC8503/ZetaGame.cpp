@@ -8,6 +8,7 @@
 #include "components/lights.hpp"
 #include "components/player.hpp"
 #include "components/transform.hpp"
+#include "components/networkObj.hpp"
 
 #include "settings/InputSettings.hpp"
 #include "settings/ParticleSettings.hpp"
@@ -46,7 +47,7 @@ JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
 using namespace JPH::literals;
-
+using namespace components;
 using namespace NCL;
 using namespace CSC8503;
 
@@ -68,47 +69,89 @@ ZetaGame::ZetaGame(NCL::Scene &scene, GameTechRendererInterface &inRenderer,
   this->playerName = menuRef.GetPlayerName();
   InitialiseAssets();
 
-  if (mode == NetworkRole::Host) {
-    netcode = new NetCodeSession(scene, true, inPhysics);
-    netcode->SetPlayerCharacters(zeta.get(), theta.get());
-    netcode->SetPort(menu.GetHostPort());
-    netcode->SetupNetworking();
-  } else if (mode == NetworkRole::Client) {
-    netcode = new NetCodeSession(scene, false, inPhysics);
+    if (mode == NetworkRole::Host) {
+        netcode = new NetCodeSession(scene,true,inPhysics);
+        netcode->SetPlayerCharacters(zeta.get(), theta.get());
+        zeta->SetNetcode(netcode);
+        netcode->SetPort(menu.GetHostPort());
+        netcode->SetupNetworking();
+    }
+    else if (mode == NetworkRole::Client) {
+        netcode = new NetCodeSession(scene, false, inPhysics);
 
     netcode->SetPort(menu.GetHostPort());
     netcode->SetHostIP(menu.GetHostIP());
 
-    netcode->SetEntityCreatedCallback([this](ecs::Entity &entity,
-                                             const EntityData &data) {
-      std::string entityName(data.entityName, data.nameLength);
+        netcode->SetSpawnCallback([this, &scene](const SpawnPacket& sp) {
+            auto& registry = scene.getEcs();
+            auto view = registry.view<components::NetworkObj>();
+            for (auto enttEntity : view) {
+                auto& netObj = registry.get<components::NetworkObj>(enttEntity);
+                if (netObj.networkID == sp.networkID) {
+                    ecs::Entity entity(enttEntity, registry);
+                    if (!entity.hasAllComponents<Rendering::Mesh>()) {
+                        switch (sp.meshType) {
+                            case MeshType::Sphere:
+                                entity.addComponent<Rendering::Mesh>(sphereMesh);
+                                break;
+                            case MeshType::Capsule:
+                                entity.addComponent<Rendering::Mesh>(capsuleMesh);
+                                break;
+                            case MeshType::Theta:
+                                entity.addComponent<Rendering::Mesh>(capsuleMesh);
+                                break;
+                            case MeshType::Zeta:
+                                entity.addComponent<Rendering::Mesh>(capsuleMesh);
+                                break;
+                            case MeshType::Cube:
+                                entity.addComponent<Rendering::Mesh>(cubeMesh);
+                                break;
+                        }
+                    }
+                    break;
+                }
+            }
+        });
 
-      switch (data.meshType) {
-      case NetMeshType::Sphere:
-        entity.addComponent<Rendering::Mesh>(sphereMesh);
-        break;
-      case NetMeshType::Capsule:
-        entity.addComponent<Rendering::Mesh>(capsuleMesh);
-        break;
-      default:
-        entity.addComponent<Rendering::Mesh>(cubeMesh);
-        break;
-      }
+        netcode->SetEntityCreatedCallback([this, &scene](ecs::Entity& entity, const EntityData& data) {
+            std::string entityName(data.entityName, data.nameLength);
+
+            switch (data.meshType) {
+                case MeshType::Sphere:
+                    entity.addComponent<Rendering::Mesh>(sphereMesh);
+                    break;
+                case MeshType::Capsule:
+                    entity.addComponent<Rendering::Mesh>(capsuleMesh);
+                    break;
+                case MeshType::Theta:
+                    entity.addComponent<Rendering::Mesh>(capsuleMesh); // TODO: replace with theta's mesh
+                    break;
+                case MeshType::Zeta:
+                    entity.addComponent<Rendering::Mesh>(capsuleMesh); // TODO: replace with zeta's mesh
+                    break;
+                case MeshType::Cube:
+                    entity.addComponent<Rendering::Mesh>(cubeMesh);
+                    break;
+            }
 
       JPH::EMotionType motionType =
           data.isStatic ? JPH::EMotionType::Static : JPH::EMotionType::Dynamic;
       JPH::ObjectLayer layer = data.isStatic ? 0 : 1;
 
-      JPH::Ref<JPH::Shape> shape;
-      if (data.meshType == NetMeshType::Sphere) {
-        float radius = data.scale.x;
-        shape = new JPH::SphereShape(radius);
-      } else if (data.meshType == NetMeshType::Capsule) {
-        shape = new JPH::CapsuleShape(0.5f, 1.0f);
-      } else if (data.meshType == NetMeshType::Cube) {
-        shape = new JPH::BoxShape(JPH::Vec3(
-            data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
-      }
+            JPH::Ref<JPH::Shape> shape;
+            if (data.meshType == MeshType::Sphere) {
+                float radius = data.scale.x;
+                shape = new JPH::SphereShape(radius);
+            }
+            else if (data.meshType == MeshType::Capsule || data.meshType == MeshType::Zeta || data.meshType == MeshType::Theta) {
+                shape = new JPH::CapsuleShape(0.5f, 1.0f);
+            }
+            else if (data.meshType == MeshType::Cube){
+                shape = new JPH::BoxShape(JPH::Vec3(data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
+            }
+            else {
+                shape = new JPH::BoxShape(JPH::Vec3(0.5f, 0.5f, 0.5f));
+            }
 
       JPH::Quat jRot(data.orientation.x, data.orientation.y, data.orientation.z,
                      data.orientation.w);
@@ -167,10 +210,10 @@ ZetaGame::ZetaGame(NCL::Scene &scene, GameTechRendererInterface &inRenderer,
         std::string entityName(data.entityName, data.nameLength);
 
         switch (data.meshType) {
-        case NetMeshType::Sphere:
+        case MeshType::Sphere:
           entity.addComponent<Rendering::Mesh>(sphereMesh);
           break;
-        case NetMeshType::Capsule:
+        case MeshType::Capsule:
           entity.addComponent<Rendering::Mesh>(capsuleMesh);
           break;
         default:
@@ -183,12 +226,12 @@ ZetaGame::ZetaGame(NCL::Scene &scene, GameTechRendererInterface &inRenderer,
         JPH::ObjectLayer layer = data.isStatic ? 0 : 1;
 
         JPH::Ref<JPH::Shape> shape;
-        if (data.meshType == NetMeshType::Sphere) {
+        if (data.meshType == MeshType::Sphere) {
           float radius = data.scale.x;
           shape = new JPH::SphereShape(radius);
-        } else if (data.meshType == NetMeshType::Capsule) {
+        } else if (data.meshType == MeshType::Capsule) {
           shape = new JPH::CapsuleShape(0.5f, 1.0f);
-        } else if (data.meshType == NetMeshType::Cube) {
+        } else if (data.meshType == MeshType::Cube) {
           shape = new JPH::BoxShape(JPH::Vec3(
               data.scale.x * 0.5f, data.scale.y * 0.5f, data.scale.z * 0.5f));
         } else {
@@ -237,12 +280,11 @@ ZetaGame::ZetaGame(NCL::Scene &scene, GameTechRendererInterface &inRenderer,
         }
       });
 
-      networkValid = netcode->SetupNetworking();
-      if (!networkValid) {
-        std::cout
-            << "ZetaGame: Failed to connect to server. Cannot start game.\n";
-        return;
-      }
+        networkValid = netcode->SetupNetworking();
+        if (!networkValid) {
+            NET_DEBUG("ZetaGame: Failed to connect to server. Cannot start game.\n");
+            return; 
+        }
     }
     renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
   }
@@ -330,25 +372,22 @@ void ZetaGame::InitWorld() {
   floorEntity.addComponent<JPH::BodyID>(floor->GetID());
 
   if (mode != NetworkRole::Client) {
-    zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-                                           capsuleMesh, sphereMesh,
-                                           Vector2{-12.5f, -10.0f});
-    zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
-        nextNetworkID++;
-    theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
-    theta->GetEntity().getComponents<components::NetworkObj>().networkID =
-        nextNetworkID++;
+      zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, sphereMesh, Vector2{-12.5f, -10.0f});
+      zeta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
 
-    if (characterChoice == CharacterChoice::Theta) {
+      theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
+      theta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
+      
+      if (characterChoice == CharacterChoice::Theta) {
+          activeCharacter = theta.get();
+      }
+      else {
+          activeCharacter = zeta.get();
+      }
+  }
+  else {
+      theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
       activeCharacter = theta.get();
-    } else {
-      activeCharacter = zeta.get();
-    }
-  } else {
-    theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
-    activeCharacter = theta.get();
   }
 
   // World objects
@@ -510,6 +549,7 @@ void ZetaGame::SpawnRandomObjects() {
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         1.0f});
     e.addComponent<components::NetworkObj>();
+    e.getComponents<components::NetworkObj>().mesh = MeshType::Cube;
 
     BoxShapeSettings css(Vec3(size * 0.5f, size * 0.5f, size * 0.5f));
     css.SetEmbedded();
@@ -558,6 +598,7 @@ void ZetaGame::SpawnRandomObjects() {
         RandF(settings::World::ObjectColorMin, settings::World::ObjectColorMax),
         1.0f});
     e.addComponent<components::NetworkObj>();
+    e.getComponents<components::NetworkObj>().mesh = MeshType::Sphere;
 
     JPH::Ref<JPH::Shape> shape = new SphereShape(radius);
 
@@ -605,6 +646,7 @@ void ZetaGame::SpawnGenerators() {
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
     e.addComponent<JPH::BodyID>(body->GetID());
     e.addComponent<components::NetworkObj>();
+    e.getComponents<components::NetworkObj>().mesh = MeshType::Cube;
   }
 }
 
@@ -638,6 +680,7 @@ void ZetaGame::SpawnWaterEnemies() {
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
     e.addComponent<JPH::BodyID>(body->GetID());
     e.addComponent<components::NetworkObj>();
+    e.getComponents<components::NetworkObj>().mesh = MeshType::Sphere;
   }
 }
 
@@ -672,6 +715,7 @@ void ZetaGame::SpawnRockEnemies() {
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
     e.addComponent<JPH::BodyID>(body->GetID());
     e.addComponent<components::NetworkObj>();
+    e.getComponents<components::NetworkObj>().mesh = MeshType::Sphere;
   }
 }
 
@@ -723,6 +767,7 @@ void ZetaGame::SpawnPressurePlates(vector<Vector2> spawns) {
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
     e.addComponent<JPH::BodyID>(body->GetID());
     e.addComponent<components::NetworkObj>();
+    e.getComponents<components::NetworkObj>().mesh = MeshType::Cube;
   }
 }
 
@@ -857,40 +902,65 @@ void ZetaGame::DrawHUD() {
 void ZetaGame::UpdateGame(float dt) {
   damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
 
-  HandleCharacterSwitch();
+  bool paused = menu.IsPaused();
 
-  InputTracker currentInputs = GatherInputs();
+  if (!paused) {
+      HandleCharacterSwitch();
+  }
+
+  InputTracker currentInputs = paused ? InputTracker() : GatherInputs();
 
   if (netcode) {
     netcode->Update(dt, currentInputs);
   }
 
-  if (mode != NetworkRole::Client) {
-    if (activeCharacter)
-      activeCharacter->HandleInput(dt);
-    if (zeta)
-      zeta->Update(dt);
-    if (theta) {
-      theta->Update(dt);
-      theta->CheckPressurePlates();
-    }
+  constexpr float fixedTimestep = 1.0f / 60.0f;
+  const int cCollisionSteps = 1;
+  static float accumalator = 0.0f;
 
-    constexpr float fixedTimestep = 1.0f / 60.0f;
+  switch (mode) {
+  case NetworkRole::Host:
+      if ((!paused && IsNetworkValid()) || mode == NetworkRole::None) {
+          if (activeCharacter) activeCharacter->HandleInput(dt);
+      }
 
-    const int cCollisionSteps = 1;
-    accumulator += dt;
+      if (zeta)  zeta->Update(dt);
+      if (theta) {
+          theta->Update(dt);
+          theta->CheckPressurePlates();
+      }
 
-    while (accumulator >= fixedTimestep) {
-      physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
-                     &jobSystem);
-      accumulator -= fixedTimestep;
-    }
-    NCL::Physics::SyncPhysicsToTransforms(accumulator, scene, physics, mode);
-  } else {
-    if (theta) {
-      theta->Update(dt);
-      theta->CheckPressurePlates();
-    };
+      accumalator += dt;
+
+      while (accumalator >= fixedTimestep) {
+          physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
+              &jobSystem);
+          accumalator -= fixedTimestep;
+      }
+      NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
+      break;
+  case NetworkRole::Client:
+      if (theta) { theta->Update(dt); theta->CheckPressurePlates(); };
+      break;
+  case NetworkRole::None:
+      if (!paused) {
+          if (activeCharacter) activeCharacter->HandleInput(dt);
+          if (zeta)  zeta->Update(dt);
+          if (theta) {
+              theta->Update(dt);
+              theta->CheckPressurePlates();
+          }
+
+          accumalator += dt;
+
+          while (accumalator >= fixedTimestep) {
+              physics.Update(fixedTimestep, cCollisionSteps, &tempAllocator,
+                  &jobSystem);
+              accumalator -= fixedTimestep;
+          }
+          NCL::Physics::SyncPhysicsToTransforms(accumalator, scene, physics, mode);
+      }
+      break;
   }
 
   CheckEnemyCollisions();
@@ -922,24 +992,12 @@ InputTracker ZetaGame::GatherInputs() {
   if (kb->KeyDown(KeyCodes::D))
     inputs.moveX += 1.0f;
 
-  float len = sqrtf(inputs.moveX * inputs.moveX + inputs.moveZ * inputs.moveZ);
-  if (len > 1.0f) {
-    inputs.moveX /= len;
-    inputs.moveZ /= len;
-  }
-  /*constexpr float fixedTimestep = 1.0f / 60.0f;
+    float len = sqrtf(inputs.moveX * inputs.moveX + inputs.moveZ * inputs.moveZ);
+    if (len > 1.0f) {
+        inputs.moveX /= len;
+        inputs.moveZ /= len;
+    }
 
-  const int cCollisionSteps = 1;
-  static float accumulator = 0.0f;
-  accumulator += dt;
-
-  while (accumulator >= fixedTimestep) {
-    physics.Update(dt, cCollisionSteps, &tempAllocator, &jobSystem);
-    accumulator -= fixedTimestep;
-  }
-
-  SyncPhysicsToTransforms();
-}*/
 
   // Action inputs
   inputs.jump = kb->KeyDown(KeyCodes::SPACE);
@@ -948,3 +1006,4 @@ InputTracker ZetaGame::GatherInputs() {
 
   return inputs;
 }
+
