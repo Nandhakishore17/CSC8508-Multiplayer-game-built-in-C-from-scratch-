@@ -62,7 +62,6 @@ namespace NCL::CSC8503 {
     int nextProjectileNetID = 10000;
     NetCodeSession* netcode = nullptr;
 
-
 	FMOD::Channel* zapChannel = nullptr;
 	FMOD::Channel* cableTeleportChannel = nullptr;
 	FMOD::Channel* landChannel = nullptr;

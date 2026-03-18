@@ -3,6 +3,8 @@
 #include "PlayerCharacter.h"
 #include "Mesh.h"
 
+#include "fmod.hpp"
+
 namespace NCL::CSC8503 {
 
   class ThetaCharacter : public PlayerCharacter {
@@ -33,6 +35,11 @@ namespace NCL::CSC8503 {
     bool slamKeyWasDown = false;
     bool slamActivated = false; // true only after pressing F in air
     float prevYVelocity = 0.0f;
+
+	FMOD::Channel* lockdownChannel = nullptr;
+
+	FMOD::Sound* lockdownSound = nullptr;
+	FMOD::Sound* lockdownSoundReversed = nullptr;
   };
 
 } // namespace NCL::CSC8503
