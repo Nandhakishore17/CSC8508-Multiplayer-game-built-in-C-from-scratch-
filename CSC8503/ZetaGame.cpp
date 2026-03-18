@@ -974,6 +974,8 @@ void ZetaGame::UpdateGame(float dt) {
 
   CheckEnemyCollisions();
   UpdateCamera(dt);
+
+  ScoreHUD::Update(dt);
   DrawHUD();
 }
 

@@ -1,4 +1,6 @@
 #include "MainMenu.h"
+#include "LoadingScreen.h"
+#include "ScoreHUD.h"
 #include "Window.h"
 #include "imgui.h"
 
@@ -1047,7 +1049,8 @@ void MainMenu::UpdateSelectCharacter(float dt) {
       remoteReady = false;
       currentState = GameState::WaitingRoom;
     } else {
-      currentState = GameState::Playing;
+      BeginLoading(GameState::Playing, "Entering Game...",
+                   "Prepare for adventure!");
     }
   }
   PopButtonStyle();
@@ -1405,6 +1408,17 @@ void MainMenu::ReturnToMainMenu() {
     currentState = GameState::MainMenu;
 }
 
+void MainMenu::BeginLoading(GameState targetState,
+                            const std::string& message,
+                            const std::string& tip) {
+  loadingTarget     = targetState;
+  loadingFrameCount = 0;
+  currentState      = GameState::Loading;
+
+  // Activate the LoadingScreen overlay so the main loop renders it
+  LoadingScreen::Show(message, tip);
+}
+
 void MainMenu::UpdatePauseMenu(float dt) {
   if (currentState != GameState::Paused) {
     return;
@@ -1496,6 +1510,9 @@ void MainMenu::UpdatePauseMenu(float dt) {
   ImGui::End();
   ImGui::PopStyleColor(1);
   ImGui::PopStyleVar(3);
+
+  // Show score/timer overlay in the top-right corner while paused
+  ScoreHUD::Render();
 }
 
 void MainMenu::RenderNotifications(float dt) {

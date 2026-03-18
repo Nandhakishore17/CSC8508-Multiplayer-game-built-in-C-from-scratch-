@@ -4,6 +4,7 @@ project(CSC8503 LANGUAGES CXX)
 # Source groups
 ################################################################################
 set(Header_Files
+    "LoadingScreen.h"
     "MainMenu.h"
     "TestGame.h"
     "TutorialGame.h"
@@ -23,6 +24,7 @@ set(All_Header_Files
 source_group("Headers" FILES ${All_Header_Files})
 
 set(Source_Files
+    "LoadingScreen.cpp"
     "MainMenu.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"

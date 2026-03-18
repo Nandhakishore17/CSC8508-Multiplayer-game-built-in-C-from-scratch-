@@ -21,6 +21,7 @@ namespace NCL::CSC8503 {
     TypeName,            // Enter player name
     SelectCharacter,     // Choose Zeta or Theta
     WaitingRoom,         // Both players ready up before starting
+    Loading,             // Animated loading screen before heavy init
     Paused,
     ExitGame
   };
