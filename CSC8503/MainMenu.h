@@ -43,6 +43,7 @@ namespace NCL::CSC8503 {
     void DetectInputDevice();
     void UpdateSelectCharacter(float dt);
     void UpdateWaitingRoom(float dt);
+    void UpdateLoading(float dt);
     void UpdatePauseMenu(float dt);
 
     GameState GetState() const { return currentState; }
