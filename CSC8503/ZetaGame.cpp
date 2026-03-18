@@ -1,8 +1,8 @@
 #include "ZetaGame.h"
 #include "PlayerCharacter.h"
 #include "ScoreHUD.h"
-#include "ZetaCharacter.h"
 #include "ThetaCharacter.h"
+#include "ZetaCharacter.h"
 
 #include "components/camera.hpp"
 #include "components/color.hpp"
@@ -68,6 +68,12 @@ ZetaGame::ZetaGame(NCL::Scene &scene, GameTechRendererInterface &inRenderer,
   this->mode = menuRef.GetNetworkRole(); // Initialize mode from
   this->characterChoice = menuRef.GetCharacterChoice();
   this->playerName = menuRef.GetPlayerName();
+  const char* characterName = (characterChoice == CharacterChoice::Theta)
+                                  ? "Theta"
+                                  : "Zeta";
+  ScoreHUD::Reset();
+  ScoreHUD::SetPlayerInfo(playerName, characterName);
+  ScoreHUD::BeginLevel("Adventure");
   InitialiseAssets();
 
     if (mode == NetworkRole::Host) {
@@ -904,6 +910,8 @@ void ZetaGame::DrawHUD() {
                  plate.isActivated ? Debug::GREEN : Debug::RED);
     pIdx++;
   }
+
+  ScoreHUD::Render();
 }
 
 // == Main update
@@ -976,7 +984,9 @@ void ZetaGame::UpdateGame(float dt) {
   CheckEnemyCollisions();
   UpdateCamera(dt);
 
-  ScoreHUD::Update(dt);
+  if (!paused) {
+    ScoreHUD::Update(dt);
+  }
   DrawHUD();
 }
 

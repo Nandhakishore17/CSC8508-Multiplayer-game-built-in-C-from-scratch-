@@ -6,6 +6,7 @@ project(CSC8503 LANGUAGES CXX)
 set(Header_Files
     "LoadingScreen.h"
     "MainMenu.h"
+    "ScoreHUD.h"
     "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
