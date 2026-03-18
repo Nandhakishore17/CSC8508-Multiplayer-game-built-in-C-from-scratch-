@@ -3,6 +3,9 @@
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include "Events/PuzzleEvents.h"
+
+#include "fmod.hpp"
+
 namespace systems {
 	class PressurePlateSystem {
 	public:
@@ -15,5 +18,10 @@ namespace systems {
           entt::dispatcher& dispatcher;
           JPH::BodyInterface& bodyInterface;
           JPH::PhysicsSystem& physicsSystem;
+
+		  FMOD::System* audioSystem = nullptr;
+
+		  FMOD::Channel* channel = nullptr;
+		  FMOD::Sound* pressurePlateActivateSound = nullptr;
   };
 }
