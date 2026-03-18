@@ -101,6 +101,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
   if (audioSystem) {
       audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr, &zapSound);
       audioSystem->createSound("Assets/Audio/cable_teleport.mp3", FMOD_DEFAULT, nullptr, &cableTeleportSound);
+	  audioSystem->createSound("Assets/Audio/jump.wav", FMOD_DEFAULT, nullptr, &landSound);
   }
 }
 
@@ -485,5 +486,9 @@ void ZetaCharacter::CheckProjectileCollisions() {
         }
         ecs.destroy(e);
     }
+}
+
+void ZetaCharacter::OnLand() {
+	audioSystem->playSound(landSound, nullptr, false, &landChannel);
 }
 

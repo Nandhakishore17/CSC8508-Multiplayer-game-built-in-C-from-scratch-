@@ -61,6 +61,7 @@ namespace NCL::CSC8503 {
     void ApplyMovement(float moveX, float moveZ, float speed);
     void UpdateGroundDetection();
     void PerformJump(float impulse);
+    virtual void OnLand() {}
 
     // ── Shared state ───────────────────────────────────────────────
     NCL::Scene& scene;
@@ -79,6 +80,7 @@ namespace NCL::CSC8503 {
 
     bool grounded = false;
     bool jumpKeyWasDown = false;
+	bool wasGroundedLastFrame = false;
 
     FMOD::System* audioSystem;
 
