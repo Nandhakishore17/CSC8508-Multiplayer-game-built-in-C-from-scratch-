@@ -1,25 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(FMODWrapper NONE)
 
-# Skip FMOD entirely for PS5 builds
-if(PS5)
-    message(STATUS "PS5 build detected - FMOD audio disabled")
-    
-    # Create dummy target so linking doesn't fail
-    add_library(FMOD::FMOD INTERFACE IMPORTED GLOBAL)
-    set_target_properties(FMOD::FMOD PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}"
-    )
-    
-    # Set dummy cache variables
-    set(FMOD_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE PATH "FMOD include directory (dummy for PS5)")
-    set(FMOD_LIB_FILE "" CACHE FILEPATH "FMOD library file (unused on PS5)")
-    set(FMOD_RUNTIME_LIBRARY_PATH "" CACHE FILEPATH "FMOD runtime library (unused on PS5)")
-    
-    message(STATUS "FMOD audio disabled for PS5 build")
-    return()
-endif()
-
 # Default FMOD root is this folder; can be overridden from top-level CMake if needed
 set(FMOD_ROOT "${CMAKE_CURRENT_SOURCE_DIR}" CACHE PATH "Path to FMOD root (vendor/FMOD)")
 
@@ -137,7 +118,7 @@ elseif(APPLE)
 
   _create_fmod_imported_target("${FMOD_LIB_FILE}" "${FMOD_RUNTIME_LIB}")
 
-elseif(UNIX AND NOT PS5)  # Added NOT PS5 to be safe
+elseif(UNIX)
   # Try common Linux FMOD locations
   set(_lib_candidates
     "${FMOD_ROOT}/api/linux/lib/x86_64"
@@ -176,22 +157,14 @@ elseif(UNIX AND NOT PS5)  # Added NOT PS5 to be safe
   _create_fmod_imported_target("${FMOD_LIB_FILE}" "${FMOD_RUNTIME_LIB}")
 
 else()
-  message(STATUS "Unsupported platform for vendor/FMOD - creating dummy target")
-  # Create dummy target for other platforms
-  add_library(FMOD::FMOD INTERFACE IMPORTED GLOBAL)
-  set_target_properties(FMOD::FMOD PROPERTIES
-      INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}"
-  )
-  set(FMOD_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE PATH "FMOD include directory (dummy)")
+  message(FATAL_ERROR "Unsupported platform for vendor/FMOD. Extend as needed.")
 endif()
 
 # Inform user where FMOD was found
-if(FMOD_INCLUDE_DIR AND NOT PS5)
-  message(STATUS "FMOD include dir: ${FMOD_INCLUDE_DIR}")
-  if(DEFINED FMOD_LIB_FILE)
-    message(STATUS "FMOD library file: ${FMOD_LIB_FILE}")
-  endif()
-  if(DEFINED FMOD_RUNTIME_LIBRARY_PATH AND FMOD_RUNTIME_LIBRARY_PATH)
-    message(STATUS "FMOD runtime library path: ${FMOD_RUNTIME_LIBRARY_PATH}")
-  endif()
+message(STATUS "FMOD include dir: ${FMOD_INCLUDE_DIR}")
+if(DEFINED FMOD_LIB_FILE)
+  message(STATUS "FMOD library file: ${FMOD_LIB_FILE}")
+endif()
+if(DEFINED FMOD_RUNTIME_LIBRARY_PATH AND FMOD_RUNTIME_LIBRARY_PATH)
+  message(STATUS "FMOD runtime library path: ${FMOD_RUNTIME_LIBRARY_PATH}")
 endif()

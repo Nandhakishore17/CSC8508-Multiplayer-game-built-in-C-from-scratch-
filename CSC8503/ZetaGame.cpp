@@ -118,14 +118,16 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
                 << " meshType=" << static_cast<int>(data.meshType)
                 << " networkID=" << data.networkID
                 << "\n";
+            const auto meshType = static_cast<NetMeshType>(data.meshType);
 
-            switch (data.meshType) {
+            switch (meshType) {
             case NetMeshType::Sphere:
                 entity.addComponent<Rendering::Mesh>(sphereMesh);
                 break;
             case NetMeshType::Capsule:
                 entity.addComponent<Rendering::Mesh>(capsuleMesh);
                 break;
+            case NetMeshType::Cube:
             default:
                 entity.addComponent<Rendering::Mesh>(cubeMesh);
                 break;
@@ -135,14 +137,14 @@ ZetaGame::ZetaGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
             JPH::ObjectLayer layer = data.isStatic ? 0 : 1;
 
             JPH::Ref<JPH::Shape> shape;
-            if (data.meshType == NetMeshType::Sphere) {
+            if (meshType == NetMeshType::Sphere) {
                 float radius = data.scale.x;
                 shape = new JPH::SphereShape(radius);
             }
-            else if (data.meshType == NetMeshType::Capsule) {
+            else if (meshType == NetMeshType::Capsule) {
                 shape = new JPH::CapsuleShape(0.5f, 1.0f);
             }
-            else if (data.meshType == NetMeshType::Cube) {
+            else if (meshType == NetMeshType::Cube) {
                 shape = new JPH::BoxShape(JPH::Vec3(
                     data.scale.x * 0.5f,
                     data.scale.y * 0.5f,
@@ -659,7 +661,7 @@ void ZetaGame::HandleCharacterSwitch() {
 
 #ifdef _WIN32
         XINPUT_STATE state{};
-        if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+        if (XInputGetState(0, &state) == 0) {
             if (state.Gamepad.wButtons & XINPUT_GAMEPAD_Y) {
                 switchPressed = true;
             }
@@ -797,7 +799,7 @@ InputTracker ZetaGame::GatherInputs() {
 
 #ifdef _WIN32
     XINPUT_STATE state{};
-    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+    if (XInputGetState(0, &state) == 0) {
         const SHORT lx = state.Gamepad.sThumbLX;
         const SHORT ly = state.Gamepad.sThumbLY;
         const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;

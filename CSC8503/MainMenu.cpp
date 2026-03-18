@@ -1404,6 +1404,10 @@ void MainMenu::ReturnToMainMenu() {
     currentState = GameState::MainMenu;
 }
 
+void MainMenu::RenderNotifications(float dt) {
+    
+}
+
 void MainMenu::UpdatePauseMenu(float dt) {
     if (currentState != GameState::Paused) {
         return;

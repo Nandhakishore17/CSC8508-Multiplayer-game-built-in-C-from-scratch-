@@ -136,7 +136,7 @@ void ZetaCharacter::HandleInput(float dt) {
 
 #ifdef _WIN32
     XINPUT_STATE state{};
-    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+    if (XInputGetState(0, &state) == 0) {
         const SHORT lx = state.Gamepad.sThumbLX;
         const SHORT ly = state.Gamepad.sThumbLY;
         const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
@@ -245,7 +245,9 @@ void ZetaCharacter::Update(float dt) {
       }
   }
 
-  audioSystem->update();
+  if (audioSystem) {
+      audioSystem->update();
+  }
 }
 
 // ── Rock Vulnerability ─────────────────────────────────────────────────────
