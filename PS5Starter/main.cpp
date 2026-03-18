@@ -287,6 +287,12 @@ int main() {
                 menu.UpdateWaitingRoom(dt);
             }
         }
+        else if (state == GameState::Loading) {
+            game.reset();
+            testGame.reset();
+            zetaGame.reset();
+            menu.UpdateLoading(dt);
+        }
         else if (state == GameState::Paused) {
             menu.UpdatePauseMenu(dt);
 
