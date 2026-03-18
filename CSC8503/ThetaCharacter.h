@@ -37,9 +37,11 @@ namespace NCL::CSC8503 {
     float prevYVelocity = 0.0f;
 
 	FMOD::Channel* lockdownChannel = nullptr;
+	FMOD::Channel* groundSlamChannel = nullptr;
 
 	FMOD::Sound* lockdownSound = nullptr;
 	FMOD::Sound* lockdownSoundReversed = nullptr;
+	FMOD::Sound* groundSlamSound = nullptr;
   };
 
 } // namespace NCL::CSC8503

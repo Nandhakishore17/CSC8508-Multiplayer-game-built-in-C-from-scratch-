@@ -81,6 +81,7 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   if (audioSystem) {
 	  audioSystem->createSound("Assets/Audio/lockdown.wav", FMOD_DEFAULT, nullptr, &lockdownSound);
 	  audioSystem->createSound("Assets/Audio/lockdown_reversed.wav", FMOD_DEFAULT, nullptr, &lockdownSoundReversed);
+	  audioSystem->createSound("Assets/Audio/ground_slam.wav", FMOD_DEFAULT, nullptr, &groundSlamSound);
   }
 }
 
@@ -150,6 +151,7 @@ void ThetaCharacter::HandleInput(float dt) {
   // AoE only triggers on landing if slam was activated by pressing F
   if (grounded && slamActivated) {
     slamActivated = false;
+	audioSystem->playSound(groundSlamSound, nullptr, false, &groundSlamChannel);
     PerformGroundSlam();
   }
 }
