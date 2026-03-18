@@ -1421,6 +1421,20 @@ void MainMenu::BeginLoading(GameState targetState,
   LoadingScreen::Show(message, tip);
 }
 
+void MainMenu::UpdateLoading(float dt) {
+  if (currentState != GameState::Loading) {
+    return;
+  }
+
+  LoadingScreen::Render(dt);
+
+  ++loadingFrameCount;
+  if (loadingFrameCount >= 2) {
+    LoadingScreen::Hide();
+    currentState = loadingTarget;
+  }
+}
+
 void MainMenu::UpdatePauseMenu(float dt) {
   if (currentState != GameState::Paused) {
     return;
