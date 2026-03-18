@@ -216,5 +216,6 @@ namespace NCL::CSC8503 {
 
       //Nav mesh
       std::unique_ptr<NavigationMesh> navMesh;
+      static constexpr bool SHOW_NAV_MESH_DEBUG = false;
     };
 } // namespace NCL::CSC8503

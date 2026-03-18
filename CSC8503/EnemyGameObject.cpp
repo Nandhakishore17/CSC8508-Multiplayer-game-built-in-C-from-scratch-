@@ -374,11 +374,11 @@ void EnemySystem::DamageEnemy(ecs::EntityHandle enemyHandle, float damageAmount)
     health.TakeDamage(damageAmount);
 
     // Debug output
-    ECS_INFO("Enemy took {} damage! Health: {:.1f} -> {:.1f}",
+    ECS_DEBUG("Enemy took {} damage! Health: {:.1f} -> {:.1f}",
         damageAmount, healthBefore, health.currentHealth);
 
     if (!health.isAlive) {
-        ECS_INFO("Enemy DEFEATED! Final health: {:.1f}/{:.1f}",
+        ECS_DEBUG("Enemy DEFEATED! Final health: {:.1f}/{:.1f}",
             health.currentHealth, health.maxHealth);
     }
 }

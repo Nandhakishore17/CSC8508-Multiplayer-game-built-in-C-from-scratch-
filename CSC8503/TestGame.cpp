@@ -1077,7 +1077,7 @@ void TestGame::UpdateCamera(float dt) {
 }
 
 void TestGame::DrawNavigationMesh() {
-  if (!navMesh)
+  if (!navMesh || !SHOW_NAV_MESH_DEBUG)
     return;
 
   const auto &triangles = navMesh->GetAllTris();
