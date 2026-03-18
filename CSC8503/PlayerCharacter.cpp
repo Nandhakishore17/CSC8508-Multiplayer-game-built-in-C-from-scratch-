@@ -40,10 +40,16 @@ PlayerCharacter::PlayerCharacter(NCL::Scene& scene,
 void PlayerCharacter::Update(float /*dt*/) {
   UpdateGroundDetection();
 
-  if (grounded && !wasGroundedLastFrame) {
-    OnLand();
+  if (!initialGroundCheckDone) {
+      wasGroundedLastFrame = grounded;
+      initialGroundCheckDone = true;
   }
-  wasGroundedLastFrame = grounded;
+  else {
+      if (grounded && !wasGroundedLastFrame) {
+          OnLand();
+      }
+      wasGroundedLastFrame = grounded;
+  }
 
   audioSystem->update();
 }

@@ -81,6 +81,7 @@ namespace NCL::CSC8503 {
     bool grounded = false;
     bool jumpKeyWasDown = false;
 	bool wasGroundedLastFrame = false;
+    bool initialGroundCheckDone = false;
 
     FMOD::System* audioSystem;
 
