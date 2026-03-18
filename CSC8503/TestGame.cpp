@@ -1944,11 +1944,11 @@ void TestGame::InitLevel_3() {
 	if (mode != NetworkRole::Client) {
 		zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
 			capsuleMesh, sphereMesh,
-			Vector2{ -12.5f, -10.0f });
+			Vector2{ -12.5f, 10.0f });
 		zeta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
 
 		theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface,
-			capsuleMesh, Vector2{ 12.5f, -5.0f });
+			capsuleMesh, Vector2{ -12.5f, -5.0f });
 		theta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
 
 		if (characterChoice == CharacterChoice::Theta) {
