@@ -16,7 +16,7 @@ namespace NCL::CSC8503 {
 
   // Enemy type enumeration
   enum class EnemyType {
-      Metal,   // Heavy, slow, high damage
+      Rock,   // Heavy, slow, high damage
       Water    // Fast, agile, lower damage
   };
 
@@ -33,7 +33,7 @@ namespace NCL::CSC8503 {
 
   // ECS component to store enemy AI data
   struct EnemyAI {
-    EnemyType type = EnemyType::Metal;
+    EnemyType type = EnemyType::Rock;
     EnemyTypeParams typeParams;
 
     std::vector<ecs::EntityHandle> playerHandles;
@@ -74,7 +74,7 @@ namespace NCL::CSC8503 {
                 JPH::PhysicsSystem& physics, NavigationMesh* navMesh = nullptr);
     ~EnemySystem();
 
-    // Create an enemy entity with AI - default type (Metal)
+    // Create an enemy entity with AI - default type (Rock)
     ecs::Entity SpawnEnemy(const Vector3& position,
                            const Vector3& patrolA,
                            const Vector3& patrolB,

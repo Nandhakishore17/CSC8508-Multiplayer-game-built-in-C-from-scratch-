@@ -41,7 +41,7 @@ EnemyTypeParams EnemySystem::GetTypeParams(EnemyType type) const {
     EnemyTypeParams params;
 
     switch (type) {
-    case EnemyType::Metal: {
+    case EnemyType::Rock: {
         // Heavy, slow, high damage metal enemy
         params.patrolSpeed = 4.0f;
         params.chaseSpeed = 8.0f;
@@ -76,7 +76,7 @@ ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
                                     const std::vector<ecs::EntityHandle>& playerHandles) {
 
     // return default type (Metal) for now
-    return SpawnEnemyOfType(EnemyType::Metal, position, patrolA, patrolB, playerHandles);
+    return SpawnEnemyOfType(EnemyType::Rock, position, patrolA, patrolB, playerHandles);
 }
 
 ecs::Entity EnemySystem::SpawnEnemyOfType(EnemyType type,
@@ -91,7 +91,7 @@ ecs::Entity EnemySystem::SpawnEnemyOfType(EnemyType type,
   EnemyTypeParams typeParams = GetTypeParams(type);
 
   // Create enemy entity
-  std::string enemyName = (type == EnemyType::Metal) ? "MetalEnemy_" : "WaterEnemy_";
+  std::string enemyName = (type == EnemyType::Rock) ? "RockEnemy_" : "WaterEnemy_";
   auto enemyEntity = scene.createEntity(enemyName + std::to_string(enemySerial++));
 
   // Add transform component

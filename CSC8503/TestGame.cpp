@@ -1498,7 +1498,7 @@ void TestGame::InitLevel_1() {
       {-10.0f, 1.0f, 10.0f},   // spawnPosition
       {-15.0f, 1.0f, -15.0f},  // patrolPointA
       {-5.0f, 1.0f, -5.0f},    // patrolPointB
-	  {EnemyType::Metal}       // EnemyType
+	  {EnemyType::Rock}       // EnemyType
     },
     {
       {10.0f, 1.0f, 10.0f},    // spawnPosition
@@ -1690,7 +1690,7 @@ void TestGame::InitLevel_2() {
           {10.0f, 1.0f, 10.0f},    // spawnPosition
           {5.0f, 1.0f, 5.0f},      // patrolPointA
           {15.0f, 1.0f, 15.0f},    // patrolPointB
-          {EnemyType::Metal}       // EnemyType
+          {EnemyType::Rock}       // EnemyType
         }
       };
       SpawnEnemies(level2Enemies);
@@ -1887,7 +1887,7 @@ void TestGame::InitLevel_3() {
           {15.0f, 1.0f, -15.0f},  // spawnPosition
           {20.0f, 1.0f, -20.0f},  // patrolPointA
           {10.0f, 1.0f, -10.0f},  // patrolPointB
-          {EnemyType::Metal}       // EnemyType
+          {EnemyType::Rock}       // EnemyType
         }
       };
       SpawnEnemies(level3Enemies);
