@@ -48,7 +48,7 @@ struct OGLDebugScope {
   ~OGLDebugScope();
 };
 
-constexpr uint32_t SHADOW_MAP_SIZE = 2048;
+constexpr uint32_t SHADOW_MAP_SIZE = 4096;
 constexpr float SHADOW_MAP_SIZE_F = static_cast<float>(SHADOW_MAP_SIZE);
 
 class Renderer final : public RendererBase,

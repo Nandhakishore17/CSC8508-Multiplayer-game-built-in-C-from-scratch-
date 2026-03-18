@@ -34,9 +34,7 @@ void Renderer::RenderImGui() {
 
 void Renderer::Render() {
   activeScene.view<components::Transform>().each(
-      [](components::Transform &transform) {
-        transform.resetFrameFlags();
-      });
+      [](components::Transform &transform) { transform.resetFrameFlags(); });
 
   activeScene.view<components::Transform>().each(
       [](components::Transform &transform) {
@@ -186,7 +184,7 @@ Renderer::WrittenData Renderer::writeFrameData() {
     if (!shadowMaps.contains(eId)) {
       CubeMapFbo shadowMap{};
       shadowMap.cubemap.init();
-      shadowMap.cubemap.storage(1, GL_DEPTH_COMPONENT24,
+      shadowMap.cubemap.storage(1, GL_DEPTH_COMPONENT32,
                                 {SHADOW_MAP_SIZE, SHADOW_MAP_SIZE});
       shadowMap.cubemap.setParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
       shadowMap.cubemap.setParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);

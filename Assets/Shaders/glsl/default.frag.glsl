@@ -90,7 +90,7 @@ void main() {
       normalize(v2f.normal)
     );
 
-  normal = TBN * (normalSample.xyz * 2.f - 1.f);
+  normal = TBN * (normalSample.xyz);
 
   emissionAo.rgb = emissionSample.rgb * mat.emissionColour;
   emissionAo.a = occlusionSample;
