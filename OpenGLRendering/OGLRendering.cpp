@@ -341,16 +341,11 @@ Renderer::WrittenData Renderer::writeFrameData() {
     buffers.meshData.bindBase(gl::Buffer::StorageTarget::STORAGE,
                               MESH_DATA_BIND_POINT);
   }
-
   if (tempMeshDataSize > 0) {
-      OGL_DEBUG("Uploading {} bytes of temporary mesh data (skinOutputs={})",
-          tempMeshDataSize, skinOutputs.size());
       gl::Buffer stagingBuffer(tempMeshDataSize, skinOutputs.data());
       stagingBuffer.copyTo(buffers.meshData, 0, buffers.meshDataEnd,
           tempMeshDataSize);
-  }
-  else {
-      OGL_DEBUG("Skipped staging upload: tempMeshDataSize == 0");
+
   }
 
   uint32_t requiredVertexBufferSize =
