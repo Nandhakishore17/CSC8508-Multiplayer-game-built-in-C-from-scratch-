@@ -1413,7 +1413,7 @@ void MainMenu::BeginLoading(GameState targetState,
                             const std::string& tip) {
   loadingTarget     = targetState;
   loadingFrameCount = 0;
-  currentState      = GameState::Loading;
+  currentState      = targetState;
 
   // Activate the LoadingScreen overlay so the main loop renders it
   LoadingScreen::Show(message, tip);
