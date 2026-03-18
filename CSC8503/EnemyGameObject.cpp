@@ -374,11 +374,11 @@ void EnemySystem::DamageEnemy(ecs::EntityHandle enemyHandle, float damageAmount)
     health.TakeDamage(damageAmount);
 
     // Debug output
-    ECS_DEBUG("Enemy took {} damage! Health: {:.1f} -> {:.1f}",
+    NCL_DEBUG("Enemy took {} damage! Health: {:.1f} -> {:.1f}",
         damageAmount, healthBefore, health.currentHealth);
 
     if (!health.isAlive) {
-        ECS_DEBUG("Enemy DEFEATED! Final health: {:.1f}/{:.1f}",
+        NCL_DEBUG("Enemy DEFEATED! Final health: {:.1f}/{:.1f}",
             health.currentHealth, health.maxHealth);
     }
 }
@@ -558,10 +558,10 @@ void EnemySystem::PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 
             // Debug output
             if (pathFound) {
-                std::cout << "Enemy Patrol: Found path with " << ai.currentPath.size() << " waypoints" << std::endl;
+                NCL_DEBUG("Enemy Patrol: Found path with {} waypoints", ai.currentPath.size());
             }
             else {
-                std::cout << "Enemy Patrol: Failed to find path!" << std::endl;
+                NCL_DEBUG("Enemy Patrol: Failed to find path!");
             }
         }
     }
@@ -577,7 +577,7 @@ void EnemySystem::PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
         bodyInterface.SetLinearVelocity(bodyID, newVel);
 
-        std::cout << "Enemy STOPPED - No navmesh path available!" << std::endl;
+        NCL_DEBUG("Enemy STOPPED - No navmesh path available!");
     }
 }
 
@@ -628,10 +628,10 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 
         // Debug output
         if (pathFound) {
-            std::cout << "Enemy Chase: Recalculated path with " << ai.currentPath.size() << " waypoints" << std::endl;
+            NCL_DEBUG("Enemy Chase: Recalculated path with {} waypoints", ai.currentPath.size());
         }
         else {
-            std::cout << "Enemy Chase: Failed to find path to player!" << std::endl;
+            NCL_DEBUG("Enemy Chase: Failed to find path to player!");
         }
     }
 
@@ -646,7 +646,7 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
         bodyInterface.SetLinearVelocity(bodyID, newVel);
 
-        std::cout << "Enemy STOPPED - No navmesh path to player!" << std::endl;
+        NCL_DEBUG("Enemy STOPPED - No navmesh path to player!");
     }
 }
 
@@ -677,16 +677,12 @@ void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
     std::vector<Vector3>& outPath) {
     if (!navigationMesh) {
-       // std::cout << "FindPath: No navigation mesh!" << std::endl;
         return false;
     }
 
     NavigationPath navPath;
     bool foundPath = navigationMesh->FindPath(start, end, navPath);
 
-    //std::cout << "FindPath from (" << start.x << "," << start.y << "," << start.z << ") to ("
-     //   << end.x << "," << end.y << "," << end.z << "): "
-     //   << (foundPath ? "SUCCESS" : "FAILED") << std::endl;
 
     if (foundPath) {
         // Convert NavigationPath to vector of Vector3
@@ -698,7 +694,6 @@ bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
 
         std::reverse(outPath.begin(), outPath.end());
 
-        //std::cout << "Path has " << outPath.size() << " waypoints" << std::endl;
         return !outPath.empty();
     }
 
@@ -724,7 +719,6 @@ void EnemySystem::FollowPath(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         // Reached end of path
         ai.currentPath.clear();
         ai.currentPathIndex = 0;
-        //std::cout << "Enemy reached end of path!" << std::endl;
         return;
     }
 
@@ -735,8 +729,7 @@ void EnemySystem::FollowPath(ecs::EntityHandle enemyHandle, EnemyAI& ai,
     // Check if we've reached this waypoint
     if (distanceToWaypoint < 1.0f) {
         ai.currentPathIndex++;
-        //std::cout << "Enemy reached waypoint " << ai.currentPathIndex << "/" << ai.currentPath.size() << std::endl;
-        return; // Wait for next frame to start moving to next waypoint
+         return; // Wait for next frame to start moving to next waypoint
     }
 
     // Move towards waypoint
