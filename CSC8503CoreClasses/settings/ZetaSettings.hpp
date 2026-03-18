@@ -26,6 +26,7 @@ namespace settings {
     constexpr float ProjectileLifetime = 3.0f;
     constexpr float ProjectileRadius   = 0.2f;
     inline const NCL::Maths::Vector4 ProjectileColor{0.3f, 0.9f, 1.0f, 1.0f};
+    constexpr float ProjectileDamage = 80.0f;
 
     // Health / Rock vulnerability
     constexpr float MaxHealth        = 100.0f;

@@ -455,7 +455,7 @@ void ZetaCharacter::CheckProjectileCollisions() {
                     }
                     else if (ecs.all_of<EnemyAI, EnemyHealth>(e)) {
                         if (enemySystem) {
-                            enemySystem->DamageEnemy(ecs::EntityHandle(e), 25.0f);
+                            enemySystem->DamageEnemy(ecs::EntityHandle(e), settings::Zeta::ProjectileDamage);
                         }
                     }
                     // Check if it's Chargeable (Theta)
