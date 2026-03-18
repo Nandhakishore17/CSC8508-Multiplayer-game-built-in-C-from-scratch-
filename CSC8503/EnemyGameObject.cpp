@@ -317,6 +317,8 @@ void EnemySystem::UpdateEnemies(float dt) {
     auto& ecs = scene.getEcs();
     auto view = ecs.view<EnemyAI>();
 
+    std::vector<ecs::EntityHandle> enemiesToDestroy;
+
     for (auto entity : view) {
         auto& ai = view.get<EnemyAI>(entity);
 
@@ -327,8 +329,9 @@ void EnemySystem::UpdateEnemies(float dt) {
 
         auto& health = ecs.get<EnemyHealth>(entity);
 
-        // Only update alive enemies
+        // Check if enemy died
         if (!health.isAlive) {
+            enemiesToDestroy.push_back(ecs::EntityHandle(entity));
             continue;
         }
 
@@ -338,7 +341,26 @@ void EnemySystem::UpdateEnemies(float dt) {
         // Draw debug info for this enemy
         DrawDebugInfo(ecs::EntityHandle(entity), ai);
     }
-}
+
+    // Destroy all dead enemies
+    for (const auto& enemyHandle : enemiesToDestroy) {
+        if (ecs.valid(enemyHandle)) {
+            // Clean up the state machine
+            if (ecs.all_of<EnemyAI>(enemyHandle)) {
+                auto& ai = ecs.get<EnemyAI>(enemyHandle);
+                if (ai.stateMachine) {
+                    delete ai.stateMachine;
+                    ai.stateMachine = nullptr;
+                }
+            }
+
+            // Destroy the entity
+            ecs.destroy(enemyHandle);
+            ECS_INFO("Enemy entity destroyed");
+        }
+    }
+};
+
 
 void EnemySystem::DamageEnemy(ecs::EntityHandle enemyHandle, float damageAmount) {
     auto& ecs = scene.getEcs();
