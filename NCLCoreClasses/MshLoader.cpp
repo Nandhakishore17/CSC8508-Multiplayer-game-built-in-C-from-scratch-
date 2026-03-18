@@ -13,8 +13,8 @@ using namespace NCL;
 using namespace Rendering;
 using namespace Maths;
 
-bool MshLoader::LoadMesh(const std::string& filename,
-                         MeshData& destinationMesh) {
+bool MshLoader::LoadMesh(const std::string &filename,
+                         MeshData &destinationMesh) {
   std::filesystem::path path = Assets::MESHDIR + filename;
 
   if (!std::filesystem::exists(path)) {
@@ -151,11 +151,12 @@ bool MshLoader::LoadMesh(const std::string& filename,
   NCL_ASSERT(skinIndices.empty() || skinIndices.size() == positions.size(),
              "Mesh has skin indices but does not match position count.")
 
-  std::vector<MeshData::SkinnedVertex> vertices{};
+  std::vector<MeshData::Vertex> vertices{};
+  std::vector<MeshData::Skin> skinData{};
   vertices.resize(positions.size());
 
   for (size_t i = 0; i < positions.size(); ++i) {
-    MeshData::SkinnedVertex& v = vertices[i];
+    MeshData::Vertex &v = vertices[i];
 
     v.position = positions[i];
     v.colour = colours.empty() ? Vector4{1.f, 1.f, 1.f, 1.f} : colours[i];
@@ -168,48 +169,31 @@ bool MshLoader::LoadMesh(const std::string& filename,
       v.u = texCoords[i].x;
       v.v = texCoords[i].y;
     }
-    v.skinWeight =
-        skinWeights.empty() ? Vector4{0.f, 0.f, 0.f, 0.f} : skinWeights[i];
-    v.skinIndex =
-        skinIndices.empty() ? Vector4i{~0, ~0, ~0, ~0} : skinIndices[i];
+  }
+  if (!skinWeights.empty()) {
+    skinData.resize(positions.size());
+    for (size_t i = 0; i < positions.size(); ++i) {
+      MeshData::Skin &s = skinData[i];
+      s.skinWeight = skinWeights[i];
+      s.skinIndex = skinIndices[i];
+    }
   }
 
-  std::vector<MeshData::Bounds> subMeshBounds{};
-  subMeshBounds.reserve(destinationMesh.GetSubMeshes().size());
-  for (const auto& subMesh : destinationMesh.GetSubMeshes()) {
-    MeshData::Bounds b{
-        .min = Vector3{std::numeric_limits<float>::max(),
-                       std::numeric_limits<float>::max(),
-                       std::numeric_limits<float>::max()},
-        .max = Vector3{std::numeric_limits<float>::lowest(),
-                       std::numeric_limits<float>::lowest(),
-                       std::numeric_limits<float>::lowest()},
-    };
+  for (auto &subMesh : destinationMesh.GetSubMeshes()) {
     for (int i = subMesh.start; i < subMesh.start + subMesh.count; ++i) {
       auto index = destinationMesh.GetIndexData()[i];
-      const MeshData::SkinnedVertex& v = vertices[index];
-      if (v.position.x < b.min.x) {
-        b.min.x = v.position.x;
-      } else if (v.position.x > b.max.x) {
-        b.max.x = v.position.x;
-      }
-      if (v.position.y < b.min.y) {
-        b.min.y = v.position.y;
-      } else if (v.position.y > b.max.y) {
-        b.max.y = v.position.y;
-      }
-      if (v.position.z < b.min.z) {
-        b.min.z = v.position.z;
-      } else if (v.position.z > b.max.z) {
-        b.max.z = v.position.z;
-      }
+      const MeshData::Vertex &v = vertices[index];
+      subMesh.minBounds.x = std::min(subMesh.minBounds.x, v.position.x);
+      subMesh.minBounds.y = std::min(subMesh.minBounds.y, v.position.y);
+      subMesh.minBounds.z = std::min(subMesh.minBounds.z, v.position.z);
+      subMesh.maxBounds.x = std::max(subMesh.maxBounds.x, v.position.x);
+      subMesh.maxBounds.y = std::max(subMesh.maxBounds.y, v.position.y);
+      subMesh.maxBounds.z = std::max(subMesh.maxBounds.z, v.position.z);
     }
-    subMeshBounds.emplace_back(b);
   }
 
   destinationMesh.SetVertices(std::move(vertices));
-
-  destinationMesh.SetSubMeshBounds(subMeshBounds);
+  destinationMesh.SetSkinData(std::move(skinData));
 
   if (!destinationMesh.GetBindPose().empty() &&
       destinationMesh.GetInverseBindPose().empty()) {
@@ -221,7 +205,7 @@ bool MshLoader::LoadMesh(const std::string& filename,
   return true;
 }
 
-void MshLoader::ReadRigPose(std::ifstream& file, vector<Matrix4>& into) {
+void MshLoader::ReadRigPose(std::ifstream &file, vector<Matrix4> &into) {
   int matCount = 0;
   file >> matCount;
 
@@ -238,8 +222,8 @@ void MshLoader::ReadRigPose(std::ifstream& file, vector<Matrix4>& into) {
   }
 }
 
-void MshLoader::ReadJointParents(std::ifstream& file,
-                                 std::vector<int>& parentIDs) {
+void MshLoader::ReadJointParents(std::ifstream &file,
+                                 std::vector<int> &parentIDs) {
   int jointCount = 0;
   file >> jointCount;
 
@@ -250,8 +234,8 @@ void MshLoader::ReadJointParents(std::ifstream& file,
   }
 }
 
-void MshLoader::ReadJointNames(std::ifstream& file,
-                               std::vector<std::string>& jointNames) {
+void MshLoader::ReadJointNames(std::ifstream &file,
+                               std::vector<std::string> &jointNames) {
   int jointCount = 0;
   file >> jointCount;
   std::string jointName;
@@ -264,8 +248,8 @@ void MshLoader::ReadJointNames(std::ifstream& file,
   }
 }
 
-void MshLoader::ReadSubMeshes(std::ifstream& file, int count,
-                              std::vector<SubMesh>& subMeshes) {
+void MshLoader::ReadSubMeshes(std::ifstream &file, int count,
+                              std::vector<SubMesh> &subMeshes) {
   for (int i = 0; i < count; ++i) {
     SubMesh m;
     file >> m.start;
@@ -274,8 +258,8 @@ void MshLoader::ReadSubMeshes(std::ifstream& file, int count,
   }
 }
 
-void MshLoader::ReadSubMeshNames(std::ifstream& file, int count,
-                                 std::vector<std::string>& subMeshNames) {
+void MshLoader::ReadSubMeshNames(std::ifstream &file, int count,
+                                 std::vector<std::string> &subMeshNames) {
   std::string scrap;
   std::getline(file, scrap);
 
@@ -286,7 +270,7 @@ void MshLoader::ReadSubMeshNames(std::ifstream& file, int count,
   }
 }
 
-void* MshLoader::ReadVertexData(GeometryChunkData dataType,
+void *MshLoader::ReadVertexData(GeometryChunkData dataType,
                                 GeometryChunkTypes chunkType, int numVertices) {
   int numElements = 3;
 
@@ -305,12 +289,12 @@ void* MshLoader::ReadVertexData(GeometryChunkData dataType,
     bytesPerElement = 1;
   }
 
-  char* data = new char[numElements * bytesPerElement];
+  char *data = new char[numElements * bytesPerElement];
 
   return data;
 }
 
-void MshLoader::ReadTextInts(std::ifstream& file, vector<Vector2i>& element,
+void MshLoader::ReadTextInts(std::ifstream &file, vector<Vector2i> &element,
                              int numVertices) {
   for (int i = 0; i < numVertices; ++i) {
     Vector2i temp;
@@ -320,8 +304,8 @@ void MshLoader::ReadTextInts(std::ifstream& file, vector<Vector2i>& element,
   }
 }
 
-void MshLoader::ReadTeReadTextIntsxtFloats(std::ifstream& file,
-                                           vector<Vector3i>& element,
+void MshLoader::ReadTeReadTextIntsxtFloats(std::ifstream &file,
+                                           vector<Vector3i> &element,
                                            int numVertices) {
   for (int i = 0; i < numVertices; ++i) {
     Vector3i temp;
@@ -332,7 +316,7 @@ void MshLoader::ReadTeReadTextIntsxtFloats(std::ifstream& file,
   }
 }
 
-void MshLoader::ReadTextInts(std::ifstream& file, vector<Vector4i>& element,
+void MshLoader::ReadTextInts(std::ifstream &file, vector<Vector4i> &element,
                              int numVertices) {
   for (int i = 0; i < numVertices; ++i) {
     Vector4i temp;
@@ -344,7 +328,7 @@ void MshLoader::ReadTextInts(std::ifstream& file, vector<Vector4i>& element,
   }
 }
 
-void MshLoader::ReadTextFloats(std::ifstream& file, vector<Vector2>& element,
+void MshLoader::ReadTextFloats(std::ifstream &file, vector<Vector2> &element,
                                int numVertices) {
   for (int i = 0; i < numVertices; ++i) {
     Vector2 temp;
@@ -354,7 +338,7 @@ void MshLoader::ReadTextFloats(std::ifstream& file, vector<Vector2>& element,
   }
 }
 
-void MshLoader::ReadTextFloats(std::ifstream& file, vector<Vector3>& element,
+void MshLoader::ReadTextFloats(std::ifstream &file, vector<Vector3> &element,
                                int numVertices) {
   for (int i = 0; i < numVertices; ++i) {
     Vector3 temp;
@@ -365,7 +349,7 @@ void MshLoader::ReadTextFloats(std::ifstream& file, vector<Vector3>& element,
   }
 }
 
-void MshLoader::ReadTextFloats(std::ifstream& file, vector<Vector4>& element,
+void MshLoader::ReadTextFloats(std::ifstream &file, vector<Vector4> &element,
                                int numVertices) {
   for (int i = 0; i < numVertices; ++i) {
     Vector4 temp;
@@ -377,8 +361,8 @@ void MshLoader::ReadTextFloats(std::ifstream& file, vector<Vector4>& element,
   }
 }
 
-void MshLoader::ReadIntegers(std::ifstream& file,
-                             vector<unsigned int>& elements, int intCount) {
+void MshLoader::ReadIntegers(std::ifstream &file,
+                             vector<unsigned int> &elements, int intCount) {
   for (int i = 0; i < intCount; ++i) {
     unsigned int temp;
     file >> temp;
@@ -386,44 +370,44 @@ void MshLoader::ReadIntegers(std::ifstream& file,
   }
 }
 
-void MshLoader::WriteTextFloats(std::ofstream& file,
-                                const vector<Maths::Vector2>& elements) {
-  for (const auto& v : elements) {
+void MshLoader::WriteTextFloats(std::ofstream &file,
+                                const vector<Maths::Vector2> &elements) {
+  for (const auto &v : elements) {
     file << v.x << " " << v.y << "\n";
   }
 }
 
-void MshLoader::WriteTextFloats(std::ofstream& file,
-                                const vector<Maths::Vector3>& elements) {
-  for (const auto& v : elements) {
+void MshLoader::WriteTextFloats(std::ofstream &file,
+                                const vector<Maths::Vector3> &elements) {
+  for (const auto &v : elements) {
     file << v.x << " " << v.y << " " << v.z << "\n";
   }
 }
 
-void MshLoader::WriteTextFloats(std::ofstream& file,
-                                const vector<Maths::Vector4>& elements) {
-  for (const auto& v : elements) {
+void MshLoader::WriteTextFloats(std::ofstream &file,
+                                const vector<Maths::Vector4> &elements) {
+  for (const auto &v : elements) {
     file << v.x << " " << v.y << " " << v.z << " " << v.w << "\n";
   }
 }
 
-void MshLoader::WriteIntegers(std::ofstream& file,
-                              const vector<unsigned int>& elements) {
-  for (const auto& i : elements) {
+void MshLoader::WriteIntegers(std::ofstream &file,
+                              const vector<unsigned int> &elements) {
+  for (const auto &i : elements) {
     file << i << "\n";
   }
 }
 
-void MshLoader::WriteIntegers(std::ofstream& file,
-                              const vector<Maths::Vector4i>& elements) {
-  for (const auto& v : elements) {
+void MshLoader::WriteIntegers(std::ofstream &file,
+                              const vector<Maths::Vector4i> &elements) {
+  for (const auto &v : elements) {
     file << v.x << " " << v.y << " " << v.z << " " << v.w << "\n";
   }
 }
 
-void MshLoader::WriteMatrices(std::ofstream& file,
-                              const vector<Matrix4>& elements) {
-  for (const auto& m : elements) {
+void MshLoader::WriteMatrices(std::ofstream &file,
+                              const vector<Matrix4> &elements) {
+  for (const auto &m : elements) {
     for (int i = 0; i < 4; ++i) {
       for (int j = 0; j < 4; ++j) {
         file << m.array[i][j] << " ";
@@ -433,9 +417,9 @@ void MshLoader::WriteMatrices(std::ofstream& file,
   }
 }
 
-void MshLoader::WriteSubMeshes(std::ofstream& file,
-                               const vector<struct SubMesh>& elements) {
-  for (const auto& m : elements) {
+void MshLoader::WriteSubMeshes(std::ofstream &file,
+                               const vector<struct SubMesh> &elements) {
+  for (const auto &m : elements) {
     file << m.start << " " << m.count << "\n";
   }
 }

@@ -10,7 +10,7 @@ struct InstanceData {
   vec2 padding;
 };
 
-layout(std430, binding = 0) readonly buffer InstanceDataBuffer {
+layout(std430, binding = INSTANCE_BIND_POINT) readonly buffer InstanceDataBuffer {
   InstanceData instances[];
 };
 
@@ -23,7 +23,7 @@ struct MeshData {
   uint firstVertex;
 };
 
-layout(std430, binding = 1) readonly buffer MeshDataBuffer {
+layout(std430, binding = MESH_DATA_BIND_POINT) readonly buffer MeshDataBuffer {
   MeshData meshData[];
 };
 
@@ -35,16 +35,27 @@ struct DrawElementsIndirectCommand {
   uint baseInstance;
 };
 
-layout(std430, binding = 2) buffer IndirectDrawBuffer {
+layout(std430, binding = INDIRECT_DRAW_BIND_POINT) buffer IndirectDrawBuffer {
   DrawElementsIndirectCommand drawCommands[];
 };
 
-layout(local_size_x = 1, local_size_y = 1) in;
+layout(local_size_x = 10, local_size_y = 64) in;
+
+layout(location = 1) uniform uint instanceCount;
+layout(location = 2) uniform uint camCount;
 
 struct Plane {
   vec3 normal;
   float d;
 };
+
+Plane makePlane(vec3 normal, float d) {
+  float length = length(normal);
+  Plane plane;
+  plane.normal = normal / length;
+  plane.d = d / length;
+  return plane;
+}
 
 struct Frustum {
   /// Right, left, top, bottom, far, near
@@ -63,12 +74,12 @@ Frustum getFrustum(in mat4 viewProj) {
   float zd = viewProj[3][2];
 
   Frustum frustum;
-  frustum.planes[0] = Plane(normalize(w - x), d - xd);
-  frustum.planes[1] = Plane(normalize(w + x), d + xd);
-  frustum.planes[2] = Plane(normalize(w - y), d - yd);
-  frustum.planes[3] = Plane(normalize(w + y), d + yd);
-  frustum.planes[4] = Plane(normalize(w - z), d - zd);
-  frustum.planes[5] = Plane(normalize(w + z), d + zd);
+  frustum.planes[0] = makePlane(w - x, d - xd);
+  frustum.planes[1] = makePlane(w + x, d + xd);
+  frustum.planes[2] = makePlane(w - y, d - yd);
+  frustum.planes[3] = makePlane(w + y, d + yd);
+  frustum.planes[4] = makePlane(w - z, d - zd);
+  frustum.planes[5] = makePlane(w + z, d + zd);
 
   return frustum;
 }
@@ -101,33 +112,46 @@ void wipeDrawCall(uint instanceIndex) {
 }
 
 void main() {
-  uint instanceIndex = gl_GlobalInvocationID.x;
+  uint cIndex = gl_GlobalInvocationID.x;
+  uint instanceIndex = gl_GlobalInvocationID.y;
+
+  uint globalIndex = cIndex * instanceCount + instanceIndex;
+
+  if (camIndex >= camCount || instanceIndex >= instanceCount) {
+    return;
+  }
+
   InstanceData instance = instances[instanceIndex];
 
   if (instance.meshIndex == ~0u) {
+    wipeDrawCall(globalIndex);
     return;
   }
+
+  Camera cam = getCamera(cIndex);
 
   Frustum frustum = getFrustum(cam.viewProjectionMatrix);
 
   MeshData data = meshData[instance.meshIndex];
-  vec4 corners[8] = vec4[](
-      instance.modelMatrix * vec4(data.minBounds, 1.0),
-      instance.modelMatrix * vec4(data.minBounds.x, data.minBounds.y, data.maxBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.minBounds.x, data.maxBounds.y, data.minBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.minBounds.x, data.maxBounds.y, data.maxBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.maxBounds.x, data.minBounds.y, data.minBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.maxBounds.x, data.minBounds.y, data.maxBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.maxBounds.x, data.maxBounds.y, data.minBounds.z, 1.0),
-      instance.modelMatrix * vec4(data.maxBounds, 1.0));
 
-  vec4 maxExtent = max(corners[0], max(corners[1], max(corners[2], max(corners[3], max(corners[4], max(corners[5], max(corners[6], corners[7])))))));
-  float radius = length(maxExtent);
+  mat3 rotScale = mat3(instance.modelMatrix);
 
-  vec4 center = instance.modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  vec3 xCol = rotScale[0];
+  vec3 yCol = rotScale[1];
+  vec3 zCol = rotScale[2];
 
-  if (!sphereInFrustum(center.xyz, radius, frustum)) {
-    wipeDrawCall(instanceIndex);
+  vec3 scale = vec3(length(xCol), length(yCol), length(zCol));
+
+  float maxScale = max(max(scale.x, scale.y), scale.z);
+
+  vec3 modelCenter = data.minBounds + (data.maxBounds - data.minBounds) * 0.5;
+  vec3 center = (instance.modelMatrix * vec4(modelCenter, 1.0)).xyz;
+
+  vec3 maxExtent = max(abs(data.minBounds), abs(data.maxBounds));
+  float radius = length(maxExtent) * maxScale;
+
+  if (!sphereInFrustum(center, radius, frustum)) {
+    wipeDrawCall(globalIndex);
     return;
   }
 
@@ -138,5 +162,5 @@ void main() {
   cmd.baseVertex = data.firstVertex;
   cmd.baseInstance = instanceIndex;
 
-  drawCommands[instanceIndex] = cmd;
+  drawCommands[globalIndex] = cmd;
 }

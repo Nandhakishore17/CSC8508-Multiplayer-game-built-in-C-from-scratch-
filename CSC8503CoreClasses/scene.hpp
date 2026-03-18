@@ -4,10 +4,17 @@
 #include <components/name.hpp>
 #include <ecs/entity.hpp>
 
+#ifdef JPH_PLATFORM_BLUE
+#include "Jolt/Core/PlatformBlue.h" 
+#endif
+
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/Body/BodyInterface.h>
+
 namespace NCL {
   class Scene {
   public:
-    template <typename... Component> inline auto view() {
+    template <typename... Component> inline decltype(auto) view() {
       return ecs.view<Component...>();
     }
 
@@ -40,9 +47,24 @@ namespace NCL {
 
     void addGltfScene(const Rendering::LoadedGLTFScene& scene,
                       ecs::Entity parent = {});
+    
+    void enablePhysicsCleanup(JPH::BodyInterface& bi) {
+        bodyInterface = &bi;
+		ecs.on_destroy<JPH::BodyID>().connect<&Scene::onBodyDestroyed>(*this);
+    }
 
   private:
     ecs::Ecs ecs{};
     ecs::EntityHandle activeCamera;
+
+    void onBodyDestroyed(ecs::Ecs& registry, ecs::EntityHandle entity) {
+        if (bodyInterface) {
+            JPH::BodyID bodyId = registry.get<JPH::BodyID>(entity);
+            bodyInterface->RemoveBody(bodyId);
+            bodyInterface->DestroyBody(bodyId);
+        }
+    }
+
+	JPH::BodyInterface* bodyInterface = nullptr;
   };
 } // namespace NCL

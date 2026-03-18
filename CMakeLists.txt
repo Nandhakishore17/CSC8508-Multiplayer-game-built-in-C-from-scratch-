@@ -64,7 +64,7 @@ if(MSVC)
 endif()
 
 if(PS5)
-  add_compile_definitions("_PS5")
+  add_compile_definitions("_PS5" $<$<CONFIG:Debug>:SCE_AGC_DEBUG=1>)
   include_directories(${PROJECT_NAME} PUBLIC
     "$ENV{SCE_ROOT_DIR}\\Prospero SDKs\\12.000\\target\\include\\"
     "$ENV{SCE_ROOT_DIR}\\Prospero SDKs\\12.000\\target\\include_common\\"
@@ -89,7 +89,11 @@ add_subdirectory(CSC8503CoreClasses)
 
 add_subdirectory(vendor/imgui)
 
+add_subdirectory(vendor/FMOD)
+
 add_subdirectory(Physics)
+
+add_subdirectory(Audio)
 
 if(PS5)
   add_subdirectory(PS5Core)
@@ -100,7 +104,6 @@ endif()
 add_subdirectory(CSC8503)
 
 add_subdirectory(PS5Starter)
-add_subdirectory(networktest)
 
 if(NOT PS5)
   add_subdirectory(editor)

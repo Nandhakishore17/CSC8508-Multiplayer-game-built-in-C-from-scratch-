@@ -2,39 +2,68 @@
 
 #include "StateMachine.h"
 #include <ecs/entity.hpp>
-#include <Jolt/Jolt.h>
+#include <vector>
 #include <Vector.h>
 #include <scene.hpp>
 using namespace NCL::Maths;
+#include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/PhysicsSystem.h>
 
 namespace NCL::CSC8503 {
 
+  class NavigationMesh; // Forward declaration
+
   // ECS component to store enemy AI data
   struct EnemyAI {
-    StateMachine* stateMachine = nullptr;
-    ecs::EntityHandle playerHandle;
+    std::vector<ecs::EntityHandle> playerHandles;
+    ecs::EntityHandle currentTargetPlayer;
+
+    // Patrol
     Vector3 patrolPointA;
     Vector3 patrolPointB;
     Vector3 currentTarget;
+    bool movingToA = true;
+
+    //AI parameters
     float patrolSpeed = 5.0f;
     float chaseSpeed = 10.0f;
     float chaseRange = 15.0f;
     float attackRange = 3.0f;
-    bool movingToA = true;
+
+    // line of sight
+    bool hasLineOfSight = false;
+    float lostSightTimer = 0.0f;
+    float lostSightDelay = 2.0f;
+    Vector3 lastKnownPlayerPosition;
+    
+    //pathfinding data
+    std::vector<Vector3> currentPath;
+    int currentPathIndex = 0;
+    float pathRecalculateTimer = 0.0f;
+    float pathRecalculateInterval = 0.5f;
+    
+    StateMachine* stateMachine = nullptr;
+    std::string currentStateName = "PATROL";
   };
 
   // Manager class for enemy AI system
   class EnemySystem {
   public:
-    EnemySystem(NCL::Scene& scene, JPH::BodyInterface& body_interface);
+    EnemySystem(NCL::Scene& scene, JPH::BodyInterface& body_interface,
+                JPH::PhysicsSystem& physics, NavigationMesh* navMesh = nullptr);
     ~EnemySystem();
 
     // Create an enemy entity with AI
     ecs::Entity SpawnEnemy(const Vector3& position,
                            const Vector3& patrolA,
                            const Vector3& patrolB,
-                           ecs::EntityHandle playerHandle);
+                           const std::vector<ecs::EntityHandle>& playerHandles);
+
+    ecs::Entity
+        RaycastFind(const JPH::Vec3& rayOrigin, const NCL::Maths::Vector3& dir,
+                const float rayLength = 1000.0f,
+                const ecs::EntityHandle& ignoreEntity = ecs::EntityHandle());
 
     // Update all enemies
     void UpdateEnemies(float dt);
@@ -50,11 +79,26 @@ namespace NCL::CSC8503 {
     // Helper methods
     float GetDistanceToPlayer(const ecs::EntityHandle& enemyHandle,
                               const EnemyAI& ai) const;
+
     bool CanSeePlayer(const ecs::EntityHandle& enemyHandle,
                       const EnemyAI& ai) const;
 
+    ecs::EntityHandle FindClosestVisiblePlayer(const ecs::EntityHandle& enemyHandle,
+        const EnemyAI& ai) const;
+
+    // Pathfinding functions
+    bool FindPath(const Vector3& start, const Vector3& end,
+        std::vector<Vector3>& outPath);
+    void FollowPath(ecs::EntityHandle enemyHandle, EnemyAI& ai, float speed,
+        float dt);
+    void DrawDebugInfo(ecs::EntityHandle enemyHandle, const EnemyAI& ai);
+
     NCL::Scene& scene;
     JPH::BodyInterface& bodyInterface;
+    JPH::PhysicsSystem& physics;
+    NavigationMesh* navigationMesh;
+
+    int enemySerial = 0;
   };
 
 } // namespace NCL::CSC8503

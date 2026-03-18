@@ -15,6 +15,68 @@
       }
     },
     {
+      "name": "windows-msvc",
+      "inherits": "windows",
+      "hidden": true,
+      "displayName": "Windows-only configuration",
+      "description": "This build is only available on Windows",
+      "generator": "Ninja Multi-Config",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "cmake/toolchain/windows/Windows.MSVC.toolchain.cmake",
+        "CMAKE_VS_VERSION_PRERELEASE": "ON",
+        "VS_EXPERIMENTAL_MODULE": "OFF",
+        "VS_USE_SPECTRE_MITIGATION_ATLMFC_RUNTIME": "OFF",
+        "VS_USE_SPECTRE_MITIGATION_RUNTIME": "OFF"
+      }
+    },
+    {
+      "name": "windows-clang",
+      "inherits": "windows",
+      "hidden": true,
+      "displayName": "Windows-only configuration",
+      "description": "This build is only available on Windows",
+      "generator": "Ninja Multi-Config",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "cmake/toolchain/windows/Windows.Clang.toolchain.cmake",
+        "CMAKE_VS_VERSION_RANGE": "[16.0,18.0)",
+        "CMAKE_VS_VERSION_PRERELEASE": "ON"
+      }
+    },
+    {
+      "name": "windows-msvc-x64",
+      "inherits": "windows-msvc",
+      "displayName": "Configure for 'windows-msvc-x64'",
+      "binaryDir": "${sourceDir}/__output/${presetName}",
+      "cacheVariables": {
+        "CMAKE_SYSTEM_PROCESSOR": "AMD64"
+      }
+    },
+    {
+      "name": "windows-msvc-x86",
+      "inherits": "windows-msvc",
+      "displayName": "Configure for 'windows-msvc-x86'",
+      "binaryDir": "${sourceDir}/__output/${presetName}",
+      "cacheVariables": {
+        "CMAKE_SYSTEM_PROCESSOR": "X86"
+      }
+    },
+    {
+      "name": "windows-msvc-host",
+      "inherits": "windows-msvc",
+      "displayName": "Configure for 'windows-msvc-host'",
+      "binaryDir": "${sourceDir}/__output/${presetName}"
+    },
+    {
+      "name": "windows-clang-x64",
+      "inherits": "windows-clang",
+      "displayName": "Configure for 'windows-clang-x64'",
+      "binaryDir": "${sourceDir}/__output/${presetName}",
+      "cacheVariables": {
+        "CMAKE_SYSTEM_PROCESSOR": "AMD64",
+        "CLANG_TIDY_CHECKS": "bugprone*,-bugprone-easily-swappable-parameters"
+      }
+    },
+    {
       "name": "windows-vs",
       "inherits": "windows",
       "hidden": true,
@@ -42,7 +104,8 @@
       "hidden": true,
       "generator": "Ninja Multi-Config",
       "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "cmake/toolchain/clang.toolchain.cmake"
+        "CMAKE_TOOLCHAIN_FILE": "cmake/toolchain/clang.toolchain.cmake",
+        "CLANG_TIDY_CHECKS": "clang-analyzer-*,cppcoreguidelines-*,bugprone-*,-bugprone-easily-swappable-parameters,-cppcoreguidelines-pro-type-union-access,-cppcoreguidelines-avoid-magic-numbers,-cppcoreguidelines-pro-bounds-constant-array-index,-cppcoreguidelines-pro-bounds-pointer-arithmetic,-cppcoreguidelines-pro-type-reinterpret-cast,-cppcoreguidelines-pro-bounds-array-to-pointer-decay"
       }
     },
     {
@@ -54,13 +117,14 @@
       }
     },
     {
-      "name": "ps5",
+      "name": "Prospero",
       "displayName": "PS5",
       "generator": "Visual Studio 17 2022",
       "binaryDir": "${sourceDir}/__output/${presetName}",
       "cacheVariables": {
         "CMAKE_GENERATOR_PLATFORM" : "Prospero",
         "CMAKE_TOOLCHAIN_FILE": "$env{SCE_ROOT_DIR}/Prospero/Tools/CMake/PS5.cmake",
+        "CMAKE_EXECUTABLE_SUFFIX": ".elf",
         "DEBUG_ASSET_ROOT": {
           "type": "STRING",
           "value": "/app0/Assets/"
@@ -74,6 +138,22 @@
   ],
   "buildPresets": [
     {
+      "name": "windows-msvc-x64",
+      "configurePreset": "windows-msvc-x64"
+    },
+    {
+      "name": "windows-msvc-x86",
+      "configurePreset": "windows-msvc-x86"
+    },
+    {
+      "name": "windows-msvc-host",
+      "configurePreset": "windows-msvc-host"
+    },
+    {
+      "name": "windows-clang-x64",
+      "configurePreset": "windows-clang-x64"
+    },
+    {
       "name": "clang-x64",
       "configurePreset": "clang-x64",
       "configuration": "Debug"
@@ -84,7 +164,7 @@
     },
     {
       "name": "ps5",
-      "configurePreset": "ps5"
+      "configurePreset": "Prospero"
     }
   ]
 }

@@ -4,49 +4,26 @@ project(CSC8503CoreClasses LANGUAGES CXX)
 # Source groups
 ################################################################################
 
-set(Collision_Detection_Headers
- "AABBVolume.h"
- "CapsuleVolume.h"
- "CollisionDetection.h"
- "CollisionVolume.h"
- "OBBVolume.h"
- "SphereVolume.h"
-)
-source_group("Collision Detection\\Headers" FILES ${Collision_Detection_Headers})
-set(Collision_Detection_Sources
- "CapsuleVolume.cpp"
- "CollisionDetection.cpp"
-)
-source_group("Collision Detection\\Sources" FILES ${Collision_Detection_Sources})
-
 set(Physics_Headers
- "Constraint.h"
- "OrientationConstraint.h"
- "PhysicsObject.h"
- "PhysicsSystem.h"
- "PositionConstraint.h"
  "Ray.h"
  "State.h"
 )
 source_group("Physics\\Headers" FILES ${Physics_Headers})
-set(Physics_Sources
- "OrientationConstraint.cpp"
- "PhysicsObject.cpp"
- "PhysicsSystem.cpp"
- "PositionConstraint.cpp"
-)
-source_group("Physics\\Sources" FILES ${Physics_Sources})
 
 set(Networking_Headers
  "GameClient.h"
  "GameServer.h"
  "NetworkBase.h"
+ "NetworkSync.h"
+ "LobbySession.h"
 )
 source_group("Networking\\Headers" FILES ${Networking_Headers})
 set(Networking_Sources
  "GameClient.cpp"
  "GameServer.cpp"
  "NetworkBase.cpp"
+ "NetworkSync.cpp"
+ "LobbySession.cpp"
 )
 source_group("Networking\\Sources" FILES ${Networking_Sources})
 
@@ -102,19 +79,14 @@ source_group("AI\\Pathfinding\\Sources" FILES ${AI_Pathfinding_Sources})
 
 set(Header_Files
  "Debug.h"
- "GameObject.h"
- "GameWorld.h"
- "RenderObject.h"
  "Transform.h"
  "scene.hpp"
+ "Notification.h"
 )
 source_group("Headers" FILES ${Header_Files})
 
 set(Source_Files
  "Debug.cpp"
- "GameObject.cpp"
- "GameWorld.cpp"
- "RenderObject.cpp"
  "Transform.cpp"
  "components/transform.cpp"
  "scene.cpp"
@@ -153,9 +125,9 @@ target_sources(${PROJECT_NAME}
   FILE_SET HEADERS
   PRIVATE
   ${ALL_SOURCES}
-)
+ "settings/DoorSettings.h")
 add_subdirectory(enet)
-target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt enet::enet gltf::loader)
+target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt enet::enet gltf::loader FMOD::FMOD)
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
 

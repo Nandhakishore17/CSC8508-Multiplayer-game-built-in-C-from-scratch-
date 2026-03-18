@@ -8,48 +8,33 @@ https://research.ncl.ac.uk/game/
 */
 #pragma once
 
-using std::string;
-using std::vector;
-using std::map;
+#include "Vector.h"
 
 namespace NCL {
-	namespace Rendering {
-		class Texture;
-	}
-	class MeshMaterialEntry {
-		friend class MeshMaterial;
-	public:
-		bool GetEntry(const string& name, const string** output) const {
-			auto i = entries.find(name);
-			if (i == entries.end()) {
-				return false;
-			}
-			*output = &i->second.first;
-			return true;
-		}
-		Rendering::Texture* GetEntry(const string& name) const {
-			auto i = entries.find(name);
-			if (i == entries.end()) {
-				return nullptr;
-			}
-			return i->second.second;
-		}
-		void LoadTextures();
+namespace Rendering {
 
-	protected:
-		std::map<string, std::pair<string, Rendering::Texture*>> entries;
-	};
+struct MaterialData {
+  std::string albedoTexture;
+  std::string bumpTexture;
+  std::string occlusionTexture;
+  std::string emissionTexture;
+  std::string metallicTexture;
+  Maths::Vector4 albedoColour = Maths::Vector4(1, 1, 1, 1);
+  Maths::Vector3 emissionColour = Maths::Vector3(0, 0, 0);
+  float metallicFactor = 0.0f;
+  float roughnessFactor = 1.0f;
+  float alphaCutoff = 0.5f;
+};
 
-	class MeshMaterial	{
-		MeshMaterial(const std::string& filename);
-		~MeshMaterial() {}
-		const MeshMaterialEntry* GetMaterialForLayer(int i) const;
+class MeshMaterial {
+public:
+  MeshMaterial(const std::string &filename);
+  ~MeshMaterial() {}
 
-		void LoadTextures();
+  const std::vector<MaterialData> &getLayers() const { return layers; }
 
-	protected:
-		std::vector<MeshMaterialEntry>	materialLayers;
-		std::vector<MeshMaterialEntry*> meshLayers;
-	};
-
-}
+protected:
+  std::vector<MaterialData> layers;
+};
+} // namespace Rendering
+} // namespace NCL

@@ -6,76 +6,64 @@ using namespace NCL;
 using namespace NCL::Rendering;
 using std::ifstream;
 
-MeshMaterial::MeshMaterial(const std::string& filename) {
-	ifstream file(Assets::MESHDIR + filename);
+MeshMaterial::MeshMaterial(const std::string &filename) {
+  ifstream file(Assets::MESHDIR + filename);
 
-	string dataType;
-	file >> dataType;
+  std::string dataType;
+  file >> dataType;
 
-	if (dataType != "MeshMat") {
-		std::cout << __FUNCTION__ << " File " << filename << " is not a MeshMaterial!\n";
-		return;
-	}
-	int version;
-	file >> version;
+  if (dataType != "MeshMat") {
+    std::cout << __FUNCTION__ << " File " << filename
+              << " is not a MeshMaterial!\n";
+    return;
+  }
+  int version;
+  file >> version;
 
-	if (version != 1) {
-		std::cout << __FUNCTION__ << " File " << filename << " has incompatible version " << version << "!\n";
-		return;
-	}
+  if (version != 2) {
+    std::cout << __FUNCTION__ << " File " << filename
+              << " has incompatible version " << version << "!\n";
+    return;
+  }
 
-	int matCount;
-	int meshCount;
-	file >> matCount;
-	file >> meshCount;
+  int matCount;
+  file >> matCount;
 
-	materialLayers.resize(matCount);
+  layers.resize(matCount);
 
-	for (int i = 0; i < matCount; ++i) {
-		string name;
-		int count;
-		file >> name;
-		file >> count;
+  auto readLayer = [&]() {
+    MaterialData layer;
+    file >> layer.albedoTexture >> layer.bumpTexture >>
+        layer.occlusionTexture >> layer.emissionTexture >>
+        layer.metallicTexture;
 
-		for (int j = 0; j < count; ++j) {
-			string entryData;
-			file >> entryData;
-			string channel;
-			string file;
-			size_t split = entryData.find_first_of(':');
-			channel = entryData.substr(0, split);
-			file = entryData.substr(split + 1);
+    if (layer.albedoTexture == "-") {
+      layer.albedoTexture = "";
+    }
+    if (layer.bumpTexture == "-") {
+      layer.bumpTexture = "";
+    }
+    if (layer.occlusionTexture == "-") {
+      layer.occlusionTexture = "";
+    }
+    if (layer.emissionTexture == "-") {
+      layer.emissionTexture = "";
+    }
+    if (layer.metallicTexture == "-") {
+      layer.metallicTexture = "";
+    }
 
-			materialLayers[i].entries.insert(std::make_pair(channel, std::make_pair(file, nullptr)));
-		}
-	}
+    file >> layer.albedoColour.x >> layer.albedoColour.y >>
+        layer.albedoColour.z >> layer.albedoColour.w;
+    file >> layer.emissionColour.x >> layer.emissionColour.y >>
+        layer.emissionColour.z;
 
-	for (int i = 0; i < meshCount; ++i) {
-		int entry;
-		file >> entry;
-		meshLayers.emplace_back(&materialLayers[entry]);
-	}
-}
+    file >> layer.metallicFactor >> layer.roughnessFactor >> layer.alphaCutoff;
 
-const MeshMaterialEntry* MeshMaterial::GetMaterialForLayer(int i) const {
-	if (i < 0 || i >= meshLayers.size()) {
-		return nullptr;
-	}
-	return meshLayers[i];
-}
+    return layer;
+  };
 
-void MeshMaterial::LoadTextures() {
-	for(auto& i : meshLayers) {
-		i->LoadTextures();
-	}
-}
-
-void MeshMaterialEntry::LoadTextures() {
-	for (auto& i : entries) {
-		string filename = Assets::TEXTUREDIR + i.second.first;
-
-		//Texture* t = TextureLoader::LoadAPITexture(filename);
-
-		//i.second.second = t;
-	}
+  for (int i = 0; i < matCount; ++i) {
+    layers[i] = readLayer();
+  }
 }

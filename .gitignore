@@ -62,5 +62,10 @@ __cmake_systeminformation/
 *.ags
 
 !*.glsl
+/Physics/Jolt/Core
+
+Physics/Jolt/Core/PlatformBlue.h
+
 
 **/PlatformBlue.*
+/vendor/FMOD

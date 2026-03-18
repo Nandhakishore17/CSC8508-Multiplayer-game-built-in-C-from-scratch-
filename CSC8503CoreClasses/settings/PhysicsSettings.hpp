@@ -2,7 +2,7 @@
 
 namespace settings {
   namespace Physics {
-    constexpr float Gravity           = -25.0f;
+    constexpr float Gravity           = -20.8f;
     constexpr float LinearDamping     = 0.92f;
     constexpr float ObjectFriction    = 5.0f;
     constexpr float Restitution       = 0.4f;

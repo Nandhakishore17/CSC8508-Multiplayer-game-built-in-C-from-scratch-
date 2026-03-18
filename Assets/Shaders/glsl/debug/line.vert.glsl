@@ -10,6 +10,7 @@ layout(location = 0) out V2F {
 } v2f;
 
 void main() {
+  Camera cam = getCamera();
   gl_Position = cam.viewProjectionMatrix * vec4(position, 1.0);
 
   v2f.color = color;

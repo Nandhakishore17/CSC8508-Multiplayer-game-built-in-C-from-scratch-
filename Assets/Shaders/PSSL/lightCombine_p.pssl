@@ -1,0 +1,27 @@
+struct VS_OUTPUT {
+	float4 position: S_POSITION;
+	float2 uv : TEXCOORD0;
+	float3 viewDir : TEXCOORD1;
+};
+
+Texture2D<float4> albedoTex : register(t0);
+Texture2D<float4> diffuseTex : register(t1);
+Texture2D<float4> specularTex : register(t2);
+SamplerState sampler : register(s0);
+
+static constexpr float AMBIENT = 0.1f;
+
+[CxxSymbol("LightCombineShader::ps"), profile("ps")]
+float4 main(VS_OUTPUT input) {
+	float3 albedo = albedoTex.Sample(sampler, input.uv).rgb;
+	float3 diffuse = diffuseTex.Sample(sampler, input.uv).rgb;
+	float3 specular = specularTex.Sample(sampler, input.uv).rgb;
+
+	float4 output = float4(albedo * AMBIENT, 1.f);
+	output.rgb += albedo * diffuse;
+	output.rgb += specular;
+
+	output.rgb = pow(output.rgb, float3(1.f / 2.2f)); // Gamma correction
+
+	return output;
+}

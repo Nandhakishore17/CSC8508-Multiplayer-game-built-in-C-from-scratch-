@@ -2,6 +2,7 @@
 
 #include <string>
 #include <vector>
+#include "Notification.h"
 
 namespace NCL::CSC8503 {
 
@@ -15,7 +16,6 @@ namespace NCL::CSC8503 {
     TestLevel1,
     TestLevel2,
     TestLevel3,
-    // Start Game flow
     ModeSelect,          // Singleplayer / Multiplayer
     MultiplayerLobby,    // Create Room / Join Room
     TypeName,            // Enter player name
@@ -46,6 +46,8 @@ namespace NCL::CSC8503 {
     void UpdatePauseMenu(float dt);
 
     GameState GetState() const { return currentState; }
+    void SetRole(NetworkRole setSP) { networkRole = setSP; }
+
     bool ShouldExit() const { return currentState == GameState::ExitGame; }
     bool IsPaused() const { return currentState == GameState::Paused; }
 
@@ -64,6 +66,12 @@ namespace NCL::CSC8503 {
     /// Set remote player's ready state (called by networking layer)
     void SetRemoteReady(bool ready) { remoteReady = ready; }
 
+    /// Set the current game state (called by main loop or internally)
+    void SetState(GameState newState) { currentState = newState; }
+    void SetRemoteName(const std::string& name) { remotePlayerName = name; }
+    const std::string& GetRemoteName() const { return remotePlayerName; }
+
+
     /// Call when ESC is pressed during gameplay to toggle pause
     void TogglePause(GameState returnState);
 
@@ -72,26 +80,18 @@ namespace NCL::CSC8503 {
 
     void SetToPlay() { currentState = GameState::Playing; } //TODO replace with being able to click the button
 
-    /// Transition to the Loading screen, then automatically enter targetState.
-    /// @param targetState  The state to enter after the loading frame (e.g. Playing).
-    /// @param message      Text shown on the loading screen.
-    /// @param tip          Optional hint / tip text.
-    void BeginLoading(GameState targetState,
-                      const std::string& message = "Loading...",
-                      const std::string& tip = "");
+    void RenderNotifications(float dt);
 
-    /// The state that Loading will transition to when the loading frame completes.
-    GameState GetLoadingTarget() const { return loadingTarget; }
+    void AddNotification(Notification notification) { globalNotifications.push_back(notification); };
 
-    /// How many frames the Loading state has been active (used by main loop).
-    int  GetLoadingFrameCount() const { return loadingFrameCount; }
-    void TickLoadingFrame()           { ++loadingFrameCount; }
+    std::vector<Notification>& ReferenceGlobalNotifications() { return globalNotifications; };
 
   private:
     /// Detect local IP addresses (cached after first call)
     void RefreshLocalIPs();
 
     GameState currentState = GameState::MainMenu;
+
     /// The gameplay state to resume when un-pausing
     GameState stateBeforePause = GameState::TestMode;
 
@@ -107,9 +107,9 @@ namespace NCL::CSC8503 {
 
     // Network multiplayer data
     NetworkRole networkRole = NetworkRole::None;
-    char portBuffer[8] = "12345";
+    char portBuffer[8] = "1234";
     char ipBuffer[64] = {};
-    int hostPort = 12345;
+    int hostPort = 1234;
     std::string hostIP;
 
     // Local IP detection (cached)
@@ -121,9 +121,7 @@ namespace NCL::CSC8503 {
     bool remoteReady = false;
     std::string remotePlayerName;
 
-    // Loading screen state
-    GameState loadingTarget = GameState::Playing;
-    int       loadingFrameCount = 0;
+    std::vector<NCL::CSC8503::Notification> globalNotifications;
   };
 
 } // namespace NCL::CSC8503

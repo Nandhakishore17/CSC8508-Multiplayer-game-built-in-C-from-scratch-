@@ -1,0 +1,76 @@
+struct VS_OUTPUT {
+    float4 position : S_POSITION;
+    float4 color : COLOR;
+    float2 uv : TEXCOORD0;
+    float3 normal : NORMAL;
+    float3 tangent : TANGENT;
+    float3 bitangent : BITANGENT;
+    uint materialIndex : MATERIAL;
+};
+
+struct MaterialData {
+	float4 albedoColour;
+	float3 emissionColour;
+	uint albedo;
+	uint bump;
+	uint occlusion;
+	uint emission;
+	uint metallic;
+
+	float metallicFactor;
+	float roughnessFactor;
+	float alphaCutoff;
+	float padding;
+};
+
+RegularBuffer<sce::Agc::Core::Texture> textures : register(t0);
+RegularBuffer<MaterialData> materials : register(t1);
+
+struct DeferredOut {
+	float4 albedo;
+	float4 normal;
+	float4 emissiveAo;
+	float4 material;
+};
+
+[CxxSymbol("BasicShader::ps"), profile("ps")]
+DeferredOut main(VS_OUTPUT input) :  S_TARGET_OUTPUT
+{
+	DeferredOut output;
+
+	output.albedo = input.color;
+	output.normal = float4(input.normal, 1.0);
+	output.emissiveAo = float4(0.f, 0.f, 0.f, 1.f);
+	output.material = float4(1.f, 1.f, 0.f, 1.f);
+
+	if (input.materialIndex == ~0u) {
+		return output;
+	}
+
+	MaterialData mat = materials[input.materialIndex];
+
+	float4 albedoSample = float4(1.f);
+	float3 normalSample = float3(0.f, 0.f, 1.f);
+	float occlusionSample = 1.f;
+	float3 emissiveSample = float3(0.f, 0.f, 0.f);
+	float2 materialSample = float2(1.f, 1.f);
+
+	// TODO: Texture
+
+	output.albedo *= albedoSample * mat.albedoColour;
+
+	if (output.albedo.a < mat.alphaCutoff) {
+		discard;
+	}
+
+	float3x3 TBN = float3x3(input.tangent, input.bitangent, input.normal);
+
+	output.normal.xyz = mul(TBN, normalSample * 2.f - 1.f);
+
+	output.emissiveAo.rgb = emissiveSample * mat.emissionColour;
+	output.emissiveAo.a = occlusionSample;
+
+	output.material.rg = float2(materialSample.r * mat.metallicFactor, materialSample.g * mat.roughnessFactor);
+
+	return output;
+}

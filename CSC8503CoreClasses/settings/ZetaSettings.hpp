@@ -5,14 +5,14 @@
 namespace settings {
   namespace Zeta {
     // Movement
-    constexpr float MoveSpeed    = 18.0f;
+    constexpr float MoveSpeed    = 10.0f;
     constexpr float JumpImpulse  = 12.0f;
     constexpr float GroundY      = 1.0f;
     constexpr float Mass         = 1.0f;
     constexpr float GravityScale = 1.0f;
 
     // Double-jump
-    constexpr int   MaxJumps             = 2;
+    constexpr int   MaxJumps             = 1;
     constexpr float GroundedVelThreshold = 0.05f;
 
     // Visual

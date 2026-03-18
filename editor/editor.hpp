@@ -22,6 +22,7 @@ public:
     Depth,
     Diffuse,
     Specular,
+    Combined,
     Final
   };
 

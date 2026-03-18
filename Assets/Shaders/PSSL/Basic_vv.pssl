@@ -1,0 +1,42 @@
+#include "Buffers.psslh"
+#include "SkinnedVertex.psslh"
+
+using namespace sce::Agc::Core;
+static constexpr VertexLayout vl = VertexLayout::Create(
+    #include "SkinnedVertexLayout.psslh"
+    #include "ObjectInstanceLayout.psslh"
+);
+
+struct VS_OUTPUT {
+    float4 position : S_POSITION;
+    float4 color : COLOR;
+    float2 uv : TEXCOORD0;
+    float3 normal : NORMAL;
+    float3 tangent : TANGENT;
+    float3 bitangent : BITANGENT;
+    uint materialIndex : MATERIAL;
+};
+
+[CxxSymbol("BasicShader::gs"), profile("vs_vs"), vertexLayout(vl)]
+#pragma argument(indirect-draw)
+VS_OUTPUT main(SkinnedVertex v, InstanceData instance) {
+    VS_OUTPUT output;
+
+    Camera cam = Cameras[0];
+
+    float4 worldPosition = mul(instance.modelMatrix, float4(v.position, 1.0));
+
+    float3x3 nMat = float3x3(instance.modelMatrix);
+
+    output.position = mul(cam.viewProj, worldPosition);
+    output.color = instance.color * v.colour;
+    output.uv = float2(v.u, v.v);
+
+    output.normal = mul(nMat, v.normal);
+    output.tangent = mul(nMat, v.tangent.xyz);
+    output.bitangent = cross(output.normal, output.tangent) * v.tangent.w;
+
+    output.materialIndex = instance.materialIndex;
+
+    return output;
+}
