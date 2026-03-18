@@ -53,6 +53,12 @@ public:
   /// Whether the timer is currently running.
   static bool IsRunning();
 
+  /// Set player context shown in the top-right score format:
+  /// "<Character> <PlayerName> 3000-n".
+  static void SetPlayerInfo(const std::string& playerName,
+                            const std::string& characterName,
+                            int initialScore = 3000);
+
 private:
   struct LevelRecord {
     std::string name;
@@ -64,6 +70,9 @@ private:
   static float                   currentTime;
   static float                   glowElapsed;  // drives glow animation
   static std::string             currentLevelName;
+  static std::string             playerName;
+  static std::string             characterName;
+  static int                     initialScore;
   static std::vector<LevelRecord> history;
 };
 

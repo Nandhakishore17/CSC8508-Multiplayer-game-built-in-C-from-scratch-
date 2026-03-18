@@ -23,10 +23,12 @@
 #include <Jolt/RegisterTypes.h>
 
 namespace NCL::CSC8503 {
+  enum class GameState;
+
   class TestGame {
   public:
     TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-             JPH::PhysicsSystem& physics);
+             JPH::PhysicsSystem& physics, GameState currentState);
     ~TestGame();
 
     void UpdateGame(float dt);

@@ -1,4 +1,5 @@
 #include "TestGame.h"
+#include "MainMenu.h"
 #include "PlayerCharacter.h"
 #include "ScoreHUD.h"
 #include "ZetaCharacter.h"
@@ -118,7 +119,7 @@ void TestGame::SyncPhysicsToTransforms() {
 }
 
 TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics)
+                   PhysicsSystem& inPhysics, GameState currentState)
     : scene(scene), renderer(inRenderer), physics(inPhysics) {
   srand(static_cast<unsigned>(time(nullptr)));
   InitialiseAssets();

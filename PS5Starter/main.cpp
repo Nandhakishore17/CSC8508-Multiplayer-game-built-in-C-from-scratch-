@@ -115,6 +115,24 @@ int main() {
   std::unique_ptr<TestGame> testGame = nullptr;
   std::unique_ptr<ZetaGame> zetaGame = nullptr;
 
+  bool lastLocalReady = false;
+
+  const auto CharacterToString = [](CharacterChoice choice) -> const char* {
+    switch (choice) {
+      case CharacterChoice::Zeta:
+        return "Zeta";
+      case CharacterChoice::Theta:
+        return "Theta";
+      default:
+        return "Test";
+    }
+  };
+
+  const auto ResolvePlayerName = [&menu]() -> std::string {
+    const std::string& name = menu.GetPlayerName();
+    return name.empty() ? "Player" : name;
+  };
+
   while (window.UpdateWindow()) {
     float dt = window.GetTimer().GetTimeDeltaSeconds();
     renderer.BeginFrame();
@@ -125,71 +143,43 @@ int main() {
       break;
     }
 
-    // ESC toggles pause when in gameplay
+    // ESC behavior: open/close pause UI in gameplay, back to main menu in flow screens
     if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
-      if (state == GameState::TestMode || state == GameState::GraphicDesign ||
-          state == GameState::CharacterDesign ||
-          state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
-          state == GameState::TestLevel3) {
-        menu.TogglePause(state);
-      } else if (state == GameState::Playing) {
-        menu.TogglePause(GameState::Playing);
-      } else if (state == GameState::Paused) {
-        menu.TogglePause(GameState::Paused);
-      } else if (state == GameState::TestLevelSelect) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::ModeSelect) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::MultiplayerLobby) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::TypeName) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::SelectCharacter) {
-        menu.ReturnToMainMenu();
-      } else if (state == GameState::WaitingRoom) {
-        menu.ReturnToMainMenu();
-      }
-        switch (state) {
+      switch (state) {
         case GameState::Playing:
-            menu.TogglePause(GameState::Playing);
-            // Singleplayer: freeze timer while paused; Multiplayer: keep ticking
-            if (menu.GetGameMode() == GameMode::Singleplayer) {
-                ScoreHUD::Pause();
-            }
-            break;
-        case GameState::Paused:
-            menu.TogglePause(GameState::Paused);
-            // Resume timer when un-pausing
-            ScoreHUD::Resume();
-            break;
-        case GameState::TestLevelSelect:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::ModeSelect:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::MultiplayerLobby:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::TypeName:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::SelectCharacter:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::WaitingRoom:
-            menu.ReturnToMainMenu();
-            break;
-        case GameState::Loading:
-            LoadingScreen::Hide();
-            menu.ReturnToMainMenu();
-            break;
-        default:// TestMode, GraphicsDesign, CharacterDesign, TestLevel1, TestLevel2, testLevel3
-            menu.TogglePause(state);
-            // Test levels are singleplayer — freeze timer while paused
+          menu.TogglePause(GameState::Playing);
+          if (menu.GetGameMode() == GameMode::Singleplayer) {
             ScoreHUD::Pause();
-            break;
-        }
+          }
+          break;
+        case GameState::Paused:
+          menu.TogglePause(GameState::Paused);
+          ScoreHUD::Resume();
+          break;
+        case GameState::TestMode:
+        case GameState::GraphicDesign:
+        case GameState::CharacterDesign:
+        case GameState::TestLevel1:
+        case GameState::TestLevel2:
+        case GameState::TestLevel3:
+          menu.TogglePause(state);
+          ScoreHUD::Pause();
+          break;
+        case GameState::TestLevelSelect:
+        case GameState::ModeSelect:
+        case GameState::MultiplayerLobby:
+        case GameState::TypeName:
+        case GameState::SelectCharacter:
+        case GameState::WaitingRoom:
+          menu.ReturnToMainMenu();
+          break;
+        case GameState::Loading:
+          LoadingScreen::Hide();
+          menu.ReturnToMainMenu();
+          break;
+        default:
+          break;
+      }
     }
 
     // Background input device detection (hot-switching)
@@ -203,6 +193,7 @@ int main() {
       game.reset();
       testGame.reset();
       zetaGame.reset();
+      ScoreHUD::Reset();
       menu.Update(dt);
     } else if (state == GameState::TestLevelSelect) {
       // Show level selection UI
@@ -226,6 +217,7 @@ int main() {
       menu.UpdateSelectCharacter(dt);
     } else if (state == GameState::WaitingRoom) {
       menu.UpdateWaitingRoom(dt);
+/*
         if (!lobbySession) {
             bool isHost = (menu.GetNetworkRole() == NetworkRole::Host);
             lastLocalReady = false;
@@ -265,6 +257,7 @@ int main() {
         } else {
             menu.UpdateWaitingRoom(dt);
         }
+*/
     } else if (state == GameState::Loading) {
       // Render the animated loading overlay
       LoadingScreen::Render(dt);
@@ -286,9 +279,12 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, state);
+        ScoreHUD::SetPlayerInfo(ResolvePlayerName(),
+                                CharacterToString(menu.GetCharacterChoice()));
       }
       testGame->UpdateGame(dt);
+      ScoreHUD::Render();
     } else if (state == GameState::CharacterDesign) {
       if (!zetaGame) {
         game.reset();
@@ -304,17 +300,26 @@ int main() {
         game.reset();
         zetaGame.reset();
         testGame =
-            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics);
+            std::make_unique<TestGame>(scene, rendererInterface, *joltPhysics, state);
+        ScoreHUD::SetPlayerInfo(ResolvePlayerName(),
+                                CharacterToString(menu.GetCharacterChoice()));
       }
       testGame->UpdateGame(dt);
+      ScoreHUD::Render();
     } else {
       if (!game) {
         testGame.reset();
         zetaGame.reset();
         game = std::make_unique<TutorialGame>(scene, rendererInterface,
                                               *joltPhysics);
+        ScoreHUD::Reset();
+        ScoreHUD::BeginLevel("Start Game");
+        ScoreHUD::SetPlayerInfo(ResolvePlayerName(),
+                                CharacterToString(menu.GetCharacterChoice()));
       }
       game->UpdateGame(dt);
+      ScoreHUD::Update(dt);
+      ScoreHUD::Render();
     }
 
     renderer.Render();
