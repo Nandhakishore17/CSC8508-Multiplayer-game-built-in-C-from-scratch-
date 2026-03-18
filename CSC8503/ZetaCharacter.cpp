@@ -26,6 +26,11 @@
 
 #include "fmod.hpp"
 
+#ifdef _WIN32
+#include <Xinput.h>
+#pragma comment(lib, "Xinput.lib")
+#endif
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -110,59 +115,97 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
 // ── HandleInput ────────────────────────────────────────────────────────────
 
 void ZetaCharacter::HandleInput(float dt) {
-  if (!entity.isValid())
-    return;
+    if (!entity.isValid())
+        return;
 
-  auto input = ReadWASD();
+    const Keyboard* kb = Window::GetKeyboard();
 
-  // Jump edge detection for double-jump
-  bool jumpEdge = input.jumpPressed && !jumpKeyWasDown;
-  jumpKeyWasDown = input.jumpPressed;
+    float moveX = 0.0f;
+    float moveZ = 0.0f;
+    bool jumpDown = false;
+    bool fireDown = false;
+    bool interactDown = false;
 
-  // Fire edge detection (F key)
-  const Keyboard *kb = Window::GetKeyboard();
-  bool firePressed = false;
-  bool interactPressed = false;
-  if (kb) {
-    bool fDown = kb->KeyDown(KeyCodes::F);
-    if (fDown && !fireKeyWasDown)
-      firePressed = true;
-    fireKeyWasDown = fDown;
+    if (kb) {
+        if (kb->KeyDown(KeyCodes::W)) moveZ += 1.0f;
+        if (kb->KeyDown(KeyCodes::S)) moveZ -= 1.0f;
+        if (kb->KeyDown(KeyCodes::A)) moveX -= 1.0f;
+        if (kb->KeyDown(KeyCodes::D)) moveX += 1.0f;
 
-    bool eDown = kb->KeyDown(KeyCodes::E);
-   
-    if (eDown && !interactKeyWasDown) interactPressed = true;
-    interactKeyWasDown = eDown;
-  }
-
-  // Movement
-  ApplyMovement(input.moveX, input.moveZ, moveSpeed);
-
-  // Double jump
-  if (jumpEdge && jumpCount < maxJumps) {
-    if (jumpCount > 0) {
-      Vec3 v = bodyInterface.GetLinearVelocity(bodyID);
-      bodyInterface.SetLinearVelocity(bodyID, Vec3(v.GetX(), 0.0f, v.GetZ()));
+        jumpDown = jumpDown || kb->KeyDown(KeyCodes::SPACE);
+        fireDown = fireDown || kb->KeyDown(KeyCodes::F);
+        interactDown = interactDown || kb->KeyDown(KeyCodes::E);
     }
-    PerformJump(jumpImpulse);
 
-    jumpCount++;
-    audioSystem->playSound(jumpSound, nullptr, false, &jumpChannel);
-    if (jumpChannel) {
-        float pitch = 0.5f + (0.5f * (jumpCount));
-        jumpChannel->setPitch(pitch);
+#ifdef _WIN32
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+        const SHORT lx = state.Gamepad.sThumbLX;
+        const SHORT ly = state.Gamepad.sThumbLY;
+        const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
+
+        float padX = 0.0f;
+        float padZ = 0.0f;
+
+        if (std::abs(lx) > deadzone) {
+            padX = static_cast<float>(lx) / 32767.0f;
+        }
+        if (std::abs(ly) > deadzone) {
+            padZ = static_cast<float>(ly) / 32767.0f;
+        }
+
+        moveX += padX;
+        moveZ += padZ;
+
+        const WORD buttons = state.Gamepad.wButtons;
+        jumpDown = jumpDown || (buttons & XINPUT_GAMEPAD_A);
+        fireDown = fireDown || (buttons & XINPUT_GAMEPAD_X);
+        interactDown = interactDown || (buttons & XINPUT_GAMEPAD_B);
     }
-  }
+#endif
 
-  // Zap
-  if (firePressed) {
-    FireZap(input.moveX, input.moveZ);
-  }
+    float len = std::sqrt(moveX * moveX + moveZ * moveZ);
+    if (len > 1.0f) {
+        moveX /= len;
+        moveZ /= len;
+    }
 
-  // Cable teleport
-  if (interactPressed) {
-    CheckCableTeleport();
-  }
+    bool jumpEdge = jumpDown && !jumpKeyWasDown;
+    jumpKeyWasDown = jumpDown;
+
+    bool firePressed = fireDown && !fireKeyWasDown;
+    fireKeyWasDown = fireDown;
+
+    bool interactPressed = interactDown && !interactKeyWasDown;
+    interactKeyWasDown = interactDown;
+
+    ApplyMovement(moveX, moveZ, moveSpeed);
+
+    if (jumpEdge && jumpCount < maxJumps) {
+        if (jumpCount > 0) {
+            Vec3 v = bodyInterface.GetLinearVelocity(bodyID);
+            bodyInterface.SetLinearVelocity(bodyID, Vec3(v.GetX(), 0.0f, v.GetZ()));
+        }
+
+        PerformJump(jumpImpulse);
+
+        jumpCount++;
+        if (audioSystem && jumpSound) {
+            audioSystem->playSound(jumpSound, nullptr, false, &jumpChannel);
+            if (jumpChannel) {
+                float pitch = 0.5f + (0.5f * (jumpCount));
+                jumpChannel->setPitch(pitch);
+            }
+        }
+    }
+
+    if (firePressed) {
+        FireZap(moveX, moveZ);
+    }
+
+    if (interactPressed) {
+        CheckCableTeleport();
+    }
 }
 
 void ZetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump,

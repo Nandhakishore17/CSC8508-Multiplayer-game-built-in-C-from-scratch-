@@ -20,6 +20,11 @@
 
 #include "PhysicsSetup.h"
 
+#ifdef _WIN32
+#include <Xinput.h>
+#pragma comment(lib, "Xinput.lib")
+#endif
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -88,75 +93,124 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
 
 // ── HandleInput ────────────────────────────────────────────────────────────
 
+
+
 void ThetaCharacter::HandleInput(float dt) {
-  if (!entity.isValid())
-    return;
+    if (!entity.isValid())
+        return;
 
-  const Keyboard* kb = Window::GetKeyboard();
-  if (!kb)
-    return;
+    const Keyboard* kb = Window::GetKeyboard();
 
-  // Lockdown toggle (Q key)
-  bool lockdownKeyDown = kb->KeyDown(KeyCodes::Q);
-  if (lockdownKeyDown && !lockdownKeyWasDown) {
-    isLockedDown = !isLockedDown;
-    if (isLockedDown) {
-      bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
-      bodyInterface.SetMotionType(bodyID, EMotionType::Kinematic,
-                                  EActivation::DontActivate);
+    float moveX = 0.0f;
+    float moveZ = 0.0f;
 
-      audioSystem->playSound(lockdownSound, nullptr, false, &lockdownChannel);
-      lockdownChannel->setPitch(0.5f);
-    } else {
-      bodyInterface.SetMotionType(bodyID, EMotionType::Dynamic,
-                                  EActivation::Activate);
-	  audioSystem->playSound(lockdownSoundReversed, nullptr, false, &lockdownChannel);
+    bool jumpDown = false;
+    bool slamDown = false;
+    bool lockdownDown = false;
+
+    if (kb) {
+        if (kb->KeyDown(KeyCodes::W)) moveZ += 1.0f;
+        if (kb->KeyDown(KeyCodes::S)) moveZ -= 1.0f;
+        if (kb->KeyDown(KeyCodes::A)) moveX -= 1.0f;
+        if (kb->KeyDown(KeyCodes::D)) moveX += 1.0f;
+
+        jumpDown = jumpDown || kb->KeyDown(KeyCodes::SPACE);
+        slamDown = slamDown || kb->KeyDown(KeyCodes::F);
+        lockdownDown = lockdownDown || kb->KeyDown(KeyCodes::Q);
     }
-  }
-  lockdownKeyWasDown = lockdownKeyDown;
 
-  // If locked down, freeze and ignore input
-  if (isLockedDown) {
-    return;
-  }
+#ifdef _WIN32
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+        const SHORT lx = state.Gamepad.sThumbLX;
+        const SHORT ly = state.Gamepad.sThumbLY;
+        const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
 
-  auto input = ReadWASD();
+        float padX = 0.0f;
+        float padZ = 0.0f;
 
-  // Jump edge detection (single jump only)
-  bool jumpEdge = input.jumpPressed && !jumpKeyWasDown;
-  jumpKeyWasDown = input.jumpPressed;
+        if (std::abs(lx) > deadzone) {
+            padX = static_cast<float>(lx) / 32767.0f;
+        }
+        if (std::abs(ly) > deadzone) {
+            padZ = static_cast<float>(ly) / 32767.0f;
+        }
 
-  // Ground slam edge detection (F key)
-  bool slamKeyDown = kb->KeyDown(KeyCodes::F);
-  bool slamPressed = slamKeyDown && !slamKeyWasDown;
-  slamKeyWasDown = slamKeyDown;
+        moveX += padX;
+        moveZ += padZ;
 
-  // Store Y velocity before this frame's changes for slam landing detection
-  prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
+        const WORD buttons = state.Gamepad.wButtons;
+        jumpDown = jumpDown || (buttons & XINPUT_GAMEPAD_A);
+        slamDown = slamDown || (buttons & XINPUT_GAMEPAD_X);
+        lockdownDown = lockdownDown || (buttons & XINPUT_GAMEPAD_B);
+    }
+#endif
 
-  // Movement
-  ApplyMovement(input.moveX, input.moveZ, moveSpeed);
+    bool lockdownEdge = lockdownDown && !lockdownKeyWasDown;
+    lockdownKeyWasDown = lockdownDown;
 
-  // Single jump
-  if (jumpEdge && grounded) {
-    PerformJump(jumpImpulse);
-  }
+    if (lockdownEdge) {
+        isLockedDown = !isLockedDown;
+        if (isLockedDown) {
+            bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
+            bodyInterface.SetMotionType(bodyID, EMotionType::Kinematic,
+                                        EActivation::DontActivate);
 
-  // Ground slam (only in air) — press F to activate
-  if (slamPressed && !grounded) {
-    slamActivated = true;
-    bodyInterface.AddImpulse(bodyID,
-                             Vec3(0, -settings::Theta::SlamImpulse, 0));
-  }
+            if (audioSystem && lockdownSound) {
+                audioSystem->playSound(lockdownSound, nullptr, false, &lockdownChannel);
+                if (lockdownChannel) {
+                    lockdownChannel->setPitch(0.5f);
+                }
+            }
+        } else {
+            bodyInterface.SetMotionType(bodyID, EMotionType::Dynamic,
+                                        EActivation::Activate);
 
-  // AoE only triggers on landing if slam was activated by pressing F
-  if (grounded && slamActivated) {
-    slamActivated = false;
-	audioSystem->playSound(groundSlamSound, nullptr, false, &groundSlamChannel);
-    PerformGroundSlam();
-  }
+            if (audioSystem && lockdownSoundReversed) {
+                audioSystem->playSound(lockdownSoundReversed, nullptr, false, &lockdownChannel);
+            }
+        }
+    }
+
+    if (isLockedDown) {
+        return;
+    }
+
+    bool jumpEdge = jumpDown && !jumpKeyWasDown;
+    jumpKeyWasDown = jumpDown;
+
+    bool slamEdge = slamDown && !slamKeyWasDown;
+    slamKeyWasDown = slamDown;
+
+    prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
+
+    float len = std::sqrt(moveX * moveX + moveZ * moveZ);
+    if (len > 1.0f) {
+        moveX /= len;
+        moveZ /= len;
+    }
+
+    ApplyMovement(moveX, moveZ, moveSpeed);
+
+    if (jumpEdge && grounded) {
+        PerformJump(jumpImpulse);
+    }
+
+    if (slamEdge && !grounded) {
+        slamActivated = true;
+        bodyInterface.AddImpulse(bodyID, Vec3(0, -settings::Theta::SlamImpulse, 0));
+    }
+
+    if (grounded && slamActivated) {
+        slamActivated = false;
+
+        if (audioSystem && groundSlamSound) {
+            audioSystem->playSound(groundSlamSound, nullptr, false, &groundSlamChannel);
+        }
+
+        PerformGroundSlam();
+    }
 }
-
 void ThetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) {
     if (!entity.isValid())
         return;
