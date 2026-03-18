@@ -66,10 +66,12 @@ namespace NCL::CSC8503 {
 	FMOD::Channel* zapChannel = nullptr;
 	FMOD::Channel* cableTeleportChannel = nullptr;
 	FMOD::Channel* landChannel = nullptr;
+	FMOD::Channel* jumpChannel = nullptr;
 
 	FMOD::Sound* zapSound;
 	FMOD::Sound* cableTeleportSound;
 	FMOD::Sound* landSound;
+	FMOD::Sound* jumpSound;
 
     float cableSoundTimer = 0.0f;
 	static constexpr float CableSoundDuration = 0.5f; 

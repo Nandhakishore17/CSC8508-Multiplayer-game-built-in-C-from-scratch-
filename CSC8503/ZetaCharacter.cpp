@@ -101,7 +101,8 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
   if (audioSystem) {
       audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr, &zapSound);
       audioSystem->createSound("Assets/Audio/cable_teleport.mp3", FMOD_DEFAULT, nullptr, &cableTeleportSound);
-	  audioSystem->createSound("Assets/Audio/jump.wav", FMOD_DEFAULT, nullptr, &landSound);
+	  audioSystem->createSound("Assets/Audio/land.wav", FMOD_DEFAULT, nullptr, &landSound);
+	  audioSystem->createSound("Assets/Audio/jump.wav", FMOD_DEFAULT, nullptr, &jumpSound);
   }
 }
 
@@ -149,6 +150,9 @@ void ZetaCharacter::HandleInput(float dt) {
     }
     PerformJump(jumpImpulse);
     jumpCount++;
+
+	jumpChannel->setPitch(1.0f + 2.0f * jumpCount); 
+    audioSystem->playSound(jumpSound, nullptr, false, &jumpChannel);
   }
 
   // Zap
