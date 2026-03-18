@@ -1350,6 +1350,7 @@ void TestGame::SpawnWall(const Vector3 &startPos, const Vector3 &endPos,
 
 // Levels Initialization
 void TestGame::InitLevel_1() {
+  navMesh.reset();
   scene.clear();
   particles.clear();
   physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
@@ -1529,6 +1530,7 @@ void TestGame::InitLevel_1() {
 }
 
 void TestGame::InitLevel_2() {
+  navMesh.reset();
   scene.clear();
   particles.clear();
   physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
@@ -1727,6 +1729,7 @@ void TestGame::InitLevel_2() {
 }
 
 void TestGame::InitLevel_3() {
+  navMesh.reset();
   scene.clear();
   particles.clear();
   physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
