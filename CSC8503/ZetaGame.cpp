@@ -312,6 +312,15 @@ void ZetaGame::InitialiseAssets() {
   sphereMesh = renderer.LoadMesh("sphere.msh");
   renderer.setSphereMesh(sphereMesh);
   basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
+
+  skybox = renderer.LoadCubemap(
+      "Cubemap/skyrender0004.png", "Cubemap/skyrender0001.png",
+      "Cubemap/skyrender0003.png", "Cubemap/skyrender0006.png",
+      "Cubemap/skyrender0002.png", "Cubemap/skyrender0005.png");
+  if (skybox) {
+      skybox->label("Skybox cubemap");
+  }
+  
   InitWorld();
 }
 

@@ -127,7 +127,8 @@ void ZetaCharacter::HandleInput(float dt) {
     fireKeyWasDown = fDown;
 
     bool eDown = kb->KeyDown(KeyCodes::E);
-      interactPressed = true;
+   
+    if (eDown && !interactKeyWasDown) interactPressed = true;
     interactKeyWasDown = eDown;
   }
 

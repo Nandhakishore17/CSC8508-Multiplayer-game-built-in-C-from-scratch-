@@ -224,6 +224,9 @@ protected:
     NCL::Maths::Vector3 color;
     uint32_t shadowMatrixIndex;
     uint32_t shadowMapIndex;
+    uint32_t padding0 = 0;
+    uint32_t padding1 = 0;
+    uint32_t padding2 = 0;
   };
 
   void EndFrame();

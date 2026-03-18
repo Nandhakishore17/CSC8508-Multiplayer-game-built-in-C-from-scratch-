@@ -22,6 +22,7 @@ enum BasicNetworkMessages {
 	Lobby_ShareName,
 	Spawn_Object,
 	Destroy_Object,
+	Level_Change,
 	Shutdown
 };
 
@@ -224,6 +225,15 @@ struct DestroyPacket : public GamePacket {
 	}
 };
 
+struct LevelChangePacket : public GamePacket {
+	int nextLevelState;
+
+	LevelChangePacket(int state = 0) {
+		type = BasicNetworkMessages::Level_Change;
+		size = sizeof(LevelChangePacket) - sizeof(GamePacket);
+		nextLevelState = state;
+	}
+};
 
 class PacketReceiver {
 public:

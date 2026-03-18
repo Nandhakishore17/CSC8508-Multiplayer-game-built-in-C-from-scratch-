@@ -236,6 +236,12 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer, JPH::
           }
           else if (entityName.find("Generator") != std::string::npos) {
               entity.addComponent<components::GeneratorComponent>(components::GeneratorComponent{ .isPowered = false });
+
+              auto lEntity = scene.createEntity("GeneratorLight");
+              auto& lT = lEntity.addComponent<components::Transform>();
+              lT.getLocalMut().SetPosition({ 0, 4.0f, 0 });
+              lT.setParent(entity);
+              lEntity.addComponent<components::PointLight>(NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f), 10.0f, 10.0f);
           }
           else if (entityName.find("WaterEnemy") != std::string::npos) {
               entity.addComponent<EnemyTag>(EnemyTag{ .element = ElementType::Water, .health = 50.0f, .alive = true });
@@ -251,6 +257,16 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer, JPH::
               lT.setParent(entity);
               lightEntity.addComponent<components::PointLight>(settings::Zeta::Color, 10.0f, 10.0f);
           }
+
+          });
+
+      netcode->SetLevelChangeCallBack([this](int nextLevelState){
+          const GameState next = static_cast<GameState>(nextLevelState);
+          if (next == GameState::MainMenu) {
+              nextStateRequest = GameState::MainMenu;
+              return;
+          }
+          QueueLevelSwitch(next);
           });
 
       networkValid = netcode->SetupNetworking();
@@ -263,34 +279,43 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer, JPH::
   renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 }
 
-void TestGame::OnLevelComplete(const Events::LevelCompleteEvent &e) {
-  if (e.playerIndex == 0) {
-    zetaExited = true;
-    ECS_INFO("Zeta has reached the exit!");
-  } else if (e.playerIndex == 1) {
-    thetaExited = true;
-    ECS_INFO("Theta has reached the exit!");
-  }
 
-  if (zetaExited && thetaExited) {
+void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
+    if (e.playerIndex == 0) zetaExited = true;
+    else if (e.playerIndex == 1) thetaExited = true;
 
-      if (currentState == GameState::TestLevel1) {
-          nextStateRequest = GameState::TestLevel2;
-      }
-      else if (currentState == GameState::TestLevel2) {
-          nextStateRequest = GameState::TestLevel3;
-      }
-      else {
-          nextStateRequest = GameState::MainMenu;
-      }
+    if (!(zetaExited && thetaExited)) {
+        return;
+    }
+
+    GameState next = GameState::MainMenu;
+
+    switch (currentState) {
+    case (GameState::TestLevel1):
+        next = GameState::TestLevel2;
+        break;
+    case (GameState::TestLevel2):
+        next = GameState::TestLevel3;
+        break;
+    case (GameState::TestLevel3):
+        next = GameState::TestLevel1;
+        break;
+    }
 	
     zetaExited = false;
     thetaExited = false;
-  } else {
-    ECS_INFO("Waiting for the other player to exit...");
-  }
-  ECS_INFO("Current State: {}, Next State Request: {}", (int)currentState,
-           (int)nextStateRequest);
+
+    if (next == GameState::MainMenu) {
+        nextStateRequest = GameState::MainMenu; // only for final exit
+        return;
+    }
+
+    if (mode == NetworkRole::Host) {
+        // Broadcast next level packet to clients (add this to NetCodeSession)
+        netcode->BroadcastLevelChange((int)next);
+    }
+
+    QueueLevelSwitch(next);
 }
 
 TestGame::~TestGame() {
@@ -311,20 +336,17 @@ void TestGame::InitialiseAssets() {
   capsuleMesh = renderer.LoadMesh("capsule.msh");
   sphereMesh = renderer.LoadMesh("sphere.msh");
   basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
-  auto skyboxCubemap = renderer.LoadCubemap(
+  skybox = renderer.LoadCubemap(
       "Cubemap/skyrender0004.png", "Cubemap/skyrender0001.png",
       "Cubemap/skyrender0003.png", "Cubemap/skyrender0006.png",
       "Cubemap/skyrender0002.png", "Cubemap/skyrender0005.png");
-  if (skyboxCubemap)
-    skyboxCubemap->label("Skybox cubemap");
+  if (skybox) {
+      skybox->label("Skybox cubemap");
+  }
   InitWorld();
 }
 
 void TestGame::InitWorld() {
-
-
-void TestGame::HandleCharacterSwitch() {
-
     ECS_INFO("Initializing world for state: {}", (int)currentState);
     nextStateRequest = currentState;
     scene.clear();
@@ -349,6 +371,9 @@ void TestGame::HandleCharacterSwitch() {
         break;
 
     }
+}
+
+void TestGame::HandleCharacterSwitch() {
     if (mode == NetworkRole::None) {
         const Keyboard* kb = Window::GetKeyboard();
         if (!kb)
@@ -451,6 +476,12 @@ void TestGame::SpawnGenerators(const std::string &generatorName,
   bodyInterface->AddBody(generatorBody->GetID(), EActivation::DontActivate);
   generatorEntity.addComponent<JPH::BodyID>(generatorBody->GetID());
 
+  auto lEntity = scene.createEntity("GeneratorLight");
+  auto& lT = lEntity.addComponent<components::Transform>();
+  lT.getLocalMut().SetPosition({ 0, 4.0f, 0 });
+  lT.setParent(generatorEntity);
+  lEntity.addComponent<components::PointLight>(color, 10.0f, 10.0f);
+
   generatorEntity.addComponent<NetworkObj>();
   generatorEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
@@ -543,6 +574,9 @@ void TestGame::SpawnButtons(const std::string &buttonName,
   Body *buttonBody = bodyInterface->CreateBody(buttonSettings);
   bodyInterface->AddBody(buttonBody->GetID(), EActivation::DontActivate);
   buttonEntity.addComponent<JPH::BodyID>(buttonBody->GetID());
+
+  buttonEntity.addComponent<NetworkObj>();
+  buttonEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
 void TestGame::SpawnPlatforms(const std::string &platformName,
@@ -598,6 +632,9 @@ void TestGame::SpawnPlatforms(const std::string &platformName,
   Body *platformBody = bodyInterface->CreateBody(platformSettings);
   bodyInterface->AddBody(platformBody->GetID(), EActivation::Activate);
   platformEntity.addComponent<JPH::BodyID>(platformBody->GetID());
+
+  platformEntity.addComponent<NetworkObj>();
+  platformEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
 void TestGame::SpawnCables(const std::string &cableName,
@@ -614,6 +651,7 @@ void TestGame::SpawnCables(const std::string &cableName,
                                                          0); // nodeID, cableID
   startNode.addComponent<Rendering::Mesh>(sphereMesh);
   startNode.addComponent<components::Color>(color);
+
 
   // End Node
   auto endNode = scene.createEntity(cableName + "_EndNode");
@@ -659,6 +697,12 @@ void TestGame::SpawnCables(const std::string &cableName,
   bodyInterface->AddBody(endbody->GetID(), EActivation::DontActivate);
   endNode.addComponent<JPH::BodyID>(endbody->GetID());
 
+  endNode.addComponent<NetworkObj>();
+  endNode.getComponents<NetworkObj>().mesh = MeshType::Sphere;
+
+  startNode.addComponent<NetworkObj>();
+  startNode.getComponents<NetworkObj>().mesh = MeshType::Sphere;
+
   ECS_INFO("Spawned Cable {} with Nodes at {} and {}", cableName,
            (int)startNode.getHandle(), (int)endNode.getHandle());
 }
@@ -702,6 +746,9 @@ void TestGame::SpawnPools(const std::string &poolName, const Vector3 &position,
   bodyInterface->AddBody(poolBody->GetID(), EActivation::DontActivate);
 
   poolEntity.addComponent<JPH::BodyID>(poolBody->GetID());
+
+  poolEntity.addComponent<NetworkObj>();
+  poolEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 
   ECS_INFO("Spawned Pool ", poolName, " at position ", format_as(position),
            ",damage ", damagePerSecond);
@@ -800,6 +847,9 @@ void TestGame::SpawnCube(const std::string &name, const Vector3 &position,
     cubeSettings.mAllowSleeping = false;
   }
   e.addComponent<JPH::BodyID>(body->GetID());
+
+  e.addComponent<NetworkObj>();
+  e.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
 void TestGame::SpawnRandomObjects() {
@@ -1164,6 +1214,7 @@ void TestGame::ResetLevel() {
     accumulator = 0.0f;
     damageCooldown = 0.0f;
 
+    scene.clear();
     enemySystem.reset();
     navMesh.reset();
 
@@ -1180,6 +1231,33 @@ void TestGame::ResetLevel() {
 }
 
 void TestGame::UpdateGame(float dt) {
+    if (pendingLevelSwitch) {
+        ApplyPendingLevelSwitch();
+    }
+
+#ifndef NDEBUG // If we're in debug mode, we can just press 0 to switch
+    if (const Keyboard* kb = Window::GetKeyboard(); kb && kb->KeyPressed(KeyCodes::NUM0) && mode != NetworkRole::Client) {
+        NCL_DEBUG("TestGame: Pressed 0, advancing to next level early.");
+        GameState next = GameState::MainMenu;
+        if (currentState == GameState::TestLevel1) {
+            next = GameState::TestLevel2;
+        }
+        else if (currentState == GameState::TestLevel2) {
+            next = GameState::TestLevel3;
+        }
+
+        if (next == GameState::MainMenu) {
+            nextStateRequest = GameState::MainMenu;
+        }
+        else {
+            if (netcode && mode == NetworkRole::Host) {
+                netcode->BroadcastLevelChange((int)next);
+            }
+            QueueLevelSwitch(next);
+        }
+    }
+#endif
+
     if (nextStateRequest != currentState &&
         nextStateRequest != GameState::Playing &&
         nextStateRequest != GameState::MainMenu) {
@@ -1744,12 +1822,6 @@ void TestGame::InitLevel_2() {
   if (poolsSystem)
     poolsSystem->BuildSignalMap();
   // SpawnRandomObjects();
-
-  navMesh = std::make_unique<NavigationMesh>("NavMesh2",
-                                             Vector3(-48.0f, -1.36f, 30.0f));
-  navMesh->PrintDebugInfo();
-
-  
 }
 
 void TestGame::InitLevel_3() {
@@ -1919,6 +1991,15 @@ void TestGame::InitLevel_3() {
         }
       };
       SpawnEnemies(level3Enemies);
+
+      auto& ecs = scene.getEcs();
+      auto netView = ecs.view<components::NetworkObj>();
+      for (auto enttEntity : netView) {
+          auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
+          if (netObj.networkID == -1) {
+              netObj.networkID = nextNetworkID++;
+          }
+      }
   }
 
   if (doorSystem)
@@ -1955,4 +2036,24 @@ InputTracker TestGame::GatherInputs() {
     inputs.q = kb->KeyDown(KeyCodes::E) || kb->KeyDown(KeyCodes::Q);
 
     return inputs;
+}
+
+void TestGame::QueueLevelSwitch(GameState nextLevel) {
+    pendingLevel = nextLevel;
+    pendingLevelSwitch = true;
+}
+
+void TestGame::ApplyPendingLevelSwitch() {
+    currentState = pendingLevel;
+    ResetLevel();
+    nextStateRequest = GameState::Playing;
+    pendingLevelSwitch = false;
+
+    if (netcode && mode == NetworkRole::Host) {
+        netcode->SetPlayerCharacters(zeta.get(), theta.get());
+        if (zeta) {
+            zeta->SetNetcode(netcode.get());
+        }
+        netcode->BroadcastWorldState();
+    }
 }

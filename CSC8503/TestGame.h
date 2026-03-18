@@ -138,6 +138,7 @@ namespace NCL::CSC8503 {
     void SpawnCube(const std::string& name,
                    const Vector3& position,const Vector3& scale, const Vector3& rotation,
                    const Vector4& color,bool isStatic);
+
     // Levels initialisation
     void InitLevel_1();
     void InitLevel_2();

@@ -808,15 +808,25 @@ void MainMenu::UpdateTypeName(float dt) {
   ImGui::SetWindowFontScale(1.15f);
 
   // Next (only enabled when validation passes)
+
   ImGui::SetCursorPosY(cursorY);
   if (!canProceed) {
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.4f);
   }
   PushButtonStyle(ImVec4(0.18f, 0.55f, 0.34f, 1.0f));
   if (CenteredButton("Next", buttonSize, centerX) && canProceed) {
-    playerName = nameBuffer;
-    characterChoice = CharacterChoice::None;
-    currentState = GameState::SelectCharacter;
+      playerName = nameBuffer;
+
+      if (gameMode == GameMode::Multiplayer) {
+          characterChoice = (networkRole == NetworkRole::Host) ? CharacterChoice::Zeta : CharacterChoice::Theta;
+          localReady = false;
+          remoteReady = false;
+          currentState = GameState::WaitingRoom;
+      }
+      else {
+          characterChoice = CharacterChoice::None;
+          currentState = GameState::SelectCharacter;
+      }
   }
   PopButtonStyle();
   if (!canProceed) {
@@ -828,8 +838,11 @@ void MainMenu::UpdateTypeName(float dt) {
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
   if (CenteredButton("Back", buttonSize, centerX)) {
+      localReady = false;
+      remoteReady = false;
+
     if (gameMode == GameMode::Multiplayer) {
-      currentState = GameState::MultiplayerLobby;
+      currentState = GameState::TypeName;
     } else {
       currentState = GameState::ModeSelect;
     }
