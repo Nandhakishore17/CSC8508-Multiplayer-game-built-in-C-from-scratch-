@@ -91,11 +91,10 @@ public:
                               ContactSettings &ioSettings) override {
     PHYS_TRACE("A contact was added");
 
-    FMOD_RESULT result = audioSystem->createSound(
-        "Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+	FMOD_RESULT result = audioSystem->createSound("Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+    result = audioSystem->playSound(impactSound, nullptr, false, &channelRef);
     float pitch = pitchDist(rng);
     channelRef->setPitch(pitch);
-    result = audioSystem->playSound(impactSound, nullptr, false, &channelRef);
   }
 
   virtual void OnContactPersisted(const Body &inBody1, const Body &inBody2,
