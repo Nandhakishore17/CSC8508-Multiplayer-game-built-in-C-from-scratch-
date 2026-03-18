@@ -82,6 +82,7 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
 	  audioSystem->createSound("Assets/Audio/lockdown.wav", FMOD_DEFAULT, nullptr, &lockdownSound);
 	  audioSystem->createSound("Assets/Audio/lockdown_reversed.wav", FMOD_DEFAULT, nullptr, &lockdownSoundReversed);
 	  audioSystem->createSound("Assets/Audio/ground_slam.wav", FMOD_DEFAULT, nullptr, &groundSlamSound);
+	  audioSystem->createSound("Assets/Audio/theta_land.wav", FMOD_DEFAULT, nullptr, &landSound);
   }
 }
 
@@ -356,4 +357,9 @@ void ThetaCharacter::CheckPressurePlates() {
       }
     }
   }
+}
+
+void ThetaCharacter::OnLand() {
+	audioSystem->playSound(landSound, nullptr, false, &landChannel);
+    landChannel->setPitch(0.1f);
 }

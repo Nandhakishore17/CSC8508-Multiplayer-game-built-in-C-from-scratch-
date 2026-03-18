@@ -29,6 +29,7 @@ namespace NCL::CSC8503 {
 
   private:
     void PerformGroundSlam();
+	void OnLand() override;
 
     bool isLockedDown = false;
     bool lockdownKeyWasDown = false;
@@ -38,10 +39,12 @@ namespace NCL::CSC8503 {
 
 	FMOD::Channel* lockdownChannel = nullptr;
 	FMOD::Channel* groundSlamChannel = nullptr;
+	FMOD::Channel* landChannel = nullptr;
 
 	FMOD::Sound* lockdownSound = nullptr;
 	FMOD::Sound* lockdownSoundReversed = nullptr;
 	FMOD::Sound* groundSlamSound = nullptr;
+	FMOD::Sound* landSound = nullptr;
   };
 
 } // namespace NCL::CSC8503
