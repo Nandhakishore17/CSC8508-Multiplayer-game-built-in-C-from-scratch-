@@ -332,6 +332,27 @@ int main() {
                   }
               }
           }
+          if (!zetaGame) {
+              lobbySession.reset();
+              game.reset();
+              testGame.reset();
+              zetaGame = std::make_unique<ZetaGame>(scene, rendererInterface, *joltPhysics, menu, tempAllocator, jobSystem);
+
+              if (!zetaGame->IsNetworkValid()) {
+                  zetaGame.reset();
+                  menu.ReturnToMainMenu();
+              }
+          }
+          if (zetaGame) {
+              if (zetaGame->HasServerShutdown()) {
+                  zetaGame.reset();
+                  menu.ReturnToMainMenu();
+              }
+              else {
+                  zetaGame->UpdateGame(dt);
+              }
+          }
+
     } else if (state == GameState::TestLevel1 || state == GameState::TestLevel2 ||
                state == GameState::TestLevel3) {
         if (!zetaGame) {

@@ -273,16 +273,17 @@ void TestGame::OnLevelComplete(const Events::LevelCompleteEvent &e) {
   }
 
   if (zetaExited && thetaExited) {
-    if (currentState == GameState::TestLevel1) {
-      nextStateRequest = GameState::TestLevel2;
 
-    } else if (currentState == GameState::TestLevel2) {
-      nextStateRequest = GameState::TestLevel3;
-    } else if (currentState == GameState::TestLevel3) {
-      nextStateRequest = GameState::MainMenu;
-    }
-    currentState = nextStateRequest;
-
+      if (currentState == GameState::TestLevel1) {
+          nextStateRequest = GameState::TestLevel2;
+      }
+      else if (currentState == GameState::TestLevel2) {
+          nextStateRequest = GameState::TestLevel3;
+      }
+      else {
+          nextStateRequest = GameState::MainMenu;
+      }
+	
     zetaExited = false;
     thetaExited = false;
   } else {
@@ -321,22 +322,33 @@ void TestGame::InitialiseAssets() {
 
 void TestGame::InitWorld() {
 
-  ECS_INFO("Initializing world for state: {}", (int)currentState);
-  switch (currentState) {
-  case GameState::TestLevel1:
-    InitLevel_1();
-    break;
-  case GameState::TestLevel2:
-    InitLevel_2();
-    break;
-  case GameState::TestLevel3:
-    InitLevel_3();
-    break;
-  }
-
-}
 
 void TestGame::HandleCharacterSwitch() {
+
+    ECS_INFO("Initializing world for state: {}", (int)currentState);
+    nextStateRequest = currentState;
+    scene.clear();
+    particles.clear();
+
+    zetaExited = false;
+    thetaExited = false;
+    Debug::Print("LOADING NEXT LEVEL...", Vector2(30, 50), Debug::CYAN);
+    Debug::Print("Please Wait...", Vector2(35, 55), Debug::WHITE);
+    switch (currentState) {
+    case GameState::TestLevel1:
+        InitLevel_1();
+        break;
+    case GameState::TestLevel2:
+        InitLevel_2();
+        break;
+    case GameState::TestLevel3:
+        InitLevel_3();
+        break;
+    default:
+        InitLevel_1();
+        break;
+
+    }
     if (mode == NetworkRole::None) {
         const Keyboard* kb = Window::GetKeyboard();
         if (!kb)
@@ -348,7 +360,6 @@ void TestGame::HandleCharacterSwitch() {
                 : static_cast<PlayerCharacter*>(zeta.get());
         }
         tabKeyWasDown = tabDown;
-    }
 }
 
 void TestGame::SpawnDoors(const std::string &doorName, const Vector3 &position,
@@ -1169,6 +1180,24 @@ void TestGame::ResetLevel() {
 }
 
 void TestGame::UpdateGame(float dt) {
+    if (nextStateRequest != currentState &&
+        nextStateRequest != GameState::Playing &&
+        nextStateRequest != GameState::MainMenu) {
+        static int loadingFrame = 0;
+        if (loadingFrame == 0) {
+            Debug::Print("LOADING NEXT LEVEL...", Vector2(30, 50), Debug::CYAN);
+            Debug::Print("PLEASE WAIT...", Vector2(35, 55), Debug::WHITE);
+            ECS_INFO("Loading");
+            loadingFrame = 1;
+            return;
+        }
+        if (loadingFrame == 1) {
+            currentState = nextStateRequest;
+            InitWorld();
+            loadingFrame = 0;
+            return;
+        }
+    }
     if (zeta && zeta->GetHealth() <= 0.0f || theta && theta->GetHealth() <= 0.0f) {
         if (zeta && zeta->GetHealth() <= 0.0f) {
             ImVec4 zetaCol = ImVec4(settings::Zeta::Color.x, settings::Zeta::Color.y, settings::Zeta::Color.z, 1.0f);
@@ -1180,6 +1209,9 @@ void TestGame::UpdateGame(float dt) {
         }
         ECS_INFO("bodies nums:{}", physics.GetNumBodies());
         ResetLevel();
+
+
+
         return;
     }
 
@@ -1275,6 +1307,8 @@ void TestGame::UpdateGame(float dt) {
   if (poolsSystem) {
     poolsSystem->Update(dt);
   }
+
+  
 
   // HUD
   const char *inputStr =
