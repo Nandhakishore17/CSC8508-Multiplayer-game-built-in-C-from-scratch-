@@ -4,9 +4,9 @@
 
 namespace components {
   struct PointLight {
-    NCL::Maths::Vector3 color;
-    float intensity;
-    float radius;
+    NCL::Maths::Vector3 color{1.f, 1.f, 1.f};
+    float intensity = 5.f;
+    float radius = 10.f;
   };
 
   struct DirectionalLight {

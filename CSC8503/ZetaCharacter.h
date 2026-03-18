@@ -5,6 +5,10 @@
 
 #include <vector>
 
+#include "fmod.hpp"
+
+class NetCodeSession;
+
 namespace NCL::CSC8503 {
 
   class ZetaCharacter : public PlayerCharacter {
@@ -17,6 +21,9 @@ namespace NCL::CSC8503 {
 
     // ── PlayerCharacter interface ──────────────────────────────────
     void HandleInput(float dt) override;
+
+    void ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) override;
+
     void Update(float dt) override;
     void TakeDamage(float amount, ElementType type) override;
     void DrawHUD(float& yOffset) override;
@@ -32,11 +39,14 @@ namespace NCL::CSC8503 {
     };
     std::vector<ProjectileInfo>& GetProjectiles() { return projectiles; }
 
+    void SetNetcode(NetCodeSession* nc) { netcode = nc; }
+
   private:
     void FireZap(float moveX, float moveZ);
     void CheckCableTeleport();
     void UpdateProjectiles(float dt);
     void CheckProjectileCollisions();
+    void DestroyProjectile(int index);
 
     const NCL::Rendering::Mesh& sphereMesh;
 
@@ -47,6 +57,19 @@ namespace NCL::CSC8503 {
     bool interactKeyWasDown = false;
 
     std::vector<ProjectileInfo> projectiles;
+
+    int nextProjectileNetID = 10000;
+    NetCodeSession* netcode = nullptr;
+
+
+	FMOD::Channel* zapChannel = nullptr;
+	FMOD::Channel* cableTeleportChannel = nullptr;
+
+	FMOD::Sound* zapSound;
+	FMOD::Sound* cableTeleportSound;
+
+    float cableSoundTimer = 0.0f;
+	static constexpr float CableSoundDuration = 0.5f; 
   };
 
 } // namespace NCL::CSC8503

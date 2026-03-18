@@ -6,10 +6,6 @@ project(CSC8503 LANGUAGES CXX)
 set(Header_Files
     "LoadingScreen.h"
     "MainMenu.h"
-    "NetworkedGame.h"
-    "NetworkPlayer.h"
-    "ScoreHUD.h"
-    "StateGameObject.h"
     "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
@@ -30,10 +26,6 @@ source_group("Headers" FILES ${All_Header_Files})
 set(Source_Files
     "LoadingScreen.cpp"
     "MainMenu.cpp"
-    "NetworkedGame.cpp"
-    "NetworkPlayer.cpp"
-    "ScoreHUD.cpp"
-    "StateGameObject.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"
     "gui.cpp"
@@ -111,7 +103,14 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE
 # Dependencies
 ################################################################################
 
-target_link_libraries(${PROJECT_NAME} PUBLIC CSC8503::Core gltf::loader imgui::imgui NCL::Physics)
+
+target_link_libraries(${PROJECT_NAME} PUBLIC 
+    CSC8503::Core
+    gltf::loader
+    imgui::imgui
+    NCL::Physics
+    PuzzleElements
+)
 
 if(WIN32)
   target_link_libraries(${PROJECT_NAME} PUBLIC xinput.lib)

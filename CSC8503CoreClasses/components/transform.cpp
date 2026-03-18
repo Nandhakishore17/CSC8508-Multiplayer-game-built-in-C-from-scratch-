@@ -3,6 +3,10 @@
 namespace components {
 
   bool Transform::recalculateGlobalTransform() {
+    if (flags.has(Flags::Recalculated)) {
+      return flags.has(Flags::WasDirty);
+    }
+
     bool dirty = flags.has(Flags::Dirty);
     flags.clear(Flags::Dirty);
 
@@ -21,6 +25,10 @@ namespace components {
       if (hasParent)
         global = parentTransform->getGlobal() * global;
     }
+
+    flags.set(Flags::Recalculated);
+    if (dirty)
+      flags.set(Flags::WasDirty);
 
     return dirty;
   }

@@ -24,9 +24,13 @@ OGLTexture::~OGLTexture() {
   glDeleteTextures(1, &texID);
 }
 
-UniqueOGLTexture OGLTexture::TextureFromData(char* data, uint32_t width,
+UniqueOGLTexture OGLTexture::TextureFromData(char *data, uint32_t width,
                                              uint32_t height,
                                              uint32_t channels) {
+  OGL_ASSERT(data, "Texture data was null? Failed to create texture from data");
+  OGL_ASSERT(width > 0 && height > 0,
+             "Texture dimensions were invalid? Failed to "
+             "create texture from data");
   UniqueOGLTexture tex = std::make_unique<OGLTexture>();
   tex->dimensions = {width, height};
 
@@ -73,14 +77,16 @@ UniqueOGLTexture OGLTexture::TextureFromData(char* data, uint32_t width,
   return tex;
 }
 
-UniqueOGLTexture OGLTexture::TextureFromFile(const std::string& name) {
-  char* texData = nullptr;
+UniqueOGLTexture OGLTexture::TextureFromFile(const std::string &name) {
+  char *texData = nullptr;
   uint32_t width = 0;
   uint32_t height = 0;
   uint32_t channels = 0;
   uint32_t flags = 0;
 
-  TextureLoader::LoadTexture(name, texData, width, height, channels, flags);
+  if (!TextureLoader::LoadTexture(name, texData, width, height, channels,
+                                  flags))
+    return nullptr;
 
   UniqueOGLTexture glTex = TextureFromData(texData, width, height, channels);
 
@@ -89,21 +95,21 @@ UniqueOGLTexture OGLTexture::TextureFromFile(const std::string& name) {
   return glTex;
 }
 
-UniqueOGLTexture OGLTexture::LoadCubemap(const std::string& xPosFile,
-                                         const std::string& xNegFile,
-                                         const std::string& yPosFile,
-                                         const std::string& yNegFile,
-                                         const std::string& zPosFile,
-                                         const std::string& zNegFile) {
+UniqueOGLTexture OGLTexture::LoadCubemap(const std::string &xPosFile,
+                                         const std::string &xNegFile,
+                                         const std::string &yPosFile,
+                                         const std::string &yNegFile,
+                                         const std::string &zPosFile,
+                                         const std::string &zNegFile) {
 
-  const std::string* filenames[6] = {&xPosFile, &xNegFile, &yPosFile,
+  const std::string *filenames[6] = {&xPosFile, &xNegFile, &yPosFile,
                                      &yNegFile, &zPosFile, &zNegFile};
   uint32_t width[6] = {0};
   uint32_t height[6] = {0};
   uint32_t channels[6] = {0};
   uint32_t flags[6] = {0};
 
-  std::vector<char*> texData(6, nullptr);
+  std::vector<char *> texData(6, nullptr);
 
   for (int i = 0; i < 6; ++i) {
     TextureLoader::LoadTexture(*filenames[i], texData[i], width[i], height[i],

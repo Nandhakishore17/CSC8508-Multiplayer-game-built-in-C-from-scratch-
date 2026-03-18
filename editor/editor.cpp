@@ -46,6 +46,9 @@ struct fmt::formatter<Editor::ActiveDebugView>
     case Editor::ActiveDebugView::Specular:
       name = "Specular";
       break;
+    case Editor::ActiveDebugView::Combined:
+      name = "Combined";
+      break;
     }
     return formatter<std::string_view>::format(name, ctx);
   }
@@ -273,8 +276,8 @@ void Editor::drawViewport() {
   switch (activeDebugView) {
   case ActiveDebugView::Final:
     ImGui::Image(
-        (ImTextureID)(intptr_t)renderer.getLightCombineBuffer().texture.id(),
-        size, {0, 1}, {1, 0});
+        (ImTextureID)(intptr_t)renderer.getFinalOutBuffer().texture.id(), size,
+        {0, 1}, {1, 0});
     break;
   case ActiveDebugView::Albedo:
     ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().albedo.id(), size,
@@ -305,6 +308,11 @@ void Editor::drawViewport() {
   case ActiveDebugView::Specular:
     ImGui::Image((ImTextureID)(intptr_t)renderer.getLightBuffer().specular.id(),
                  size, {0, 1}, {1, 0});
+    break;
+  case ActiveDebugView::Combined:
+    ImGui::Image(
+        (ImTextureID)(intptr_t)renderer.getLightCombineBuffer().texture.id(),
+        size, {0, 1}, {1, 0});
     break;
   }
 }
@@ -354,6 +362,9 @@ void Editor::drawToolbar() {
   }
   if (combo.item("Specular", activeDebugView == ActiveDebugView::Specular)) {
     activeDebugView = ActiveDebugView::Specular;
+  }
+  if (combo.item("Combined", activeDebugView == ActiveDebugView::Combined)) {
+    activeDebugView = ActiveDebugView::Combined;
   }
 }
 

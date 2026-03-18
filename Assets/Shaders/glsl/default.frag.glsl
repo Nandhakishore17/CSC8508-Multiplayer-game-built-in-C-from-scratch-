@@ -2,6 +2,8 @@
 
 #extension GL_ARB_bindless_texture : require
 
+#include "glsl/bindings.h"
+
 layout(location = 0) in V2F {
   vec4 color;
   vec2 uv;
@@ -11,7 +13,7 @@ layout(location = 0) in V2F {
   flat uint materialIndex;
 } v2f;
 
-layout(std430, binding = 1) readonly buffer Textures {
+layout(std430, binding = TEXTURE_BIND_POINT) readonly buffer Textures {
   uvec2 t[];
 } textures;
 
@@ -31,7 +33,7 @@ struct MaterialData {
   float padding;
 };
 
-layout(std430, binding = 2) readonly buffer MaterialBuffer {
+layout(std430, binding = MATERIAL_BIND_POINT) readonly buffer MaterialBuffer {
   MaterialData materials[];
 };
 
@@ -74,11 +76,11 @@ void main() {
     emissionSample = texture(sampler2D(textures.t[mat.emission]), v2f.uv).rgb;
 
   if (isTextureValid(mat.metallic))
-    metallicSample = texture(sampler2D(textures.t[mat.metallic]), v2f.uv).rg;
+    metallicSample = texture(sampler2D(textures.t[mat.metallic]), v2f.uv).bg;
 
   color *= albedoSample * mat.albedoColour;
 
-  if (false && color.a < mat.alphaCutoff) {
+  if (color.a < mat.alphaCutoff) {
     discard;
   }
 
@@ -88,7 +90,7 @@ void main() {
       normalize(v2f.normal)
     );
 
-  normal = TBN * (normalSample.xyz * 2.f - 1.f);
+  normal = TBN * (normalSample.xyz);
 
   emissionAo.rgb = emissionSample.rgb * mat.emissionColour;
   emissionAo.a = occlusionSample;
