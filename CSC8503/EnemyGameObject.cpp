@@ -6,6 +6,7 @@
 #include "components/color.hpp"
 #include "components/transform.hpp"
 #include "Debug.h"
+#include "ZetaComponents.h"
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/Body.h>
@@ -13,6 +14,9 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <algorithm>
 
 using namespace NCL;
 using namespace CSC8503;
@@ -344,7 +348,17 @@ void EnemySystem::DamageEnemy(ecs::EntityHandle enemyHandle, float damageAmount)
     }
 
     auto& health = ecs.get<EnemyHealth>(enemyHandle);
+    float healthBefore = health.currentHealth;
     health.TakeDamage(damageAmount);
+
+    // Debug output
+    ECS_INFO("Enemy took {} damage! Health: {:.1f} -> {:.1f}",
+        damageAmount, healthBefore, health.currentHealth);
+
+    if (!health.isAlive) {
+        ECS_INFO("Enemy DEFEATED! Final health: {:.1f}/{:.1f}",
+            health.currentHealth, health.maxHealth);
+    }
 }
 
 bool EnemySystem::IsEnemyAlive(ecs::EntityHandle enemyHandle) const {
@@ -364,6 +378,66 @@ float EnemySystem::GetEnemyHealth(ecs::EntityHandle enemyHandle) const {
         return 0.0f;
     }
     return ecs.get<EnemyHealth>(enemyHandle).currentHealth;
+}
+
+void EnemySystem::CheckProjectileEnemyCollisions(
+    const std::vector<ecs::EntityHandle>& projectiles,
+    float projectileDamage) {
+    auto& ecs = scene.getEcs();
+    const JPH::NarrowPhaseQuery& narrowPhase = physics.GetNarrowPhaseQuery();
+
+    // For each projectile, check collision with all enemies
+    for (const auto& projectileHandle : projectiles) {
+        if (!ecs.valid(projectileHandle) || !ecs.all_of<JPH::BodyID>(projectileHandle)) {
+            continue;
+        }
+
+        // Check if projectile has Projectile component
+        if (!ecs.all_of<Projectile>(projectileHandle)) {
+            continue;
+        }
+
+        JPH::BodyID projectileBodyID = ecs.get<JPH::BodyID>(projectileHandle);
+        JPH::RVec3 projPos = bodyInterface.GetCenterOfMassPosition(projectileBodyID);
+
+        // Use a small sphere around the projectile for collision detection
+        JPH::Ref<JPH::Shape> sphereShape = new JPH::SphereShape(1.5f);
+
+        JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+        narrowPhase.CollideShape(
+            sphereShape,
+            JPH::Vec3::sReplicate(1.0f),
+            JPH::RMat44::sTranslation(projPos),
+            JPH::CollideShapeSettings{},
+            JPH::RVec3::sZero(),
+            collector
+        );
+
+        // Check each collision hit
+        if (!collector.mHits.empty()) {
+            for (const JPH::CollideShapeResult& hit : collector.mHits) {
+                JPH::BodyID hitBodyID = hit.mBodyID2;
+
+                // Find the entity with this BodyID
+                auto bodyView = ecs.view<JPH::BodyID>();
+                for (auto [e, bodyId] : bodyView.each()) {
+                    if (bodyId != hitBodyID)
+                        continue;
+
+                    // Check if this is an enemy AI entity
+                    if (ecs.all_of<EnemyAI, EnemyHealth>(e)) {
+                        auto& health = ecs.get<EnemyHealth>(e);
+
+                        // Only damage if alive
+                        if (health.isAlive) {
+                            DamageEnemy(ecs::EntityHandle(e), projectileDamage);
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
 }
 
 void EnemySystem::DrawDebugInfo(ecs::EntityHandle enemyHandle, const EnemyAI& ai) {

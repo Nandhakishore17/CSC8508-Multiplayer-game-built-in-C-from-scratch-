@@ -1509,6 +1509,10 @@ void TestGame::InitLevel_1() {
   };
   SpawnEnemies(level1Enemies);
 
+  if (zeta && enemySystem) {
+      zeta->SetEnemySystem(enemySystem.get());
+  }
+
       auto& ecs = scene.getEcs();
       auto netView = ecs.view<components::NetworkObj>();
       for (auto enttEntity : netView) {

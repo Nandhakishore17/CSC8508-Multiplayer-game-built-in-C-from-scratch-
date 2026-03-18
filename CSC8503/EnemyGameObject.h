@@ -113,6 +113,8 @@ namespace NCL::CSC8503 {
 	void DamageEnemy(ecs::EntityHandle enemyHandle, float damageAmount);
 	bool IsEnemyAlive(ecs::EntityHandle enemyHandle) const;
 	float GetEnemyHealth(ecs::EntityHandle enemyHandle) const;
+	void CheckProjectileEnemyCollisions(const std::vector<ecs::EntityHandle>& projectiles,
+                                    float projectileDamage = 80.0f);
 
   private:
     EnemyTypeParams GetTypeParams(EnemyType type) const;
