@@ -2,15 +2,6 @@ cmake_minimum_required(VERSION 3.15..4.0)
 
 project(ktimgui LANGUAGES CXX)
 
-add_library(ktimgui)
-add_library(imgui::imgui ALIAS ktimgui)
-
-target_include_directories(ktimgui
-  PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/imgui
-)
-
 set(IMGUI_CORE_SOURCES
   imgui/imgui.cpp
   imgui/imgui_draw.cpp
@@ -32,15 +23,17 @@ if(WIN32)
   )
 endif()
 
-target_sources(ktimgui
-  PRIVATE
-    ${IMGUI_CORE_SOURCES}
-    ${IMGUI_PLATFORM_BACKEND_SOURCES}
+add_library(ktimgui STATIC
+  ${IMGUI_CORE_SOURCES}
+  ${IMGUI_PLATFORM_BACKEND_SOURCES}
+  ${IMGUI_PUBLIC_HEADERS}
+)
+add_library(imgui::imgui ALIAS ktimgui)
+
+target_include_directories(ktimgui
   PUBLIC
-    FILE_SET HEADERS
-    TYPE HEADERS
-    BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/imgui
-    FILES ${IMGUI_PUBLIC_HEADERS}
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/imgui
 )
 
 if (WIN32)
