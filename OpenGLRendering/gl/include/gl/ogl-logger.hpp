@@ -12,7 +12,7 @@
       spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION},                 \
       spdlog::level::trace, __VA_ARGS__)
 #else
-#define OGL_TRACE(...) (void)0
+#define OGL_TRACE(...) (void)0;
 #endif
 
 #if RENDERER_LOG_LEVEL <= SPDLOG_LEVEL_DEBUG
@@ -21,7 +21,7 @@
       spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION},                 \
       spdlog::level::debug, __VA_ARGS__)
 #else
-#define OGL_DEBUG(...) (void)0
+#define OGL_DEBUG(...) (void)0;
 #endif
 
 #if RENDERER_LOG_LEVEL <= SPDLOG_LEVEL_INFO
@@ -30,7 +30,7 @@
       spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION},                 \
       spdlog::level::info, __VA_ARGS__)
 #else
-#define OGL_INFO(...) (void)0
+#define OGL_INFO(...) (void)0;
 #endif
 
 #if RENDERER_LOG_LEVEL <= SPDLOG_LEVEL_WARN
@@ -39,7 +39,7 @@
       spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION},                 \
       spdlog::level::warn, __VA_ARGS__)
 #else
-#define OGL_WARN(...) (void)0
+#define OGL_WARN(...) (void)0;
 #endif
 
 #if RENDERER_LOG_LEVEL <= SPDLOG_LEVEL_ERROR
@@ -48,7 +48,7 @@
       spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION},                 \
       spdlog::level::err, __VA_ARGS__)
 #else
-#define OGL_ERROR(...) (void)0
+#define OGL_ERROR(...) (void)0;
 #endif
 
 #if RENDERER_LOG_LEVEL <= SPDLOG_LEVEL_CRITICAL
@@ -57,7 +57,7 @@
       spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION},                 \
       spdlog::level::critical, __VA_ARGS__)
 #else
-#define OGL_CRITICAL(...) (void)0
+#define OGL_CRITICAL(...) (void)0;
 #endif
 
 #ifndef NDEBUG
@@ -69,7 +69,7 @@
     std::abort();                                                              \
   }
 #else
-#define OGL_ASSERT(cond, ...) (void)0
+#define OGL_ASSERT(cond, ...) (void)0;
 #endif
 
 namespace NCL::ogl {

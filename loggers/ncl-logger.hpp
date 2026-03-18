@@ -107,7 +107,7 @@
   }
 #endif
 #else
-#define NCL_ASSERT(cond, ...) (void)0
+#define NCL_ASSERT(cond, ...) (void)0;
 #endif
 
 #ifndef _PS5

@@ -275,10 +275,12 @@ void Editor::drawViewport() {
 
   switch (activeDebugView) {
   case ActiveDebugView::Final:
+#ifndef NDEBUG
     ImGui::Image(
         (ImTextureID)(intptr_t)renderer.getFinalOutBuffer().texture.id(), size,
         {0, 1}, {1, 0});
     break;
+#endif
   case ActiveDebugView::Albedo:
     ImGui::Image((ImTextureID)(intptr_t)renderer.getGBuffer().albedo.id(), size,
                  {0, 1}, {1, 0});

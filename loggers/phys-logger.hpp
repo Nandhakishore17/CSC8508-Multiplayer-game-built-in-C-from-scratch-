@@ -109,7 +109,7 @@
   }
 #endif
 #else
-#define PHYS_ASSERT(cond, ...) (void)0
+#define PHYS_ASSERT(cond, ...) (void)0;
 #endif
 
 #ifndef _PS5
