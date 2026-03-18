@@ -156,6 +156,35 @@ elseif(UNIX)
 
   _create_fmod_imported_target("${FMOD_LIB_FILE}" "${FMOD_RUNTIME_LIB}")
 
+elseif(PS5)
+  add_library(${PROJECT_NAME} INTERFACE)
+  add_library(FMOD::FMOD ALIAS ${PROJECT_NAME})
+
+  set(FmodCore_Root "C:/Program Files (x86)/FMOD SoundSystem/FMOD Studio API PS5/api/core")
+  set(FmodFsbank_Root "C:/Program Files (x86)/FMOD SoundSystem/FMOD Studio API PS5/api/fsbank")
+  set(FmodStudio_Root "C:/Program Files (x86)/FMOD SoundSystem/FMOD Studio API PS5/api/studio")
+
+  target_include_directories(${PROJECT_NAME} INTERFACE
+    "${FmodCore_Root}/inc"
+    "${FmodFsbank_Root}/inc"
+    "${FmodStudio_Root}/inc"
+  )
+
+  target_link_libraries(${PROJECT_NAME} INTERFACE
+    "${FmodCore_Root}/lib/libfmod_stub_weak.a"
+    "${FmodCore_Root}/lib/libfmodL_stub_weak.a"
+  )
+
+  target_sources(${PROJECT_NAME}
+    PUBLIC
+        FILE_SET HEADERS BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include
+  )
+
+  set(FMOD_PRX_FILES 
+    "${FmodCore_Root}/lib/libfmod.prx"
+    "${FmodCore_Root}/lib/libfmodL.prx"
+    PARENT_SCOPE
+  )
 else()
   message(FATAL_ERROR "Unsupported platform for vendor/FMOD. Extend as needed.")
 endif()

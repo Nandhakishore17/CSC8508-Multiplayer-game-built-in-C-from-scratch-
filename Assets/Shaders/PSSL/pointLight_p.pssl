@@ -55,6 +55,7 @@ LightOutput main(VS_OUTPUT input) {
 
 	float3 incident = normalize(toLight);
 	float3 viewDir = normalize(cam.invView[3].xyz - world);
+	viewDir.y = -viewDir.y; // Account for flipped y in NDC
 	float3 halfDir = normalize(incident + viewDir);
 
 	float metallic = metRoughSample.x;
@@ -64,13 +65,13 @@ LightOutput main(VS_OUTPUT input) {
 
 	float NDF = DistributionGGX(normal, halfDir, roughness);
 	float G = GeometrySmith(normal, viewDir, incident, roughness);
-	float3 F = fresnelSchlick(max(dot(halfDir, viewDir), 0.0), F0);
+	float3 F = fresnelSchlick(clamp(dot(halfDir, viewDir), 0.0, 1.0), F0);
 
 	float3 kS = F;
 	float3 kD = float3(1.0, 1.0, 1.0) - kS;
 	kD *= 1.0 - metallic;
 
-	float3 numerator = NDF*G* F;
+	float3 numerator = NDF * G * F;
 	float denom = 4.0 * max(dot(normal, viewDir), 0.0) * max(dot(normal, incident), 0.0) + 0.001;
 
 	float3 specularBRDF = numerator / denom;
@@ -78,8 +79,9 @@ LightOutput main(VS_OUTPUT input) {
 	float NdotL = max(dot(normal, incident), 0.0);
 
 	output.specular = float4(specularBRDF * radiance * NdotL, 1.0);
-	float3 adjucted = kD * albedoSample.xyz / PI;
-	output.diffuse = float4(adjucted * radiance * NdotL, 1.0);
+
+	float3 adjusted = kD * albedoSample.xyz / PI;
+	output.diffuse = float4(adjusted * radiance * NdotL, 1.0);
 
 	return output;
 }

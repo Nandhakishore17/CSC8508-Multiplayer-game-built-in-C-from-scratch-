@@ -3,6 +3,7 @@
 #include "Mesh.h"
 #include "MshLoader.h"
 #include "ncl-logger.hpp"
+#include <agc_texture_tool.h>
 #include <filesystem>
 #include <ps5-logger.hpp>
 #include <vector>
@@ -89,6 +90,86 @@ void AGCRenderer::DepthTexTarget::uncompress(
   auto tk0 = sce::Agc::Toolkit::decompressDepthSurface(&context.m_dcb,
                                                        &context.m_sb, &target);
   context.resetToolkitChangesAndSyncToGl2(tk0);
+}
+
+components::Animation
+AGCRenderer::LoadAnimation(const Rendering::MeshData &meshData,
+                           const Rendering::MeshAnimation &animation) {
+  size_t jointCount = animation.GetJointCount() * animation.GetFrameCount();
+  std::vector<Matrix4> joints(jointCount);
+
+  auto &invBindPoses = meshData.GetInverseBindPose();
+
+  for (size_t frame = 0; frame < animation.GetFrameCount(); ++frame) {
+    auto frameData = animation.GetJointData(frame);
+
+    for (size_t joint = 0; joint < animation.GetJointCount(); ++joint) {
+      size_t idx = frame * animation.GetJointCount() + joint;
+
+      joints[idx] = frameData[joint] * invBindPoses[joint];
+    }
+  }
+
+  size_t jointsSize = joints.size() * sizeof(Matrix4);
+  size_t requiredJointBufferSize = jointsSize + buffers.jointDataEnd;
+  if (buffers.jointData.GetAllocation().size < requiredJointBufferSize) {
+    auto newAlloc = MemoryAllocator::Allocate(requiredJointBufferSize,
+                                              sce::Agc::Alignment::kBuffer);
+    memcpy(newAlloc.ptr, buffers.jointData.GetAllocation().ptr,
+           buffers.jointDataEnd);
+
+    sce::Agc::Core::BufferSpec spec;
+    spec.initAsRegularBuffer(newAlloc.ptr, sizeof(Matrix4),
+                             requiredJointBufferSize / sizeof(Matrix4));
+    sce::Agc::Core::Buffer newBuffer;
+    sce::Agc::Core::initialize(&newBuffer, &spec);
+    buffers.jointData = AGCBuffer(std::move(newBuffer), newAlloc);
+  }
+  uint32_t jointOffset = buffers.jointDataEnd / sizeof(Matrix4);
+
+  components::Animation anim{
+      .jointOffset = jointOffset,
+      .jointCount = static_cast<uint32_t>(animation.GetJointCount()),
+      .frameCount = static_cast<uint32_t>(animation.GetFrameCount()),
+      .frameRate = animation.GetFrameRate(),
+  };
+
+  buffers.jointDataEnd += jointsSize;
+  return anim;
+}
+
+Rendering::Material
+AGCRenderer::LoadMaterial(const NCL::Rendering::MeshMaterial &mat) {
+  const auto &materialLayers = mat.getLayers();
+  std::vector<GLTFMaterialLayer> layers{materialLayers.size()};
+
+  for (size_t i = 0; i < materialLayers.size(); ++i) {
+    const auto &layer = materialLayers[i];
+    auto &out = layers[i];
+    if (!layer.albedoTexture.empty()) {
+      out.albedo = LoadTexture(layer.albedoTexture);
+    }
+    if (!layer.bumpTexture.empty()) {
+      out.bump = LoadTexture(layer.bumpTexture);
+    }
+    if (!layer.occlusionTexture.empty()) {
+      out.occlusion = LoadTexture(layer.occlusionTexture);
+    }
+    if (!layer.emissionTexture.empty()) {
+      out.emission = LoadTexture(layer.emissionTexture);
+    }
+    if (!layer.metallicTexture.empty()) {
+      out.metallic = LoadTexture(layer.metallicTexture);
+    }
+
+    out.albedoColour = layer.albedoColour;
+    out.emissionColour = layer.emissionColour;
+    out.metallicFactor = layer.metallicFactor;
+    out.roughnessFactor = layer.roughnessFactor;
+    out.alphaCutoff = layer.alphaCutoff;
+  }
+
+  return Rendering::Material{LoadMaterialLayers(layers)};
 }
 
 void AGCRenderer::recreateGBuffer() {
@@ -211,100 +292,141 @@ AGCRenderer::LoadMeshes(const std::vector<std::string> &names) {
 std::vector<Rendering::Mesh>
 AGCRenderer::LoadMeshes(const std::vector<Rendering::MeshData> &meshData) {
   size_t meshVerticesSize = 0;
+  size_t meshSkinSize = 0;
   size_t meshIndicesSize = 0;
+  size_t meshDataSize = 0;
 
   for (const auto &mesh : meshData) {
-    meshVerticesSize += mesh.GetVertexData().size() *
-                        sizeof(Rendering::MeshData::SkinnedVertex);
+    meshVerticesSize +=
+        mesh.GetVertexData().size() * sizeof(Rendering::MeshData::Vertex);
+    meshSkinSize +=
+        mesh.GetVertexData().size() * sizeof(Rendering::MeshData::Skin);
     meshIndicesSize += mesh.GetIndexData().size() * sizeof(unsigned int);
+    meshDataSize += mesh.GetSubMeshCount() * sizeof(MeshData);
   }
 
   if (meshVerticesSize == 0 || meshIndicesSize == 0) {
     NCL_ERROR("No valid meshes to load! Verts: {}, Indicies:{}",
-              meshVerticesSize / sizeof(Rendering::MeshData::SkinnedVertex),
+              meshVerticesSize / sizeof(Rendering::MeshData::Vertex),
               meshIndicesSize / sizeof(uint32_t));
     return {};
   }
 
   size_t requiredVerticesSize = buffers.vertexEnd + meshVerticesSize;
+  size_t requiredSkinSize = buffers.skinDataEnd + meshSkinSize;
   size_t requiredIndicesSize = buffers.indexEnd + meshIndicesSize;
+  size_t requiredMeshDataSize = buffers.meshDataEnd + meshDataSize;
+
+  auto realloc = [this](AGCBuffer &buf, size_t size, size_t stride,
+                        size_t written) {
+    auto newAlloc =
+        MemoryAllocator::Allocate(size, sce::Agc::Alignment::kBuffer);
+    sce::Agc::Core::BufferSpec spec;
+    spec.initAsRegularBuffer(newAlloc.ptr, stride, newAlloc.size / stride);
+    sce::Agc::Core::Buffer newBuffer;
+    sce::Agc::Core::initialize(&newBuffer, &spec);
+
+    memcpy(newAlloc.ptr, buf.GetAllocation().ptr, written);
+    toDealloc[currentSwap].emplace_back(std::move(buf));
+    buf = AGCBuffer(std::move(newBuffer), newAlloc);
+  };
 
   if (buffers.vertices.GetAllocation().size < requiredVerticesSize) {
-    auto newAlloc = MemoryAllocator::Allocate(
-        std::max(requiredVerticesSize,
-                 buffers.vertices.GetAllocation().size * 2),
-        sce::Agc::Alignment::kBuffer);
-    sce::Agc::Core::BufferSpec vertexBufSpec;
-    vertexBufSpec.initAsRegularBuffer(
-        newAlloc.ptr, sizeof(Rendering::MeshData::SkinnedVertex),
-        newAlloc.size / sizeof(Rendering::MeshData::SkinnedVertex));
-    sce::Agc::Core::Buffer newBuffer;
-    {
-      SceError error = sce::Agc::Core::initialize(&newBuffer, &vertexBufSpec);
-      PS5_ASSERT(error == SCE_OK, "Failed to create vertex AGC Buffer.");
-    }
+    realloc(buffers.vertices, requiredVerticesSize,
+            sizeof(Rendering::MeshData::Vertex), buffers.vertexEnd);
+  }
 
-    if (buffers.vertices.GetAllocation().valid()) {
-      buffers.vertices.GetAllocation().copyTo(newAlloc.ptr, buffers.vertexEnd);
-      toDealloc[currentSwap].emplace_back(std::move(buffers.vertices));
-    }
-    buffers.vertices = AGCBuffer(newBuffer, std::move(newAlloc));
+  if (buffers.skinData.GetAGCPointer() != nullptr &&
+      buffers.skinData.GetAllocation().size < requiredSkinSize) {
+    realloc(buffers.skinData, requiredSkinSize,
+            sizeof(Rendering::MeshData::Skin), buffers.skinDataEnd);
   }
 
   if (buffers.indices.GetAllocation().size < requiredIndicesSize) {
-    auto newAlloc = MemoryAllocator::Allocate(
-        std::max(requiredIndicesSize, buffers.indices.GetAllocation().size * 2),
-        sce::Agc::Alignment::kBuffer);
-    sce::Agc::Core::BufferSpec indexBufSpec;
-    indexBufSpec.initAsRegularBuffer(newAlloc.ptr, sizeof(uint32_t),
-                                     newAlloc.size / sizeof(uint32_t));
-    sce::Agc::Core::Buffer newBuffer;
-    {
-      SceError error = sce::Agc::Core::initialize(&newBuffer, &indexBufSpec);
-      PS5_ASSERT(error == SCE_OK, "Failed to create index AGC Buffer.");
-    }
-    if (buffers.indices.GetAllocation().valid()) {
-      buffers.indices.GetAllocation().copyTo(newAlloc.ptr, buffers.indexEnd);
-      toDealloc[currentSwap].emplace_back(std::move(buffers.indices));
-    }
-    buffers.indices = AGCBuffer(newBuffer, std::move(newAlloc));
+    realloc(buffers.indices, requiredIndicesSize, sizeof(uint32_t),
+            buffers.indexEnd);
+  }
+
+  if (buffers.meshData.GetAllocation().size < requiredMeshDataSize) {
+    realloc(buffers.meshData, requiredMeshDataSize, sizeof(MeshData),
+            buffers.meshDataEnd);
   }
 
   std::vector<Rendering::Mesh> meshes{};
 
   uint32_t firstVertex =
-      buffers.vertexEnd / sizeof(Rendering::MeshData::SkinnedVertex);
+      buffers.vertexEnd / sizeof(Rendering::MeshData::Vertex);
+  uint32_t firstSkin = buffers.skinDataEnd / sizeof(Rendering::MeshData::Skin);
   uint32_t firstIndex = buffers.indexEnd / sizeof(uint32_t);
+  uint32_t firstMesh = buffers.meshDataEnd / sizeof(MeshData);
 
-  NCL::Rendering::MeshData::SkinnedVertex *vertexMapping =
-      reinterpret_cast<NCL::Rendering::MeshData::SkinnedVertex *>(
+  NCL::Rendering::MeshData::Vertex *vertexMapping =
+      reinterpret_cast<NCL::Rendering::MeshData::Vertex *>(
           static_cast<uint8_t *>(buffers.vertices.GetAllocation().ptr) +
           buffers.vertexEnd);
+  NCL::Rendering::MeshData::Skin *skinMapping =
+      reinterpret_cast<NCL::Rendering::MeshData::Skin *>(
+          static_cast<uint8_t *>(buffers.skinData.GetAllocation().ptr) +
+          buffers.skinDataEnd);
   uint32_t *indexMapping = reinterpret_cast<uint32_t *>(
       static_cast<uint8_t *>(buffers.indices.GetAllocation().ptr) +
       buffers.indexEnd);
+  MeshData *meshDataMapping = reinterpret_cast<MeshData *>(
+      static_cast<uint8_t *>(buffers.meshData.GetAllocation().ptr) +
+      buffers.meshDataEnd);
+
   for (auto &mesh : meshData) {
     memcpy(vertexMapping, mesh.GetVertexData().data(),
-           mesh.GetVertexData().size() *
-               sizeof(Rendering::MeshData::SkinnedVertex));
+           mesh.GetVertexData().size() * sizeof(Rendering::MeshData::Vertex));
+
+    auto &skinData = mesh.GetSkinData();
+    if (!skinData.empty()) {
+      memcpy(skinMapping, skinData.data(),
+             skinData.size() * sizeof(Rendering::MeshData::Skin));
+    }
 
     memcpy(indexMapping, mesh.GetIndexData().data(),
-           mesh.GetIndexData().size() * sizeof(unsigned int));
+           mesh.GetIndexData().size() * sizeof(uint32_t));
 
     vertexMapping += mesh.GetVertexData().size();
+    skinMapping += mesh.GetSkinData().size();
     indexMapping += mesh.GetIndexData().size();
 
     auto submeshes = mesh.GetSubMeshes();
-    if (submeshes.empty()) {
-      submeshes.push_back(
-          {0, static_cast<int32_t>(mesh.GetIndexData().size())});
+
+    meshes.emplace_back(
+        Mesh{.firstVertex = firstVertex,
+             .firstIndex = firstIndex,
+             .vertexCount = static_cast<uint32_t>(mesh.GetVertexCount()),
+             .skinOffset = firstSkin,
+             .subMeshes = std::move(submeshes)});
+
+    for (auto &submesh : submeshes) {
+      submesh.index = firstMesh++;
+      MeshData d{
+          .minBounds = submesh.minBounds,
+          .indexCount = static_cast<uint32_t>(submesh.count),
+          .maxBounds = submesh.maxBounds,
+          .firstIndex = firstIndex + submesh.start,
+          .firstVertex = firstVertex,
+      };
+      memcpy(meshDataMapping, &d, sizeof(MeshData));
+      ++meshDataMapping;
     }
 
-    meshes.emplace_back(firstVertex, firstIndex, std::move(submeshes));
+    PS5_DEBUG("Written mesh with ", mesh.GetVertexData().size(), " vertices, ",
+              mesh.GetIndexData().size(), " indices at offsets ", firstVertex,
+              ", ", firstIndex);
+
+    firstVertex += mesh.GetVertexData().size();
+    firstIndex += mesh.GetIndexData().size();
+    firstSkin += skinData.size();
   }
 
   buffers.vertexEnd += meshVerticesSize;
   buffers.indexEnd += meshIndicesSize;
+  buffers.skinDataEnd += meshSkinSize;
+  buffers.meshDataEnd += meshDataSize;
 
   return meshes;
 }
@@ -360,11 +482,35 @@ LoadedGLTFScene AGCRenderer::LoadGltf(const std::string &filename) {
 }
 
 Rendering::SharedTexture AGCRenderer::LoadTexture(const std::string &name) {
-  return nullptr;
-}
-Rendering::SharedShader AGCRenderer::LoadShader(const std::string &vertex,
-                                                const std::string &fragment) {
-  return nullptr;
+  auto t = std::make_shared<AGCTexture>(name);
+
+  size_t requiredTextureSize =
+      buffers.texturesEnd + sizeof(sce::Agc::Core::Texture);
+  if (buffers.textures.GetAllocation().size < requiredTextureSize) {
+    auto newAlloc = MemoryAllocator::Allocate(requiredTextureSize,
+                                              sce::Agc::Alignment::kBuffer);
+    sce::Agc::Core::BufferSpec spec;
+    spec.initAsRegularBuffer(newAlloc.ptr, sizeof(sce::Agc::Core::Texture),
+                             newAlloc.size / sizeof(sce::Agc::Core::Texture));
+    sce::Agc::Core::Buffer newBuffer;
+    sce::Agc::Core::initialize(&newBuffer, &spec);
+    memcpy(newAlloc.ptr, buffers.textures.GetAllocation().ptr,
+           buffers.texturesEnd);
+    toDealloc[currentSwap].emplace_back(std::move(buffers.textures));
+    buffers.textures = AGCBuffer(std::move(newBuffer), newAlloc);
+  }
+
+  sce::Agc::Core::Texture *texMapping =
+      reinterpret_cast<sce::Agc::Core::Texture *>(
+          static_cast<uint8_t *>(buffers.textures.GetAllocation().ptr) +
+          buffers.texturesEnd);
+  *texMapping = *t->GetAGCPointer();
+
+  t->SetIndex(buffers.texturesEnd / sizeof(sce::Agc::Core::Texture));
+
+  buffers.texturesEnd += sizeof(sce::Agc::Core::Texture);
+
+  return t;
 }
 
 Rendering::SharedTexture
@@ -374,9 +520,9 @@ AGCRenderer::LoadCubemap(const std::string &right, const std::string &left,
   return nullptr;
 }
 
-std::vector<size_t>
+std::vector<uint32_t>
 AGCRenderer::LoadMaterialLayers(const std::vector<GLTFMaterialLayer> &layers) {
-  return std::vector{0, layers.size()};
+  return std::vector<uint32_t>(0u, layers.size());
 }
 
 sce::Agc::CxDepthRenderTarget AGCRenderer::CreateDepthBufferTarget(

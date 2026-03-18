@@ -99,7 +99,8 @@ void MainMenu::Update(float dt) {
   ImGui::Begin("##MainMenu", nullptr,
                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
                    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
-                   ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus);
+                   ImGuiWindowFlags_NoCollapse |
+                   ImGuiWindowFlags_NoBringToFrontOnFocus);
 
   // Title
   {
@@ -817,18 +818,19 @@ void MainMenu::UpdateTypeName(float dt) {
   }
   PushButtonStyle(ImVec4(0.18f, 0.55f, 0.34f, 1.0f));
   if (CenteredButton("Next", buttonSize, centerX) && canProceed) {
-      playerName = nameBuffer;
+    playerName = nameBuffer;
 
-      if (gameMode == GameMode::Multiplayer) {
-          characterChoice = (networkRole == NetworkRole::Host) ? CharacterChoice::Zeta : CharacterChoice::Theta;
-          localReady = false;
-          remoteReady = false;
-          currentState = GameState::WaitingRoom;
-      }
-      else {
-          characterChoice = CharacterChoice::None;
-          currentState = GameState::SelectCharacter;
-      }
+    if (gameMode == GameMode::Multiplayer) {
+      characterChoice = (networkRole == NetworkRole::Host)
+                            ? CharacterChoice::Zeta
+                            : CharacterChoice::Theta;
+      localReady = false;
+      remoteReady = false;
+      currentState = GameState::WaitingRoom;
+    } else {
+      characterChoice = CharacterChoice::None;
+      currentState = GameState::SelectCharacter;
+    }
   }
   PopButtonStyle();
   if (!canProceed) {
@@ -840,8 +842,8 @@ void MainMenu::UpdateTypeName(float dt) {
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
   if (CenteredButton("Back", buttonSize, centerX)) {
-      localReady = false;
-      remoteReady = false;
+    localReady = false;
+    remoteReady = false;
 
     if (gameMode == GameMode::Multiplayer) {
       currentState = GameState::TypeName;
@@ -1403,11 +1405,11 @@ void MainMenu::TogglePause(GameState returnState) {
 }
 
 void MainMenu::ReturnToMainMenu() {
-    gameMode = GameMode::Singleplayer;
-    networkRole = NetworkRole::None;
-    std::memset(nameBuffer, 0, sizeof(nameBuffer));
-    std::memset(nameBuffer2, 0, sizeof(nameBuffer2));
-    currentState = GameState::MainMenu;
+  gameMode = GameMode::Singleplayer;
+  networkRole = NetworkRole::None;
+  std::memset(nameBuffer, 0, sizeof(nameBuffer));
+  std::memset(nameBuffer2, 0, sizeof(nameBuffer2));
+  currentState = GameState::MainMenu;
 }
 
 void MainMenu::BeginLoading(GameState targetState,
@@ -1532,35 +1534,41 @@ void MainMenu::UpdatePauseMenu(float dt) {
 }
 
 void MainMenu::RenderNotifications(float dt) {
-    for (auto& n : globalNotifications) {
-        n.timeRemaining -= dt;
-    }
-    std::erase_if(globalNotifications, [](const Notification& n) { return n.timeRemaining <= 0.0f; });
+  for (auto &n : globalNotifications) {
+    n.timeRemaining -= dt;
+  }
+  std::erase_if(globalNotifications,
+                [](const Notification &n) { return n.timeRemaining <= 0.0f; });
 
-    if (globalNotifications.empty()) return;
+  if (globalNotifications.empty())
+    return;
 
-    const float padding = 10.0f;
-    ImVec2 viewportSize = ImGui::GetMainViewport()->Size;
-    float yOffset = padding;
+  const float padding = 10.0f;
+  Vector2i viewportSize = Window::GetWindow()->GetScreenSize();
+  float yOffset = padding;
 
-    for (size_t i = 0; i < globalNotifications.size(); ++i) {
-        auto& n = globalNotifications[i];
-        float alpha = std::min(n.timeRemaining, 1.0f); // fade out in last second
+  for (size_t i = 0; i < globalNotifications.size(); ++i) {
+    auto &n = globalNotifications[i];
+    float alpha = std::min(n.timeRemaining, 1.0f); // fade out in last second
 
-        ImGui::SetNextWindowPos(ImVec2(viewportSize.x - padding, yOffset), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
-        ImGui::SetNextWindowBgAlpha(1.f * alpha);
+    ImGui::SetNextWindowPos(ImVec2(viewportSize.x - padding, yOffset),
+                            ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+    ImGui::SetNextWindowBgAlpha(1.f * alpha);
 
-        std::string windowName = "##notification_" + std::to_string(i);
-        ImGui::Begin(windowName.c_str(), nullptr,
-            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
-            ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove);
+    std::string windowName = "##notification_" + std::to_string(i);
+    ImGui::Begin(windowName.c_str(), nullptr,
+                 ImGuiWindowFlags_NoDecoration |
+                     ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoFocusOnAppearing |
+                     ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove);
 
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(n.colour.x, n.colour.y, n.colour.z, alpha));
-        ImGui::TextUnformatted(n.message.c_str());
-        ImGui::PopStyleColor();
+    ImGui::PushStyleColor(ImGuiCol_Text,
+                          ImVec4(n.colour.x, n.colour.y, n.colour.z, alpha));
+    ImGui::TextUnformatted(n.message.c_str());
+    ImGui::PopStyleColor();
 
-        yOffset += ImGui::GetWindowHeight() + 4.0f;
-        ImGui::End();
-    }
+    yOffset += ImGui::GetWindowHeight() + 4.0f;
+    ImGui::End();
+  }
 }

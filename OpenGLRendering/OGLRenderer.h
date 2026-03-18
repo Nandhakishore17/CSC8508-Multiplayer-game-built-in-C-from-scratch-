@@ -90,7 +90,7 @@ public:
                             const std::string &front,
                             const std::string &back) final;
   Rendering::SharedShader LoadShader(const std::string &vertex,
-                                     const std::string &fragment) final;
+                                     const std::string &fragment);
 
   struct GBuffer {
     gl::Texture albedo = gl::Texture::uninitialized();

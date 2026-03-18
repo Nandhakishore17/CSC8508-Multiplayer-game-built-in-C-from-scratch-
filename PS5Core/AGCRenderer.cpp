@@ -18,7 +18,6 @@ License: MIT (see LICENSE file at the top of the source tree)
 #include <video_out.h>
 
 #include <stdlib.h>
-size_t sceLibcHeapSize = 256 * 1024 * 1024; // ImGui is using malloc/free.
 
 #define ENABLE_SCE_AGC_IMGUI_IMPL
 #include "imgui/imgui_agc.h"
@@ -31,6 +30,7 @@ SHADER(LightCombineShader, ps)
 
 SHADER(FullscreenShader, gs)
 SHADER(BlitShader, ps)
+SHADER(FxaaShader, ps)
 
 SHADER(CullShader, cs)
 SHADER(LightCullShader, cs)
@@ -89,8 +89,16 @@ void AGCRenderer::Render() {
   StartFrame();
 
   activeScene.view<components::Transform>().each(
+      [](components::Transform &transform) { transform.resetFrameFlags(); });
+
+  activeScene.view<components::Transform>().each(
       [](components::Transform &transform) {
         transform.recalculateGlobalTransform();
+      });
+
+  activeScene.view<components::Animation>().each(
+      [](components::Animation &animation) {
+        animation.update(Window::GetTimer().GetTimeDeltaSeconds());
       });
 
   auto &f = currentFrame();
@@ -122,29 +130,15 @@ void AGCRenderer::Render() {
     sce::Agc::Core::gpuSyncEvent(
         &frameContext->m_dcb, sce::Agc::Core::SyncWaitMode::kDrainGraphics,
         sce::Agc::Core::SyncCacheOp::kFlushWritesToGl2);
-  }
 
-  frameContext->m_dcb.waitUntilSafeForRendering(videoHandle, currentSwap);
-  frameContext->m_sb.setState(backBuffers[currentSwap].renderTarget);
-  frameContext->m_sb.setState(backBuffers[currentSwap].targetMask);
-  sce::Agc::CxViewport vp;
-  sce::Agc::Core::setViewport(&vp, SCREENWIDTH, SCREENHEIGHT, 0, 0, 0.f, 1.f);
-  frameContext->m_sb.setState(vp);
-
-  if (!data.cameras.empty()) {
-    frameContext->setShaders(nullptr, fullscreenV, blitF,
-                             sce::Agc::UcPrimitiveType::Type::kRectList);
-
-    auto &gs = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kGs);
-    auto &ps = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kPs);
-    gs.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
-        .setBuffers(5, 1, &currentFrame().cameraBuffer)
-        .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer);
-    ps.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
-        .setTextures(0, 1, &lightCombineBuffer.target.texture)
-        .setSamplers(0, 1, &defaultSampler);
-
-    frameContext->drawIndexAuto(3);
+    postProcess();
+  } else {
+    frameContext->m_dcb.waitUntilSafeForRendering(videoHandle, currentSwap);
+    frameContext->m_sb.setState(backBuffers[currentSwap].renderTarget);
+    frameContext->m_sb.setState(backBuffers[currentSwap].targetMask);
+    sce::Agc::CxViewport vp;
+    sce::Agc::Core::setViewport(&vp, SCREENWIDTH, SCREENHEIGHT, 0, 0, 0.f, 1.f);
+    frameContext->m_sb.setState(vp);
   }
 
   ImGui::Render();
@@ -268,6 +262,23 @@ AGCRenderer::WrittenData AGCRenderer::writeFrameData() {
   std::vector<InstanceData> instanceData{};
   instanceData.reserve(view.size_hint());
 
+  struct SkinJob {
+    uint32_t vertexReadIndex;
+    uint32_t skinReadIndex;
+    uint32_t vertexWriteIndex;
+    uint32_t jointReadIndex;
+    uint32_t vertexCount;
+  };
+
+  std::vector<SkinJob> skinJobs{};
+  std::vector<MeshData> skinOutputs{};
+
+  uint32_t firstVertex =
+      buffers.vertexEnd / sizeof(NCL::Rendering::MeshData::Vertex);
+  uint32_t firstMesh = buffers.meshDataEnd / sizeof(MeshData);
+
+  uint32_t maxSkinnedVertexCount = 0;
+
   InstanceData iData{};
   for (const auto &[eId, transform, mesh] : view.each()) {
     ecs::Entity entity{eId, activeScene.getEcs()};
@@ -288,19 +299,102 @@ AGCRenderer::WrittenData AGCRenderer::writeFrameData() {
                " submeshes but material has ", material->indices.size(),
                " layers.");
 
-    for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
-      auto &submesh = mesh.subMeshes[i];
+    auto animation = entity.tryGetComponents<components::Animation>();
 
-      iData.meshIndex = submesh.index;
+    if (animation != nullptr) {
 
-      if (material != nullptr) {
-        iData.materialIndex = material->indices[i];
-      } else {
-        iData.materialIndex = ~0u;
+      SkinJob job{
+          .vertexReadIndex = mesh.firstVertex,
+          .skinReadIndex = mesh.skinOffset,
+          .vertexWriteIndex = firstVertex,
+          .jointReadIndex = animation->getCurrentJointDataIndex(),
+          .vertexCount = mesh.vertexCount,
+      };
+
+      skinJobs.push_back(job);
+
+      maxSkinnedVertexCount = std::max(maxSkinnedVertexCount, mesh.vertexCount);
+
+      for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
+        auto &submesh = mesh.subMeshes[i];
+
+        iData.meshIndex = firstMesh++;
+
+        if (material != nullptr) {
+          iData.materialIndex = material->indices[i];
+        } else {
+          iData.materialIndex = ~0u;
+        }
+
+        if (animation != nullptr) {
+          MeshData out{
+              .minBounds = submesh.minBounds,
+              .indexCount = static_cast<uint32_t>(submesh.count),
+              .maxBounds = submesh.maxBounds,
+              .firstIndex = mesh.firstIndex + submesh.start,
+              .firstVertex = firstVertex,
+          };
+
+          skinOutputs.push_back(out);
+        }
+
+        instanceData.push_back(iData);
       }
 
-      instanceData.push_back(iData);
+      firstVertex += mesh.vertexCount;
+    } else {
+      for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
+        auto &submesh = mesh.subMeshes[i];
+
+        iData.meshIndex = submesh.index;
+
+        if (material != nullptr) {
+          iData.materialIndex = material->indices[i];
+        } else {
+          iData.materialIndex = ~0u;
+        }
+
+        instanceData.push_back(iData);
+      }
     }
+  }
+
+  size_t tempMeshDataSize = skinOutputs.size() * sizeof(MeshData);
+  size_t requiredMeshDataBufferSize = tempMeshDataSize + buffers.meshDataEnd;
+  if (buffers.meshData.GetAllocation().size < requiredMeshDataBufferSize) {
+    auto newAlloc = MemoryAllocator::Allocate(requiredMeshDataBufferSize,
+                                              sce::Agc::Alignment::kBuffer);
+    sce::Agc::Core::BufferSpec meshBufSpec;
+    meshBufSpec.initAsRegularBuffer(newAlloc.ptr, sizeof(MeshData),
+                                    requiredMeshDataBufferSize /
+                                        sizeof(MeshData));
+    sce::Agc::Core::Buffer newBuffer;
+    sce::Agc::Core::initialize(&newBuffer, &meshBufSpec);
+    memcpy(newAlloc.ptr, buffers.meshData.GetAllocation().ptr,
+           buffers.meshDataEnd);
+    toDealloc[currentSwap].push_back(std::move(buffers.meshData));
+    buffers.meshData = AGCBuffer(newBuffer, std::move(newAlloc));
+  }
+  memcpy(static_cast<MeshData *>(buffers.meshData.GetAllocation().ptr) +
+             buffers.meshDataEnd,
+         skinOutputs.data(), skinOutputs.size() * sizeof(MeshData));
+
+  size_t requiredVertexBufferSize =
+      firstVertex * sizeof(NCL::Rendering::MeshData::Vertex);
+  if (buffers.vertices.GetAllocation().size < requiredVertexBufferSize) {
+
+    auto newAlloc = MemoryAllocator::Allocate(requiredVertexBufferSize,
+                                              sce::Agc::Alignment::kBuffer);
+    sce::Agc::Core::BufferSpec vertexBufSpec;
+    vertexBufSpec.initAsRegularBuffer(
+        newAlloc.ptr, sizeof(NCL::Rendering::MeshData::Vertex),
+        requiredVertexBufferSize / sizeof(NCL::Rendering::MeshData::Vertex));
+    sce::Agc::Core::Buffer newBuffer;
+    sce::Agc::Core::initialize(&newBuffer, &vertexBufSpec);
+    memcpy(newAlloc.ptr, buffers.vertices.GetAllocation().ptr,
+           buffers.vertexEnd);
+    toDealloc[currentSwap].push_back(std::move(buffers.vertices));
+    buffers.vertices = AGCBuffer(newBuffer, std::move(newAlloc));
   }
 
   data.instances = instanceData.size();
@@ -310,6 +404,7 @@ AGCRenderer::WrittenData AGCRenderer::writeFrameData() {
   data.instanceDataSize = instanceData.size() * sizeof(InstanceData);
   data.pointLightDataSize = pointLightData.size() * sizeof(PointLightData);
   data.shadowMatrixDataSize = shadowMatrices.size() * sizeof(Matrix4);
+  size_t skinDataSize = skinJobs.size() * sizeof(SkinJob);
 
   using A = sce::Agc::Alignment;
   size_t offset = data.cameraDataSize;
@@ -322,7 +417,11 @@ AGCRenderer::WrittenData AGCRenderer::writeFrameData() {
   offset = NCL::Maths::align(offset, A::kBuffer);
   data.shadowMatrixDataOffset = static_cast<uint32_t>(offset);
   offset += data.shadowMatrixDataSize;
+  offset = NCL::Maths::align(offset, A::kBuffer);
+  size_t skinDataOffset = offset;
+  offset += skinDataSize;
 
+  sce::Agc::Core::Buffer skinBuffer;
   if (f.allocation.size < offset) {
     PS5_TRACE("Resizing frame buffer from ", f.allocation.size, " to ", offset);
     f.allocation.dealloc();
@@ -332,6 +431,7 @@ AGCRenderer::WrittenData AGCRenderer::writeFrameData() {
     sce::Agc::Core::BufferSpec instanceBufSpec;
     sce::Agc::Core::BufferSpec pointLightBufSpec;
     sce::Agc::Core::BufferSpec shadowMatrixBufSpec;
+    sce::Agc::Core::BufferSpec skinBufSpec;
     cameraBufSpec.initAsRegularBuffer(f.allocation.ptr,
                                       sizeof(components::Camera::Uniforms),
                                       cameraData.size());
@@ -344,6 +444,8 @@ AGCRenderer::WrittenData AGCRenderer::writeFrameData() {
     shadowMatrixBufSpec.initAsRegularBuffer(
         f.allocation.ptr + data.shadowMatrixDataOffset, sizeof(Matrix4),
         shadowMatrices.size());
+    skinBufSpec.initAsRegularBuffer(f.allocation.ptr + skinDataOffset,
+                                    sizeof(SkinJob), skinJobs.size());
     SceError error =
         sce::Agc::Core::initialize(&f.cameraBuffer, &cameraBufSpec);
     PS5_ASSERT(error == SCE_OK, "Failed to create camera AGC Buffer.");
@@ -354,13 +456,8 @@ AGCRenderer::WrittenData AGCRenderer::writeFrameData() {
     error =
         sce::Agc::Core::initialize(&f.shadowMatrixBuffer, &shadowMatrixBufSpec);
     PS5_ASSERT(error == SCE_OK, "Failed to create shadow matrix AGC Buffer.");
-
-#ifndef NDEBUG
-
-    sce::Agc::ResourceRegistration::registerResource(
-        nullptr, 0, f.allocation.ptr, data.cameraDataSize, "Camera Buffer",
-        sce::Agc::ResourceRegistration::ResourceType::kGenericBuffer, 0);
-#endif
+    error = sce::Agc::Core::initialize(&skinBuffer, &skinBufSpec);
+    PS5_ASSERT(error == SCE_OK, "Failed to create skin AGC Buffer.");
   }
 
   memcpy(f.allocation.ptr, cameraData.data(),
@@ -371,6 +468,20 @@ AGCRenderer::WrittenData AGCRenderer::writeFrameData() {
          pointLightData.size() * sizeof(PointLightData));
   memcpy(f.allocation.ptr + data.shadowMatrixDataOffset, shadowMatrices.data(),
          shadowMatrices.size() * sizeof(Matrix4));
+  memcpy(f.allocation.ptr + skinDataOffset, skinJobs.data(),
+         skinJobs.size() * sizeof(SkinJob));
+
+  if (!skinJobs.empty()) {
+    frameContext->setCsShader(skinC);
+    frameContext->m_bdr.getStage(sce::Agc::ShaderType::kCs)
+        .setBuffers(0, 1, buffers.meshData.GetAGCPointer())
+        .setBuffers(1, 1, &skinBuffer)
+        .setBuffers(2, 1, buffers.vertices.GetAGCPointer())
+        .setBuffers(3, 1, buffers.skinData.GetAGCPointer())
+        .setBuffers(4, 1, buffers.jointData.GetAGCPointer());
+
+    frameContext->dispatch(maxSkinnedVertexCount / 64 + 1, skinJobs.size(), 1);
+  }
 
   return data;
 }
@@ -448,8 +559,6 @@ void AGCRenderer::drawDeferred(const WrittenData &data) {
   frameContext->m_dcb.setBaseDrawIndirectArgs(
       currentFrame().drawArgsAllocation.ptr);
 
-  PS5_TRACE("Issuing draw call with ", drawArgs.size(), " draw args");
-
   frameContext->drawIndexIndirectMulti(0, drawArgs.size(), nullptr,
                                        sizeof(sce::Agc::DrawIndexIndirectArgs));
 }
@@ -485,6 +594,14 @@ void AGCRenderer::drawLights(const WrittenData &data) {
       .setDepthWrite(sce::Agc::CxDepthStencilControl::DepthWrite::kDisable);
   frameContext->m_sb.setState(depthControl);
 
+  sce::Agc::CxClipControl clip;
+  clip.init().setClipSpace(sce::Agc::CxClipControl::ClipSpace::kDX);
+  frameContext->m_sb.setState(clip);
+
+  frameContext->m_dcb.setIndexBuffer(buffers.indices.GetAllocation().ptr);
+  uint32_t indexCount = buffers.indexEnd / sizeof(uint32_t);
+  frameContext->m_dcb.setIndexCount(indexCount);
+
   drawPointLights(data);
 }
 
@@ -492,15 +609,14 @@ void AGCRenderer::drawPointLights(const WrittenData &data) {
   frameContext->setShaders(nullptr, pointLightV, pointLightF,
                            sce::Agc::UcPrimitiveType::Type::kTriList);
 
-  frameContext->m_dcb.setIndexBuffer(buffers.indices.GetAllocation().ptr);
-  frameContext->m_dcb.setIndexCount(buffers.indexEnd / sizeof(uint32_t));
-
   auto &gs = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kGs);
   gs.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
       .setVertexBuffers(0, 1, buffers.vertices.GetAGCPointer())
       .setVertexBuffers(1, 1, &currentFrame().pointLightBuffer)
       .setBuffers(5, 1, &currentFrame().cameraBuffer)
-      .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer);
+      .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer)
+      .setVertexOffset(0)
+      .setInstanceOffset(0);
 
   auto &ps = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kPs);
   ps.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
@@ -514,29 +630,20 @@ void AGCRenderer::drawPointLights(const WrittenData &data) {
       .setTextures(3, 1, &gBuffer.depth.texture)
       .setSamplers(0, 1, &defaultSampler);
 
-  size_t drawArgsSize = sizeof(sce::Agc::DrawIndexIndirectArgs);
-  if (currentFrame().drawArgsAllocation.size < drawArgsSize) {
-    PS5_TRACE("Resizing draw args buffer from ",
-              currentFrame().drawArgsAllocation.size, " to ", drawArgsSize);
-    auto alloc = MemoryAllocator::Allocate<sce::Agc::DrawIndexIndirectArgs>(
-        drawArgsSize, sce::Agc::Alignment::kBuffer);
-    frameContext->m_dcb.setBaseDrawIndirectArgs(alloc.ptr);
-    currentFrame().drawArgsAllocation.dealloc();
-    currentFrame().drawArgsAllocation = std::move(alloc);
-  }
+  uint32_t indexCount = meshes.sphere.subMeshes[0].count;
+  uint32_t indexOffset = meshes.sphere.firstIndex;
+
   auto arg = currentFrame().drawArgsAllocation.ptr;
   arg->m_baseVertexLocation = meshes.sphere.firstVertex;
-  arg->m_indexCountPerInstance = meshes.sphere.subMeshes[0].count;
-  arg->m_startIndexLocation =
-      meshes.sphere.subMeshes[0].start + meshes.sphere.firstIndex;
+  arg->m_indexCountPerInstance = indexCount;
+  arg->m_startIndexLocation = indexOffset;
   arg->m_instanceCount = data.pointLights.size();
   arg->m_startInstanceLocation = 0;
 
   frameContext->m_dcb.setBaseDrawIndirectArgs(
       currentFrame().drawArgsAllocation.ptr);
 
-  frameContext->m_dcb.drawIndexIndirect(0, frameContext->getDrawModifier());
-  frameContext->postDraw();
+  frameContext->drawIndexIndirect(0);
 }
 
 void AGCRenderer::combineLights() {
@@ -544,10 +651,6 @@ void AGCRenderer::combineLights() {
 
   frameContext->setShaders(nullptr, fullscreenV, lightCombineF,
                            sce::Agc::UcPrimitiveType::Type::kRectList);
-
-  sce::Agc::CxClipControl clip;
-  clip.init().setClipSpace(sce::Agc::CxClipControl::ClipSpace::kDX);
-  frameContext->m_sb.setState(clip);
 
   sce::Agc::CxBlendControl blendControl;
   blendControl.init().setBlend(sce::Agc::CxBlendControl::Blend::kDisable);
@@ -573,6 +676,37 @@ void AGCRenderer::combineLights() {
   frameContext->drawIndexAuto(3);
 }
 
+void AGCRenderer::postProcess() {
+  frameContext->setShaders(nullptr, fullscreenV, fxaaF,
+                           sce::Agc::UcPrimitiveType::Type::kRectList);
+
+  Vector2 *res = (Vector2 *)frameContext->m_dcb.allocateTopDown(
+      {sizeof(Vector2), sce::Agc::Alignment::kBuffer});
+  res->x = static_cast<float>(SCREENWIDTH);
+  res->y = static_cast<float>(SCREENHEIGHT);
+
+  auto &gs = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kGs);
+  auto &ps = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kPs);
+
+  gs.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
+      .setBuffers(5, 1, &currentFrame().cameraBuffer)
+      .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer);
+
+  ps.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
+      .setUserSrtBuffer(res, sizeof(Vector2) / sizeof(uint32_t))
+      .setTextures(0, 1, &lightCombineBuffer.target.texture)
+      .setSamplers(0, 1, &defaultSampler);
+
+  frameContext->m_dcb.waitUntilSafeForRendering(videoHandle, currentSwap);
+  frameContext->m_sb.setState(backBuffers[currentSwap].renderTarget);
+  frameContext->m_sb.setState(backBuffers[currentSwap].targetMask);
+  sce::Agc::CxViewport vp;
+  sce::Agc::Core::setViewport(&vp, SCREENWIDTH, SCREENHEIGHT, 0, 0, 0.f, 1.f);
+  frameContext->m_sb.setState(vp);
+
+  frameContext->drawIndexAuto(3);
+}
+
 void AGCRenderer::createShaders() {
   PS5_TRACE("Loading shaders");
 #define MAKE_SHADER(name, embed)                                               \
@@ -588,6 +722,7 @@ void AGCRenderer::createShaders() {
 
   MAKE_SHADER(fullscreenV, FullscreenShader::gs);
   MAKE_SHADER(blitF, BlitShader::ps);
+  MAKE_SHADER(fxaaF, FxaaShader::ps);
 
   MAKE_SHADER(cullC, CullShader::cs);
   MAKE_SHADER(lightCullC, LightCullShader::cs);
@@ -599,98 +734,65 @@ AGCRenderer::AGCRenderer(Window &w, NCL::Scene &scene)
     : RendererBase(w, scene) {
   setupRenderCore();
 
+  windowSize.x = SCREENWIDTH;
+  windowSize.y = SCREENHEIGHT;
+
   createShaders();
 
   GLTFLoader::SetTextureConstructionFunction(
       [this](const std::string &str) { return LoadTexture(str); });
 
+  auto mkBuf = [](size_t size, size_t stride) {
+    auto alloc = MemoryAllocator::Allocate(size, sce::Agc::Alignment::kBuffer);
+    sce::Agc::Core::BufferSpec bufSpec;
+    bufSpec.initAsRegularBuffer(alloc.ptr, stride, size / stride);
+    sce::Agc::Core::Buffer buffer;
+    SceError error = sce::Agc::Core::initialize(&buffer, &bufSpec);
+    PS5_ASSERT(error == SCE_OK, "Failed to create AGC Buffer.");
+    return AGCBuffer(buffer, std::move(alloc));
+  };
+
   PS5_TRACE("Setting up buffers");
   constexpr size_t initialVertexCount = 10'000;
-  constexpr size_t sizePerVertex =
-      sizeof(NCL::Rendering::MeshData::SkinnedVertex);
+  constexpr size_t sizePerVertex = sizeof(NCL::Rendering::MeshData::Vertex);
   constexpr size_t totalVertexBufferSize = initialVertexCount * sizePerVertex;
-  auto vertexData = MemoryAllocator::Allocate(totalVertexBufferSize,
-                                              sce::Agc::Alignment::kBuffer);
-  PS5_TRACE("Vertex buffer allocated, setting up AGC buffer");
-  sce::Agc::Core::BufferSpec vertexBufSpec;
-  vertexBufSpec.initAsRegularBuffer(vertexData.ptr, sizePerVertex,
-                                    initialVertexCount);
-
-  {
-    sce::Agc::Core::Buffer newBuffer;
-    SceError error = sce::Agc::Core::initialize(&newBuffer, &vertexBufSpec);
-    PS5_ASSERT(error == SCE_OK, "Failed to create vertex AGC Buffer.");
-    buffers.vertices = AGCBuffer(newBuffer, std::move(vertexData));
-  }
+  buffers.vertices = mkBuf(totalVertexBufferSize, sizePerVertex);
   PS5_TRACE("Vertex buffer AGC buffer created");
+
+  constexpr size_t initialSkinDataCount = 500;
+  constexpr size_t sizePerSkinData = sizeof(NCL::Rendering::MeshData::Skin);
+  constexpr size_t totalSkinDataBufferSize =
+      initialSkinDataCount * sizePerSkinData;
+  buffers.skinData = mkBuf(totalSkinDataBufferSize, sizePerSkinData);
 
   constexpr size_t initialIndexCount = 10'000;
   constexpr size_t sizePerIndex = sizeof(unsigned int);
   constexpr size_t totalIndexBufferSize = initialIndexCount * sizePerIndex;
-
-  auto indexData = MemoryAllocator::Allocate(totalIndexBufferSize,
-                                             sce::Agc::Alignment::kBuffer);
-  PS5_TRACE("Index buffer allocated, setting up AGC buffer");
-  sce::Agc::Core::BufferSpec indexBufSpec;
-  indexBufSpec.initAsRegularBuffer(indexData.ptr, sizePerIndex,
-                                   initialIndexCount);
-  {
-    sce::Agc::Core::Buffer newBuffer;
-    SceError error = sce::Agc::Core::initialize(&newBuffer, &indexBufSpec);
-    PS5_ASSERT(error == SCE_OK, "Failed to create index AGC Buffer.");
-    buffers.indices = AGCBuffer(newBuffer, std::move(indexData));
-  }
+  buffers.indices = mkBuf(totalIndexBufferSize, sizePerIndex);
   PS5_TRACE("Index buffer AGC buffer created");
 
   constexpr size_t inititalMeshCount = 10;
   constexpr size_t sizePerMesh = sizeof(MeshData);
   constexpr size_t totalMeshBufferSize = inititalMeshCount * sizePerMesh;
+  buffers.meshData = mkBuf(totalMeshBufferSize, sizePerMesh);
 
-  auto meshData = MemoryAllocator::Allocate(totalMeshBufferSize,
-                                            sce::Agc::Alignment::kBuffer);
-  sce::Agc::Core::BufferSpec meshBufSpec;
-  meshBufSpec.initAsRegularBuffer(meshData.ptr, sizePerMesh, inititalMeshCount);
-  {
-    sce::Agc::Core::Buffer newBuffer;
-    SceError error = sce::Agc::Core::initialize(&newBuffer, &meshBufSpec);
-    PS5_ASSERT(error == SCE_OK, "Failed to create mesh AGC Buffer.");
-    buffers.meshData = AGCBuffer(newBuffer, std::move(meshData));
-  }
+  constexpr size_t initialJointDataCount = 100;
+  constexpr size_t sizePerJointData = sizeof(NCL::Maths::Matrix4);
+  constexpr size_t totalJointDataBufferSize =
+      initialJointDataCount * sizePerJointData;
+  buffers.jointData = mkBuf(totalJointDataBufferSize, sizePerJointData);
 
   constexpr size_t initialTextureCount = 100;
   constexpr size_t sizePerTexture = sizeof(sce::Agc::Core::Texture);
   constexpr size_t totalTextureBufferSize =
       initialTextureCount * sizePerTexture;
-
-  auto textureData = MemoryAllocator::Allocate(totalTextureBufferSize,
-                                               sce::Agc::Alignment::kBuffer);
-  sce::Agc::Core::BufferSpec textureBufSpec;
-  textureBufSpec.initAsRegularBuffer(textureData.ptr, sizePerTexture,
-                                     initialTextureCount);
-  {
-    sce::Agc::Core::Buffer newBuffer;
-    SceError error = sce::Agc::Core::initialize(&newBuffer, &textureBufSpec);
-    PS5_ASSERT(error == SCE_OK, "Failed to create texture AGC Buffer.");
-    buffers.textures = AGCBuffer(newBuffer, std::move(textureData));
-  }
+  buffers.textures = mkBuf(totalTextureBufferSize, sizePerTexture);
 
   constexpr size_t initialMaterialCount = 10;
   constexpr size_t sizePerMaterial = sizeof(MaterialData);
   constexpr size_t totalMaterialBufferSize =
       initialMaterialCount * sizePerMaterial;
-
-  auto materialData = MemoryAllocator::Allocate(totalMaterialBufferSize,
-                                                sce::Agc::Alignment::kBuffer);
-
-  sce::Agc::Core::BufferSpec materialBufSpec;
-  materialBufSpec.initAsRegularBuffer(materialData.ptr, sizePerMaterial,
-                                      initialMaterialCount);
-  {
-    sce::Agc::Core::Buffer newBuffer;
-    SceError error = sce::Agc::Core::initialize(&newBuffer, &materialBufSpec);
-    PS5_ASSERT(error == SCE_OK, "Failed to create material AGC Buffer.");
-    buffers.materialData = AGCBuffer(newBuffer, std::move(materialData));
-  }
+  buffers.materialData = mkBuf(totalMaterialBufferSize, sizePerMaterial);
 
   PS5_TRACE("ImGui Setup");
   IMGUI_CHECKVERSION();

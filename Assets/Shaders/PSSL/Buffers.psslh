@@ -23,6 +23,7 @@ struct PointLightData {
   float radius;
   float3 color;
   uint shadowMatrixIndex;
+  float3 padding;
   uint shadowMapIndex;
 };
 

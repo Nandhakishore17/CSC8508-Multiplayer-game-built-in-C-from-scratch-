@@ -26,6 +26,7 @@ VS_OUTPUT main(uint id : S_VERTEX_ID) {
 	output.position = float4(x*2-1,y*2-1,0,1);
 
 	output.uv = (output.position.xy + 1.0) * 0.5;
+	output.uv.y = 1.0 - output.uv.y;
 
 	Camera cam = Cameras[0];
 
