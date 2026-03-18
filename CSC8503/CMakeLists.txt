@@ -6,6 +6,7 @@ project(CSC8503 LANGUAGES CXX)
 set(Header_Files
     "LoadingScreen.h"
     "MainMenu.h"
+    "ScoreHUD.h"
     "TestGame.h"
     "TutorialGame.h"
     "GameTechRendererInterface.h"
@@ -26,6 +27,7 @@ source_group("Headers" FILES ${All_Header_Files})
 set(Source_Files
     "LoadingScreen.cpp"
     "MainMenu.cpp"
+    "ScoreHUD.cpp"
     "TestGame.cpp"
     "TutorialGame.cpp"
     "gui.cpp"

@@ -1393,9 +1393,11 @@ void MainMenu::UpdateWaitingRoom(float dt) {
 
 void MainMenu::TogglePause(GameState returnState) {
   if (currentState == GameState::Paused) {
+    ScoreHUD::Resume();
     currentState = stateBeforePause;
   } else {
     stateBeforePause = returnState;
+    ScoreHUD::Pause();
     currentState = GameState::Paused;
   }
 }

@@ -54,6 +54,7 @@
 #include "MainMenu.h"
 #include "NetworkSync.h"
 #include "PhysicsSetup.h"
+#include "ScoreHUD.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -77,6 +78,23 @@ namespace {
 		bool aButton = false;
 		bool connected = false;
 	};
+
+	const char* LevelNameForState(GameState state) {
+		switch (state) {
+		case GameState::TestLevel1: return "Level 1";
+		case GameState::TestLevel2: return "Level 2";
+		case GameState::TestLevel3: return "Level 3";
+		default: return "Test";
+		}
+	}
+
+	const char* CharacterNameForChoice(CharacterChoice choice) {
+		switch (choice) {
+		case CharacterChoice::Theta: return "Theta";
+		case CharacterChoice::Zeta: return "Zeta";
+		default: return "Character";
+		}
+	}
 
 	GamepadState PollGamepad() {
 		GamepadState gp;
@@ -114,6 +132,9 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer, JPH::
 	mode = menu.GetNetworkRole();
 	characterChoice = menu.GetCharacterChoice();
 	playerName = menu.GetPlayerName();
+	ScoreHUD::Reset();
+	ScoreHUD::SetPlayerInfo(playerName, CharacterNameForChoice(characterChoice));
+	ScoreHUD::BeginLevel(LevelNameForState(currentState));
 
 	JPH::BodyInterface& joltBodyInterface = physics.GetBodyInterface();
 	// puzzleElements Systems
@@ -269,13 +290,15 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer, JPH::
 			QueueLevelSwitch(next);
 			});
 
-TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& inRenderer,
-                   PhysicsSystem& inPhysics)
-    : scene(scene), renderer(inRenderer), physics(inPhysics) {
-  srand(static_cast<unsigned>(time(nullptr)));
-  InitialiseAssets();
-  renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
+		networkValid = netcode->SetupNetworking();
+		if (!networkValid) {
+			NET_DEBUG("TestGame: Failed to connect to server. Cannot start game.\n");
+			return;
+		}
+	}
 
+	renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
+}
 
 void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
 	if (e.playerIndex == 0) zetaExited = true;
@@ -1227,6 +1250,9 @@ void TestGame::ResetLevel() {
 		netcode->SetPlayerCharacters(zeta.get(), theta.get());
 		if (zeta) zeta->SetNetcode(netcode.get());
 	}
+
+	ScoreHUD::SetPlayerInfo(playerName, CharacterNameForChoice(characterChoice));
+	ScoreHUD::BeginLevel(LevelNameForState(currentState));
 }
 
 void TestGame::UpdateGame(float dt) {
@@ -1401,6 +1427,11 @@ void TestGame::UpdateGame(float dt) {
 		char buf[128];
 		snprintf(buf, sizeof(buf), "Player: %.1f, %.1f, %.1f", pos.x, pos.y, pos.z);
 		Debug::Print(buf, Vector2(5, 15), Debug::YELLOW);
+	}
+
+	if (!paused) {
+		ScoreHUD::Update(dt);
+		ScoreHUD::Render();
 	}
 }
 // == Spawn Wall ===============================================================
@@ -2044,6 +2075,7 @@ void TestGame::QueueLevelSwitch(GameState nextLevel) {
 }
 
 void TestGame::ApplyPendingLevelSwitch() {
+    ScoreHUD::EndLevel();
     currentState = pendingLevel;
     ResetLevel();
     nextStateRequest = GameState::Playing;
