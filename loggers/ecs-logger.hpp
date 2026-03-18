@@ -109,7 +109,7 @@
   }
 #endif
 #else
-#define ECS_ASSERT(cond, ...) (void)0
+#define ECS_ASSERT(cond, ...) (void)0;
 #endif
 
 #ifndef _PS5

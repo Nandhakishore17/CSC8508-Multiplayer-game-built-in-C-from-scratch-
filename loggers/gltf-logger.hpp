@@ -109,7 +109,7 @@
   }
 #endif
 #else
-#define GLTF_ASSERT(cond, ...) (void)0
+#define GLTF_ASSERT(cond, ...) (void)0;
 #endif
 
 #ifndef _PS5

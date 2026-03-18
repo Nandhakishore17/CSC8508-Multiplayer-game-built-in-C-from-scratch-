@@ -1,9 +1,7 @@
 #include "TestGame.h"
-#include "MainMenu.h"
 #include "PlayerCharacter.h"
-#include "ScoreHUD.h"
-#include "ZetaCharacter.h"
 #include "ThetaCharacter.h"
+#include "ZetaCharacter.h"
 
 #include "components/camera.hpp"
 #include "components/color.hpp"
@@ -326,10 +324,11 @@ TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
   renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 }
 
-
-void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
-	if (e.playerIndex == 0) zetaExited = true;
-	else if (e.playerIndex == 1) thetaExited = true;
+void TestGame::OnLevelComplete(const Events::LevelCompleteEvent &e) {
+  if (e.playerIndex == 0)
+    zetaExited = true;
+  else if (e.playerIndex == 1)
+    thetaExited = true;
 
   if (!(zetaExited && thetaExited)) {
     return;
@@ -419,18 +418,18 @@ void TestGame::InitWorld() {
 }
 
 void TestGame::HandleCharacterSwitch() {
-    if (mode == NetworkRole::None) {
-        const Keyboard* kb = Window::GetKeyboard();
-        if (!kb)
-            return;
-        bool tabDown = kb->KeyDown(KeyCodes::TAB);
-        if (tabDown && !tabKeyWasDown) {
-            activeCharacter = (activeCharacter == zeta.get())
-                ? static_cast<PlayerCharacter*>(theta.get())
-                : static_cast<PlayerCharacter*>(zeta.get());
-        }
-        tabKeyWasDown = tabDown;
+  if (mode == NetworkRole::None) {
+    const Keyboard *kb = Window::GetKeyboard();
+    if (!kb)
+      return;
+    bool tabDown = kb->KeyDown(KeyCodes::TAB);
+    if (tabDown && !tabKeyWasDown) {
+      activeCharacter = (activeCharacter == zeta.get())
+                            ? static_cast<PlayerCharacter *>(theta.get())
+                            : static_cast<PlayerCharacter *>(zeta.get());
     }
+    tabKeyWasDown = tabDown;
+  }
 }
 
 void TestGame::SpawnDoors(const std::string &doorName, const Vector3 &position,
