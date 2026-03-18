@@ -711,7 +711,7 @@ void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig>& enemyConfigs) {
 
     for (const auto& config : enemyConfigs) {
         // Spawn enemy through the system
-        auto enemy = enemySystem->SpawnEnemy(config.spawnPosition, config.patrolPointA,
+        auto enemy = enemySystem->SpawnEnemyOfType(config.type, config.spawnPosition, config.patrolPointA,
             config.patrolPointB, playerHandles);
 
         // Add mesh
@@ -1497,12 +1497,14 @@ void TestGame::InitLevel_1() {
     {
       {-10.0f, 1.0f, 10.0f},   // spawnPosition
       {-15.0f, 1.0f, -15.0f},  // patrolPointA
-      {-5.0f, 1.0f, -5.0f}     // patrolPointB
+      {-5.0f, 1.0f, -5.0f},    // patrolPointB
+	  {EnemyType::Metal}       // EnemyType
     },
     {
       {10.0f, 1.0f, 10.0f},    // spawnPosition
       {5.0f, 1.0f, 5.0f},      // patrolPointA
-      {15.0f, 1.0f, 15.0f}     // patrolPointB
+      {15.0f, 1.0f, 15.0f},    // patrolPointB
+      {EnemyType::Water}       // EnemyType
     }
   };
   SpawnEnemies(level1Enemies);
@@ -1681,12 +1683,14 @@ void TestGame::InitLevel_2() {
         {
           {-15.0f, 1.0f, -15.0f},  // spawnPosition
           {-20.0f, 1.0f, -20.0f},  // patrolPointA
-          {-10.0f, 1.0f, -10.0f}   // patrolPointB
+          {-10.0f, 1.0f, -10.0f},  // patrolPointB
+          {EnemyType::Water}       // EnemyType
         },
         {
           {10.0f, 1.0f, 10.0f},    // spawnPosition
           {5.0f, 1.0f, 5.0f},      // patrolPointA
-          {15.0f, 1.0f, 15.0f}     // patrolPointB
+          {15.0f, 1.0f, 15.0f},    // patrolPointB
+          {EnemyType::Metal}       // EnemyType
         }
       };
       SpawnEnemies(level2Enemies);
@@ -1876,12 +1880,14 @@ void TestGame::InitLevel_3() {
         {
           {-15.0f, 1.0f, 15.0f},   // spawnPosition
           {-20.0f, 1.0f, 10.0f},   // patrolPointA
-          {-10.0f, 1.0f, 20.0f}    // patrolPointB
+          {-10.0f, 1.0f, 20.0f},   // patrolPointB
+          {EnemyType::Water}       // EnemyType
         },
         {
           {15.0f, 1.0f, -15.0f},  // spawnPosition
           {20.0f, 1.0f, -20.0f},  // patrolPointA
-          {10.0f, 1.0f, -10.0f}   // patrolPointB
+          {10.0f, 1.0f, -10.0f},  // patrolPointB
+          {EnemyType::Metal}       // EnemyType
         }
       };
       SpawnEnemies(level3Enemies);
