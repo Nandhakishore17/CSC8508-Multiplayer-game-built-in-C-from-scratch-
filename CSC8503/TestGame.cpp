@@ -1758,7 +1758,7 @@ void TestGame::InitLevel_2() {
 		zeta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
 
 		theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface,
-			capsuleMesh, Vector2{ 12.5f, -5.0f });
+			capsuleMesh, Vector2{ -12.5f, -5.0f });
 		theta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
 
 		if (characterChoice == CharacterChoice::Theta) {
