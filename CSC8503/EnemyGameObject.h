@@ -27,8 +27,24 @@ namespace NCL::CSC8503 {
       float chaseRange = 15.0f;
       float attackRange = 3.0f;
       float lostSightDelay = 2.0f;
+	  float maxHealth = 100.0f;
       Vector4 color = { 1.0f, 0.2f, 0.2f, 0.0f }; //rgba
       Vector3 scale = { 0.8f, 1.5f, 0.8f };
+  };
+
+  struct EnemyHealth {
+      float currentHealth = 100.0f;
+      float maxHealth = 100.0f;
+      bool isAlive = true;
+
+      void TakeDamage(float damageAmount) {
+          if (!isAlive) return;
+          currentHealth -= damageAmount;
+          if (currentHealth <= 0.0f) {
+              currentHealth = 0.0f;
+              isAlive = false;
+          }
+	  }
   };
 
   // ECS component to store enemy AI data
@@ -94,6 +110,9 @@ namespace NCL::CSC8503 {
 
     // Update all enemies
     void UpdateEnemies(float dt);
+	void DamageEnemy(ecs::EntityHandle enemyHandle, float damageAmount);
+	bool IsEnemyAlive(ecs::EntityHandle enemyHandle) const;
+	float GetEnemyHealth(ecs::EntityHandle enemyHandle) const;
 
   private:
     EnemyTypeParams GetTypeParams(EnemyType type) const;

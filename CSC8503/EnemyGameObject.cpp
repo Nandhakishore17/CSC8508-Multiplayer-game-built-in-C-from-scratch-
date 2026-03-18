@@ -48,6 +48,7 @@ EnemyTypeParams EnemySystem::GetTypeParams(EnemyType type) const {
         params.chaseRange = 12.0f;
         params.attackRange = 4.0f;
         params.lostSightDelay = 3.0f;
+        params.maxHealth = 150.0f;
         params.color = { 1.0f, 0.0f, 0.0f, 1.0f }; // Red
         params.scale = { 1.0f, 1.8f, 1.0f }; // Taller, bulkier
         break;
@@ -59,6 +60,7 @@ EnemyTypeParams EnemySystem::GetTypeParams(EnemyType type) const {
         params.chaseRange = 18.0f;
         params.attackRange = 2.5f;
         params.lostSightDelay = 1.0f;
+        params.maxHealth = 80.0f;
         params.color = { 0.2f, 0.5f, 1.0f, 1.0f }; // Blue
         params.scale = { 0.6f, 1.3f, 0.6f }; // Smaller, sleeker
         break;
@@ -127,6 +129,13 @@ ecs::Entity EnemySystem::SpawnEnemyOfType(EnemyType type,
 
   // Add AI component
   enemyEntity.addComponent<EnemyAI>(std::move(ai));
+
+  // Add health component with type-specific max health
+  EnemyHealth health;
+  health.maxHealth = typeParams.maxHealth;
+  health.currentHealth = typeParams.maxHealth;
+  health.isAlive = true;
+  enemyEntity.addComponent<EnemyHealth>(health);
 
   return enemyEntity;
 }
@@ -301,17 +310,60 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
 }
 
 void EnemySystem::UpdateEnemies(float dt) {
-  auto& ecs = scene.getEcs();
-  auto view = ecs.view<EnemyAI>();
+    auto& ecs = scene.getEcs();
+    auto view = ecs.view<EnemyAI>();
 
-  for (auto entity : view) {
-    auto& ai = view.get<EnemyAI>(entity);
-    if (ai.stateMachine) {
-      ai.stateMachine->Update(dt);
+    for (auto entity : view) {
+        auto& ai = view.get<EnemyAI>(entity);
+
+        // Check if entity has health component
+        if (!ecs.all_of<EnemyHealth>(entity)) {
+            continue;
+        }
+
+        auto& health = ecs.get<EnemyHealth>(entity);
+
+        // Only update alive enemies
+        if (!health.isAlive) {
+            continue;
+        }
+
+        if (ai.stateMachine) {
+            ai.stateMachine->Update(dt);
+        }
+        // Draw debug info for this enemy
+        DrawDebugInfo(ecs::EntityHandle(entity), ai);
     }
-    // Draw debug info for this enemy
-    DrawDebugInfo(ecs::EntityHandle(entity), ai);
-  }
+}
+
+void EnemySystem::DamageEnemy(ecs::EntityHandle enemyHandle, float damageAmount) {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyHealth>(enemyHandle)) {
+        return;
+    }
+
+    auto& health = ecs.get<EnemyHealth>(enemyHandle);
+    health.TakeDamage(damageAmount);
+}
+
+bool EnemySystem::IsEnemyAlive(ecs::EntityHandle enemyHandle) const {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyHealth>(enemyHandle)) {
+        return false;
+    }
+
+    return ecs.get<EnemyHealth>(enemyHandle).isAlive;
+}
+
+float EnemySystem::GetEnemyHealth(ecs::EntityHandle enemyHandle) const {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyHealth>(enemyHandle)) {
+        return 0.0f;
+    }
+    return ecs.get<EnemyHealth>(enemyHandle).currentHealth;
 }
 
 void EnemySystem::DrawDebugInfo(ecs::EntityHandle enemyHandle, const EnemyAI& ai) {
