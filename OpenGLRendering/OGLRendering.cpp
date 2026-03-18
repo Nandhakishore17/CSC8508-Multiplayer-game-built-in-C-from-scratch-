@@ -341,10 +341,12 @@ Renderer::WrittenData Renderer::writeFrameData() {
     buffers.meshData.bindBase(gl::Buffer::StorageTarget::STORAGE,
                               MESH_DATA_BIND_POINT);
   }
+  if (tempMeshDataSize > 0) {
+      gl::Buffer stagingBuffer(tempMeshDataSize, skinOutputs.data());
+      stagingBuffer.copyTo(buffers.meshData, 0, buffers.meshDataEnd,
+          tempMeshDataSize);
 
-  gl::Buffer stagingBuffer(tempMeshDataSize, skinOutputs.data());
-  stagingBuffer.copyTo(buffers.meshData, 0, buffers.meshDataEnd,
-                       tempMeshDataSize);
+  }
 
   uint32_t requiredVertexBufferSize =
       (firstVertex * sizeof(::NCL::Rendering::MeshData::Vertex));

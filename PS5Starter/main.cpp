@@ -49,114 +49,114 @@ using namespace PS5;
 
 int main() {
 
-    // TODO: Remove "FLOAT" in release, it only makes it play nice with my window
-    // manager
-    constexpr const char* const WINDOW_TITLE = "CSC8508 Team 4 (FLOAT)";
-    constexpr int WINDOW_WIDTH = 1920;
-    constexpr int WINDOW_HEIGHT = 1080;
+	// TODO: Remove "FLOAT" in release, it only makes it play nice with my window
+	// manager
+	constexpr const char* const WINDOW_TITLE = "CSC8508 Team 4 (FLOAT)";
+	constexpr int WINDOW_WIDTH = 1920;
+	constexpr int WINDOW_HEIGHT = 1080;
 
 #ifdef _WIN32
-    Window& window = *Window::CreateGameWindow(WindowInitialisation{
-        .width = WINDOW_WIDTH,
-        .height = WINDOW_HEIGHT,
-        .windowTitle = WINDOW_TITLE,
-        });
+	Window& window = *Window::CreateGameWindow(WindowInitialisation{
+		.width = WINDOW_WIDTH,
+		.height = WINDOW_HEIGHT,
+		.windowTitle = WINDOW_TITLE,
+		});
 #endif
 
-    // Jolt Physics (used by all game modes)
-    NCL::Physics::InitializeJolt();
-    NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
-    NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
-    NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
-    JPH::PhysicsSystem* joltPhysics = NCL::Physics::CreatePhysicsSystem(
-        {}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
-    JPH::TempAllocatorImpl tempAllocator{ 10 * 1024 * 1024 };
+	// Jolt Physics (used by all game modes)
+	NCL::Physics::InitializeJolt();
+	NCL::Physics::BPLayerInterfaceImpl bpLayerInterface;
+	NCL::Physics::ObjectVsBroadPhaseLayerFilterImpl objVsBpFilter;
+	NCL::Physics::ObjectLayerPairFilterImpl objVsObjFilter;
+	JPH::PhysicsSystem* joltPhysics = NCL::Physics::CreatePhysicsSystem(
+		{}, bpLayerInterface, objVsBpFilter, objVsObjFilter);
+	JPH::TempAllocatorImpl tempAllocator{ 10 * 1024 * 1024 };
 
-    unsigned hw = std::thread::hardware_concurrency();
+	unsigned hw = std::thread::hardware_concurrency();
 
-    int workerCount = (hw <= 1) ? 0 : static_cast<int>(hw - 1);
+	int workerCount = (hw <= 1) ? 0 : static_cast<int>(hw - 1);
 
-    JPH::JobSystemThreadPool jobSystem{ JPH::cMaxPhysicsJobs,
-                                       JPH::cMaxPhysicsBarriers, workerCount };
+	JPH::JobSystemThreadPool jobSystem{ JPH::cMaxPhysicsJobs,
+									   JPH::cMaxPhysicsBarriers, workerCount };
 
-  AudioManager::Instance().Initialise();
+	AudioManager::Instance().Initialise();
 
-  FMOD::System* audioSystem = AudioManager::Instance().GetAudioSystem();
+	FMOD::System* audioSystem = AudioManager::Instance().GetAudioSystem();
 
-    FMOD::Channel* channel;
+	FMOD::Channel* channel;
 
-    NetworkBase::Initialise();
+	NetworkBase::Initialise();
 
-    NCL::Scene scene{};
+	NCL::Scene scene{};
 
-    scene.enablePhysicsCleanup(joltPhysics->GetBodyInterface());
+	scene.enablePhysicsCleanup(joltPhysics->GetBodyInterface());
 
-    NCL::Rendering::RendererResourceInfo rendererInfo{
+	NCL::Rendering::RendererResourceInfo rendererInfo{
 
-    };
+	};
 
 #ifdef _PS5
-    PS5_TRACE("Creating PS5 Window");
-    PS5Window window{ WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT };
-    PS5_TRACE("Creating AGC Renderer");
+	PS5_TRACE("Creating PS5 Window");
+	PS5Window window{ WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT };
+	PS5_TRACE("Creating AGC Renderer");
 
-    AGCRenderer renderer{ window, scene };
+	AGCRenderer renderer{ window, scene };
 
-    PS5_TRACE("Mapping controller inputs");
-    PS5Controller* c = window.GetController();
+	PS5_TRACE("Mapping controller inputs");
+	PS5Controller* c = window.GetController();
 
-    c->MapAxis(0, "LeftX");
-    c->MapAxis(1, "LeftY");
+	c->MapAxis(0, "LeftX");
+	c->MapAxis(1, "LeftY");
 
-    c->MapAxis(2, "RightX");
-    c->MapAxis(3, "RightY");
+	c->MapAxis(2, "RightX");
+	c->MapAxis(3, "RightY");
 
-    c->MapAxis(4, "DX");
-    c->MapAxis(5, "DY");
+	c->MapAxis(4, "DX");
+	c->MapAxis(5, "DY");
 
-    c->MapButton(0, "Triangle");
-    c->MapButton(1, "Circle");
-    c->MapButton(2, "Cross");
-    c->MapButton(3, "Square");
+	c->MapButton(0, "Triangle");
+	c->MapButton(1, "Circle");
+	c->MapButton(2, "Cross");
+	c->MapButton(3, "Square");
 
-    // These are the axis/button aliases the inbuilt camera class reads from:
-    c->MapAxis(0, "XLook");
-    c->MapAxis(1, "YLook");
+	// These are the axis/button aliases the inbuilt camera class reads from:
+	c->MapAxis(0, "XLook");
+	c->MapAxis(1, "YLook");
 
-    c->MapAxis(2, "Sidestep");
-    c->MapAxis(3, "Forward");
+	c->MapAxis(2, "Sidestep");
+	c->MapAxis(3, "Forward");
 
-    c->MapButton(0, "Up");
-    c->MapButton(2, "Down");
+	c->MapButton(0, "Up");
+	c->MapButton(2, "Down");
 #else
-    Renderer renderer{ window, scene, rendererInfo };
+	Renderer renderer{ window, scene, rendererInfo };
 
 #endif
 
-    GameTechRendererInterface& rendererInterface = renderer;
+	GameTechRendererInterface& rendererInterface = renderer;
 
-    MainMenu menu;
+	MainMenu menu;
 
-    std::unique_ptr<LobbySession> lobbySession = nullptr;
-    std::unique_ptr<TutorialGame> game = nullptr;
-    std::unique_ptr<TestGame> testGame = nullptr;
-    std::unique_ptr<ZetaGame> zetaGame = nullptr;
+	std::unique_ptr<LobbySession> lobbySession = nullptr;
+	std::unique_ptr<TutorialGame> game = nullptr;
+	std::unique_ptr<TestGame> testGame = nullptr;
+	std::unique_ptr<ZetaGame> zetaGame = nullptr;
 
-    bool lastLocalReady = true;
+	bool lastLocalReady = true;
 
-  FMOD::Sound *sound;
-  audioSystem->createSound("Assets/Audio/menu_music.wav", FMOD_LOOP_NORMAL,
-                           nullptr, &sound);
-  audioSystem->playSound(sound, nullptr, false, &channel);
-  while (window.UpdateWindow()) {
-    float dt = window.GetTimer().GetTimeDeltaSeconds();
-    renderer.BeginFrame();
+	FMOD::Sound* sound;
+	audioSystem->createSound("Assets/Audio/menu_music.wav", FMOD_LOOP_NORMAL,
+		nullptr, &sound);
+	audioSystem->playSound(sound, nullptr, false, &channel);
+	while (window.UpdateWindow()) {
+		float dt = window.GetTimer().GetTimeDeltaSeconds();
+		renderer.BeginFrame();
 
-        auto state = menu.GetState();
+		auto state = menu.GetState();
 
-        if (menu.ShouldExit()) {
-            break;
-        }
+		if (menu.ShouldExit()) {
+			break;
+		}
 
         if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
             switch (state) {
@@ -197,11 +197,8 @@ int main() {
 		AudioManager::Instance().ToggleMute();
     }
 
-    // Re-read state after potential toggle
-    state = menu.GetState();
-
         // Re-read state after potential toggle
-        state = menu.GetState();
+    state = menu.GetState();
     if (state == GameState::Playing || state == GameState::GraphicDesign ||
         state == GameState::CharacterDesign || state == GameState::TestLevel1 ||
         state == GameState::TestLevel2 || state == GameState::TestLevel3) {
