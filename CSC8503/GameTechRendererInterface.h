@@ -26,8 +26,6 @@ public:
   LoadMeshes(const std::vector<std::string> &names) = 0;
   virtual Rendering::LoadedGLTFScene LoadGltf(const std::string &name) = 0;
   virtual Rendering::SharedTexture LoadTexture(const std::string &name) = 0;
-  virtual ::NCL::Rendering::SharedShader
-  LoadShader(const std::string &vertex, const std::string &fragment) = 0;
   virtual components::Animation
   LoadAnimation(const Rendering::MeshData &meshData,
                 const Rendering::MeshAnimation &animation) = 0;

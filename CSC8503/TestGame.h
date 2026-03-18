@@ -30,10 +30,6 @@
 #include "Systems/PlatformSystem.h"
 #include "Systems/PoolsSystem.h"
 #include "Systems/PressurePlateSystem.h"
-#include "Components/GeneratorComponent.h"
-#include "Systems/GeneratorSystem.h"
-#include "Components/CableComponent.h"
-#include "Systems/CableSystem.h"
 #include "components/networkObj.hpp"
 
 #ifdef JPH_PLATFORM_BLUE

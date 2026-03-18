@@ -170,7 +170,6 @@ void TutorialGame::InitialiseAssets() {
   capsuleMesh = renderer.LoadMesh("capsule.msh");
 
   basicTex = renderer.LoadTexture("checkerboard.png");
-  basicShader = renderer.LoadShader("default.vert.glsl", "default.frag.glsl");
   auto skyboxCubemap = renderer.LoadCubemap(
       "Cubemap/skyrender0004.png", "Cubemap/skyrender0001.png",
       "Cubemap/skyrender0003.png", "Cubemap/skyrender0006.png",

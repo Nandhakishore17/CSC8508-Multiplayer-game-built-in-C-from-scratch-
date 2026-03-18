@@ -125,9 +125,18 @@ target_sources(${PROJECT_NAME}
   FILE_SET HEADERS
   PRIVATE
   ${ALL_SOURCES}
- "settings/DoorSettings.h")
+  ${ALL_HEADERS}
+)
 add_subdirectory(enet)
-target_link_libraries(${PROJECT_NAME} PUBLIC NCL::Core NCL::ecs Jolt enet::enet gltf::loader FMOD::FMOD)
+target_link_libraries(${PROJECT_NAME} PUBLIC
+  NCL::Core
+  NCL::ecs
+  Jolt
+  enet::enet
+  gltf::loader
+  FMOD::FMOD
+  imgui::imgui
+)
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${JoltPhysics_SOURCE_DIR}/..)
 

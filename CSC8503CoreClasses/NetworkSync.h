@@ -299,18 +299,19 @@ protected:
 
 class LevelChangePacketReceiver : public PacketReceiver {
 public:
-	using LevelChangeCallback = std::function<void(int)>;
+  using LevelChangeCallback = std::function<void(int)>;
 
-	void SetCallback(LevelChangeCallback cb) { onLevelChange = std::move(cb); }
+  void SetCallback(LevelChangeCallback cb) { onLevelChange = std::move(cb); }
 
-	void ReceivePacket(int type, GamePacket* payload, int source) override {
-		if (type == Level_Change && onLevelChange) {
-			LevelChangePacket* pkt = (LevelChangePacket*)payload;
-			onLevelChange(pkt->nextLevelState);
-		}
-	}
+  void ReceivePacket(int type, GamePacket *payload, int source) override {
+    if (type == Level_Change && onLevelChange) {
+      LevelChangePacket *pkt = (LevelChangePacket *)payload;
+      onLevelChange(pkt->nextLevelState);
+    }
+  }
+
 protected:
-	LevelChangeCallback onLevelChange;
+  LevelChangeCallback onLevelChange;
 };
 
 class GameClientWrapper {
@@ -351,19 +352,19 @@ public:
 	}
 
 protected:
-	int port;
-	NCL::CSC8503::GameClient client;
-	int clientID;
+  int port;
+  NCL::CSC8503::GameClient client;
+  int clientID;
 
-	std::unique_ptr<FullPacketReceiver> fullPcktReceiver;
-	std::unique_ptr<ShutdownPacketReceiver> shutdownReceiver;
-	std::unique_ptr<WorldDataReceiver> wrldReceiver;
-	std::shared_ptr<SpawnPacketReceiver> spwnReceiver;
-	std::unique_ptr<DestroyPacketReceiver> dstryReceiver;
-	std::unique_ptr<LevelChangePacketReceiver> lvchReceiver;
+  std::unique_ptr<FullPacketReceiver> fullPcktReceiver;
+  std::unique_ptr<ShutdownPacketReceiver> shutdownReceiver;
+  std::unique_ptr<WorldDataReceiver> wrldReceiver;
+  std::shared_ptr<SpawnPacketReceiver> spwnReceiver;
+  std::unique_ptr<DestroyPacketReceiver> dstryReceiver;
+  std::unique_ptr<LevelChangePacketReceiver> lvchReceiver;
 
-	NCL::Scene& scene;
-	int latestPacketID;
+  NCL::Scene &scene;
+  int latestPacketID;
 };
 
 class GameServerWrapper {
@@ -434,9 +435,9 @@ public:
 	void SendWorldState(NCL::Scene& scene, int peerID);
 	void SendPeerPacket(GamePacket& packet, int peerID);
 
-	void BroadcastLevelChange(int nextLevelState);
+  void BroadcastLevelChange(int nextLevelState);
 
-	void BroadcastWorldState();
+  void BroadcastWorldState();
 
 	void SetServerStatus(bool state) { runningServer = state; };
 	bool GetServerStatus() { return runningServer; };
@@ -458,9 +459,10 @@ public:
 
 	bool IsConnected() const;
 
-	void SetLevelChangeCallBack(LevelChangePacketReceiver::LevelChangeCallback cb) {
-		Gclient.SetLevelChangeCallback(std::move(cb));
-	}
+  void
+  SetLevelChangeCallBack(LevelChangePacketReceiver::LevelChangeCallback cb) {
+    Gclient.SetLevelChangeCallback(std::move(cb));
+  }
 
 	void SetPlayerCharacters(NCL::CSC8503::PlayerCharacter* hostChar,
 		NCL::CSC8503::PlayerCharacter* clientChar) {

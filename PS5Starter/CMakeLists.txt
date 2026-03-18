@@ -145,15 +145,28 @@ if(PS5)
         Shaders
   )
 
-  set(SCE_MODULE_DIR "$<TARGET_FILE_DIR:${PROJECT_NAME}>/sce_module")
+  set(PRX_DIR "${CMAKE_SOURCE_DIR}/prx")
+  set(SCE_MODULE_DIR "${PRX_DIR}/sce")
+  set(FMOD_MODULE_DIR "${PRX_DIR}/fmod")
   set(SDK_PRX_PATH "$ENV{SCE_PROSPERO_SDK_DIR}/target/sce_module")
 
   add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E echo "Copying sce Libc"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${SCE_MODULE_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-      "${SDK_PRX_PATH}/libc.prx"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+      "${SDK_PRX_PATH}/"
       "${SCE_MODULE_DIR}/"
   )
+
+  add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E echo "Copying FMOD PRX files ${FMOD_PRX_FILES}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${FMOD_MODULE_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      ${FMOD_PRX_FILES}
+      "${FMOD_MODULE_DIR}/"
+  )
+
+  target_compile_definitions(${PROJECT_NAME} PRIVATE PRX_DIR="/app0/prx")
 else()
   target_link_libraries(${PROJECT_NAME}
     PRIVATE

@@ -34,15 +34,3 @@
         VertexAttribute::Format::k32_32_32_32Float,
         VertexElementOffset{48},
         VertexAttribute::Index::kVertexId),
-    // Skin Weight
-    VertexLayout::Attribute(
-        VertexTableIndex{0},
-        VertexAttribute::Format::k32_32_32_32Float,
-        VertexElementOffset{64},
-        VertexAttribute::Index::kVertexId),
-    // Skin Index
-    VertexLayout::Attribute(
-        VertexTableIndex{0},
-        VertexAttribute::Format::k32_32_32_32SInt,
-        VertexElementOffset{80},
-        VertexAttribute::Index::kVertexId),
