@@ -8,6 +8,8 @@
 #include "components/transform.hpp"
 #include "Debug.h"
 #include "ZetaComponents.h"
+#include "ThetaCharacter.h"
+#include "ZetaCharacter.h"
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/Body.h>
@@ -980,37 +982,45 @@ void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         ECS_INFO("Rock Enemy DASHES into player! Dealing {} damage",
                  attack.attackDamage);
 
-         // Check if hit Theta, enemy dies if it did
-        bool hitTheta = false;
+         // Check if hit Theta, only dies if theta has lockdown mode on
+        bool shouldDie = false;
         if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
-          hitTheta = true;
-          if (thetaCharacter) {
-            thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
-          }
-          ECS_INFO("Rock Enemy hit THETA! Enemy takes damage and dies!");
+            if (thetaCharacter) {
+                thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+
+                // Check if Theta is locked down
+                ThetaCharacter* theta = dynamic_cast<ThetaCharacter*>(thetaCharacter);
+                if (theta && theta->IsLockedDown()) {
+                  shouldDie = true;
+                  ECS_INFO("Rock Enemy hit LOCKED DOWN THETA! Enemy dies!");
+                } else {
+                  ECS_INFO("Rock Enemy hit THETA! Theta is not locked down, "
+                           "enemy survives!");
+                }
+            }
         } else if (ai.currentTargetPlayer ==
                    zetaCharacter->GetEntity().getHandle()) {
-          // Hit Zeta, enemy survives
-          if (zetaCharacter) {
-            zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
-          }
-          ECS_INFO("Rock Enemy hit ZETA! Enemy survives the dash!");
+            // Hit Zeta, enemy survives 
+            if (zetaCharacter) {
+                zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+            }
+            ECS_INFO("Rock Enemy hit ZETA! Enemy survives the dash!");
         }
 
         // End dash after hitting
         attack.isDashing = false;
 
         // If hit Theta, kill the enemy
-        if (hitTheta) {
+        if (shouldDie) {
             // Mark enemy as dead
             if (ecs.all_of<EnemyHealth>(enemyHandle)) {
                 auto& health = ecs.get<EnemyHealth>(enemyHandle);
                 health.isAlive = false;
                 health.currentHealth = 0.0f;
-                ECS_INFO("Rock Enemy defeated by collision with THETA!");
+                ECS_INFO("Rock Enemy defeated by collision with locked down THETA!");
              }
          } else {
-              // If hit Zeta, just reset attack cooldown
+              // If hit Zeta or unlocked theta, just reset attack cooldown
               attack.ResetAttack();
          }
       }
