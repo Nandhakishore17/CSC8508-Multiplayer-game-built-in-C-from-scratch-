@@ -815,7 +815,7 @@ void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig> &enemyConfigs) {
   for (const auto &config : enemyConfigs) {
     // Spawn enemy through the system
     auto enemy =
-        enemySystem->SpawnEnemy(config.spawnPosition, config.patrolPointA,
+        enemySystem->SpawnEnemyOfType(config.enemyType, config.spawnPosition, config.patrolPointA,
                                 config.patrolPointB, playerHandles);
 
     // Add mesh
@@ -1669,7 +1669,8 @@ void TestGame::InitLevel_1() {
 
   //SpawnRandomObjects();
   // Configure enemy spawns for Level 1
-  std::vector<EnemySpawnConfig> level1Enemies{
+  std::vector<EnemySpawnConfig> level1Enemies
+  {
     {
       {-10.0f, 1.0f, 10.0f},   // spawnPosition
       {-15.0f, 1.0f, -15.0f},  // patrolPointA
@@ -1701,12 +1702,12 @@ void TestGame::InitLevel_1() {
           }
       }
     }
-  }
+  
 
   if (doorSystem) {
     doorSystem->BuildSignalMap();
   }
-}
+};
 
 void TestGame::InitLevel_2() {
   navMesh.reset();
@@ -1897,7 +1898,7 @@ void TestGame::InitLevel_2() {
           }
       }
     }
-  }
+  
 
   if (doorSystem)
     doorSystem->BuildSignalMap();
@@ -2086,7 +2087,6 @@ void TestGame::InitLevel_3() {
       if (zeta && theta && enemySystem) {
           enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
       }
-    SpawnEnemies(level3Enemies);
 
     auto &ecs = scene.getEcs();
     auto netView = ecs.view<components::NetworkObj>();
