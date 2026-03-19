@@ -33,6 +33,10 @@
 #pragma comment(lib, "Xinput.lib")
 #endif
 
+#ifdef _PS5
+#include "PS5Window.h"
+#endif
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -173,6 +177,21 @@ void ZetaCharacter::HandleInput(float dt) {
   }
 #endif
 
+#ifdef _PS5
+  auto* ps5Window = static_cast<NCL::PS5::PS5Window*>(Window::GetWindow());
+  if (ps5Window && ps5Window->GetController()) {
+    auto* controller = ps5Window->GetController();
+    controller->Update(dt);
+
+    moveX += controller->GetAxis(0);
+    moveZ += -controller->GetAxis(1);
+
+    jumpDown = jumpDown || controller->GetButton(2);         // Cross
+    fireDown = fireDown || controller->GetButton(3);         // Square
+    interactDown = interactDown || controller->GetButton(1); // Circle
+  }
+#endif
+
   float len = std::sqrt(moveX * moveX + moveZ * moveZ);
   if (len > 1.0f) {
     moveX /= len;
@@ -202,7 +221,7 @@ void ZetaCharacter::HandleInput(float dt) {
     if (audioSystem && jumpSound) {
       audioSystem->playSound(jumpSound, nullptr, false, &jumpChannel);
       if (jumpChannel) {
-        float pitch = 0.5f + (0.5f * (jumpCount));
+        float pitch = 0.5f + (0.5f * jumpCount);
         jumpChannel->setPitch(pitch);
       }
     }

@@ -64,7 +64,7 @@ public:
   void SpawnWall(const Vector3 &startPos, const Vector3 &endPos, float height,
                  float thickness);
 
-  void HandleCharacterSwitch();
+  void HandleCharacterSwitch(float dt);
   void CheckEnemyCollisions();
   void UpdateCamera(float dt);
   void DrawHUD();

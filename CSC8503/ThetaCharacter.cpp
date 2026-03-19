@@ -28,6 +28,10 @@
 #pragma comment(lib, "Xinput.lib")
 #endif
 
+#ifdef _PS5
+#include "PS5Window.h"
+#endif
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -156,8 +160,29 @@ void ThetaCharacter::HandleInput(float dt) {
   }
 #endif
 
-  bool lockdownEdge = lockdownDown && !lockdownKeyWasDown;
-  lockdownKeyWasDown = lockdownDown;
+
+ 
+
+#ifdef _PS5
+    auto* ps5Window = static_cast<NCL::PS5::PS5Window*>(Window::GetWindow());
+    if (ps5Window && ps5Window->GetController()) {
+        auto* controller = ps5Window->GetController();
+        controller->Update(dt);
+
+        moveX += controller->GetAxis(0);
+        moveZ += -controller->GetAxis(1);
+
+        jumpDown = jumpDown || controller->GetButton(2);         // Cross
+        slamDown = slamDown || controller->GetButton(3);         // Square
+        lockdownDown = lockdownDown || controller->GetButton(1); // Circle
+    }
+#endif
+
+    bool lockdownEdge = lockdownDown && !lockdownKeyWasDown;
+    lockdownKeyWasDown = lockdownDown;
+
+ 
+
 
   if (lockdownEdge) {
     isLockedDown = !isLockedDown;
