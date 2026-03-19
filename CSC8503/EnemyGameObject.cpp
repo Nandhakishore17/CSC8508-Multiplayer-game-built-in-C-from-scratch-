@@ -668,6 +668,9 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
   Vector3 playerPos = playerTransform.getLocal().GetPosition();
 
+  // Check line of sight
+  bool canSeeNow = CanSeePlayer(enemyHandle, ai);
+
     if (canSeeNow) {
         // Can see player, reset timer and update last known position
         ai.hasLineOfSight = true;
