@@ -1513,6 +1513,9 @@ void TestGame::InitLevel_1() {
   if (zeta && enemySystem) {
       zeta->SetEnemySystem(enemySystem.get());
   }
+  if (zeta && theta && enemySystem) {
+      enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+  }
 
       auto& ecs = scene.getEcs();
       auto netView = ecs.view<components::NetworkObj>();

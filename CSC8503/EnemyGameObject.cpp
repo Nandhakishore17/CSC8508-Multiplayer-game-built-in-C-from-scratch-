@@ -1,4 +1,5 @@
 #include "EnemyGameObject.h"
+#include "PlayerCharacter.h"
 #include "State.h"
 #include "StateTransition.h"
 #include "NavigationMesh.h"
@@ -46,13 +47,15 @@ EnemyTypeParams EnemySystem::GetTypeParams(EnemyType type) const {
 
     switch (type) {
     case EnemyType::Rock: {
-        // Heavy, slow, high damage metal enemy
+        // Heavy, slow, high damage rock enemy
         params.patrolSpeed = 4.0f;
         params.chaseSpeed = 8.0f;
         params.chaseRange = 12.0f;
         params.attackRange = 4.0f;
         params.lostSightDelay = 3.0f;
         params.maxHealth = 150.0f;
+        params.attackDamage = 25.0f;      // High damage, slow attack
+        params.attackCooldown = 2.0f;     // Slower cooldown
         params.color = { 1.0f, 0.0f, 0.0f, 1.0f }; // Red
         params.scale = { 1.0f, 1.8f, 1.0f }; // Taller, bulkier
         break;
@@ -65,6 +68,8 @@ EnemyTypeParams EnemySystem::GetTypeParams(EnemyType type) const {
         params.attackRange = 2.5f;
         params.lostSightDelay = 1.0f;
         params.maxHealth = 80.0f;
+        params.attackDamage = 15.0f;      // Lower damage, fast attack
+        params.attackCooldown = 0.8f;     // Faster cooldown
         params.color = { 0.2f, 0.5f, 1.0f, 1.0f }; // Blue
         params.scale = { 0.6f, 1.3f, 0.6f }; // Smaller, sleeker
         break;
@@ -140,6 +145,14 @@ ecs::Entity EnemySystem::SpawnEnemyOfType(EnemyType type,
   health.currentHealth = typeParams.maxHealth;
   health.isAlive = true;
   enemyEntity.addComponent<EnemyHealth>(health);
+
+  // Add attack component with type-specific stats
+  EnemyAttack attack;
+  attack.attackDamage = typeParams.attackDamage;
+  attack.attackCooldown = typeParams.attackCooldown;
+  attack.attackTimer = 0.0f;
+  attack.canAttack = true;
+  enemyEntity.addComponent<EnemyAttack>(attack);
 
   return enemyEntity;
 }
@@ -668,10 +681,17 @@ void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   // Clear path when attacking
   ai.currentPath.clear();
 
-  // TODO: Implement attack logic
-  // - Play attack animation
-  // - Deal damage to player
-  // - Attack cooldown
+  // Get attack component and update cooldown
+  auto& attack = ecs.get<EnemyAttack>(enemyHandle);
+  attack.UpdateCooldown(dt);
+
+  // Call type-specific attack behavior
+  if (ai.type == EnemyType::Rock) {
+      RockEnemyAttack(enemyHandle, ai, attack, dt);
+  }
+  else if (ai.type == EnemyType::Water) {
+      WaterEnemyAttack(enemyHandle, ai, attack, dt);
+  }
 }
 
 bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
@@ -925,4 +945,60 @@ NCL::CSC8503::EnemySystem::RaycastFind(
   }
 
   return ecs::Entity::null();
+}
+
+void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
+    EnemyAttack& attack, float dt) {
+    auto& ecs = scene.getEcs();
+
+    // Rock enemy does slow atacks
+    if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
+        float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
+        if (distToPlayer < ai.attackRange * 1.2f) {
+            // Metal enemy deals high damage with Rock element
+            ECS_INFO("Metal Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
+
+            // Damage the target player
+            if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
+                if (zetaCharacter) {
+                    zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+                }
+            }
+            else if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
+                if (thetaCharacter) {
+                    thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+                }
+            }
+
+            attack.ResetAttack();
+        }
+    }
+}
+
+void EnemySystem::WaterEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
+    EnemyAttack& attack, float dt) {
+    auto& ecs = scene.getEcs();
+
+    // Water enemy does fast attacks
+    if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
+        float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
+        if (distToPlayer < ai.attackRange * 1.2f) {
+            // Water enemy deals lower damage but more frequently with Water element
+            ECS_INFO("Water Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
+
+            // Damage the target player
+            if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
+                if (zetaCharacter) {
+                    zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Water);
+                }
+            }
+            else if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
+                if (thetaCharacter) {
+                    thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Water);
+                }
+            }
+
+            attack.ResetAttack();
+        }
+    }
 }

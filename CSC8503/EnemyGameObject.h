@@ -12,7 +12,9 @@ using namespace NCL::Maths;
 
 namespace NCL::CSC8503 {
 
-  class NavigationMesh; // Forward declaration
+  // Forward declarations
+  class NavigationMesh; 
+  class PlayerCharacter; 
 
   // Enemy type enumeration
   enum class EnemyType {
@@ -28,6 +30,8 @@ namespace NCL::CSC8503 {
       float attackRange = 3.0f;
       float lostSightDelay = 2.0f;
 	  float maxHealth = 100.0f;
+      float attackDamage = 10.0f;
+      float attackCooldown = 1.5f;
       Vector4 color = { 1.0f, 0.2f, 0.2f, 0.0f }; //rgba
       Vector3 scale = { 0.8f, 1.5f, 0.8f };
   };
@@ -45,6 +49,27 @@ namespace NCL::CSC8503 {
               isAlive = false;
           }
 	  }
+  };
+
+  struct EnemyAttack {
+      float attackDamage = 10.0f;
+      float attackCooldown = 1.5f;
+      float attackTimer = 0.0f;
+      bool canAttack = true;
+
+      void ResetAttack() {
+          attackTimer = attackCooldown;
+          canAttack = false;
+      }
+
+      void UpdateCooldown(float dt) {
+          if (attackTimer > 0.0f) {
+              attackTimer -= dt;
+              if (attackTimer <= 0.0f) {
+                  canAttack = true;
+              }
+          }
+      }
   };
 
   // ECS component to store enemy AI data
@@ -90,6 +115,12 @@ namespace NCL::CSC8503 {
                 JPH::PhysicsSystem& physics, NavigationMesh* navMesh = nullptr);
     ~EnemySystem();
 
+    // Set player character references for damage
+    void SetPlayerCharacters(PlayerCharacter* zetaChar, PlayerCharacter* thetaChar) {
+        zetaCharacter = zetaChar;
+        thetaCharacter = thetaChar;
+    }
+
     // Create an enemy entity with AI - default type (Rock)
     ecs::Entity SpawnEnemy(const Vector3& position,
                            const Vector3& patrolA,
@@ -125,6 +156,13 @@ namespace NCL::CSC8503 {
     void PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai, float dt);
     void ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai, float dt);
     void AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai, float dt);
+
+    // Attack behaviors - type specific
+    void RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai, EnemyAttack& attack, float dt);
+    void WaterEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai, EnemyAttack& attack, float dt);
+
+    PlayerCharacter* zetaCharacter = nullptr;
+    PlayerCharacter* thetaCharacter = nullptr;
 
     // Helper methods
     float GetDistanceToPlayer(const ecs::EntityHandle& enemyHandle,
