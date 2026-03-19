@@ -881,6 +881,7 @@ void TestGame::SpawnCube(const std::string &name, const Vector3 &position,
         EOverrideMassProperties::CalculateInertia;
     cubeSettings.mMassPropertiesOverride.mMass = scale.x * scale.y * scale.z;
     cubeSettings.mGravityFactor = settings::World::ObjectGravityScale;
+    cubeSettings.mAllowSleeping = false;
   }
 
   Body *body = bodyInterface->CreateBody(cubeSettings);
@@ -889,7 +890,7 @@ void TestGame::SpawnCube(const std::string &name, const Vector3 &position,
   } else {
     bodyInterface->AddBody(body->GetID(), EActivation::Activate);
     bodyInterface->ActivateBody(body->GetID());
-    cubeSettings.mAllowSleeping = false;
+
   }
   e.addComponent<JPH::BodyID>(body->GetID());
 
