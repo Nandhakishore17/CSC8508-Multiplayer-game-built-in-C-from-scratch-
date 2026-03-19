@@ -819,6 +819,13 @@ namespace NCL {
       io.ConfigFlags |=
           ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NoMouse;
       ImGui::StyleColorsDark();
+
+      const float scale = 0.5f;
+
+      ImGui::GetStyle().ScaleAllSizes(scale);
+
+      io.FontGlobalScale = scale;
+
       PS5_TRACE("ImGui setup complete");
 
       PS5_DEBUG("AGC Renderer setup complete");
