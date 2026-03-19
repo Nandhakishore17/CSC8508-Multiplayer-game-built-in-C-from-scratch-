@@ -1184,7 +1184,7 @@ void TestGame::UpdateCamera(float dt) {
 }
 
 void TestGame::DrawNavigationMesh() {
-  if (!navMesh)
+  if (!navMesh || !SHOW_NAV_MESH_DEBUG)
     return;
 
   const auto &triangles = navMesh->GetAllTris();
@@ -1525,6 +1525,7 @@ void TestGame::SpawnWall(const Vector3 &startPos, const Vector3 &endPos,
 
 // Levels Initialization
 void TestGame::InitLevel_1() {
+  navMesh.reset();
   scene.clear();
   particles.clear();
   physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
@@ -1631,63 +1632,73 @@ void TestGame::InitLevel_1() {
     activeCharacter = theta.get();
   }
 
-  if (mode != NetworkRole::Client) { // TODO
-    // ZETA Exit Door
-    SpawnDoors("ZETADoor", {20, 0, 20}, {1, 2, 0.1f},
-               {0, 0, 0},   // position, scale, rotation
-               true, false, // isExit, isRepeatable
-               0, {101}, 1, // playerID, powerIDs, signalNums
-               NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
-    // THETA Exit Door
-    SpawnDoors("THETADoor", {-20, 0, 20}, {2, 4, 0.1f},
-               {0, 0, 0},   // position, scale, rotation
-               true, false, // isExit, isRepeatable
-               1, {102}, 1, // playerID, powerIDs, signalNums
-               NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
-    // Mid Door
-    SpawnDoors("MIDDoor", {0, 0, 0}, {1, 2, 0.1f},
-               {0, 90, 0},       // position, scale, rotation
-               false, false,     // isExit, isRepeatable
-               1, {101, 102}, 2, // playerID, powerID, signalNums
-               NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
-    // Test Pressure Plate
-    SpawnPressurePlates("TestPressurePlate", {5, 0.1f, -10}, {3, 0.2f, 3},
-                        {0, 0, 0}, // position, scale, rotation
-                        1.0f, false,
-                        101, // weightThreshold, isRepeatable, outputSignalID
-                        NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
-    // Test Generator
-    SpawnGenerators("Generator", {-20, 0.5f, 10}, {2.0f, 2.0f, 2.0f},
-                    {0, 0, 0}, // position, scale, rotation
-                    102,       // outputID
-                    NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f)); // color
-    // Build signal maps for puzzle elements
-    // Load navigation mesh
-    navMesh = std::make_unique<NavigationMesh>("NavMesh1",
-                                               Vector3(-48.0f, -1.36f, 30.0f));
-    navMesh->PrintDebugInfo();
+  if (mode != NetworkRole::Client) {//TODO 
+      // ZETA Exit Door
+      SpawnDoors("ZETADoor", { 20, 0, 20 }, { 1, 2, 0.1f },
+          { 0, 0, 0 },   // position, scale, rotation
+          true, false, // isExit, isRepeatable
+          0, { 101 }, 1, // playerID, powerIDs, signalNums
+          NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
+      // THETA Exit Door
+      SpawnDoors("THETADoor", { -20, 0, 20 }, { 2, 4, 0.1f },
+          { 0, 0, 0 },   // position, scale, rotation
+          true, false, // isExit, isRepeatable
+          1, { 102 }, 1, // playerID, powerIDs, signalNums
+          NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
+      // Mid Door
+      SpawnDoors("MIDDoor", { 0, 0, 0 }, { 1, 2, 0.1f },
+          { 0, 90, 0 },        // position, scale, rotation
+          false, false,     // isExit, isRepeatable
+          1, { 101, 102 }, 2, // playerID, powerID, signalNums
+          NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
+      // Test Pressure Plate
+      SpawnPressurePlates("TestPressurePlate", { 5, 0.1f, -10 }, { 3, 0.2f, 3 },
+          { 0, 0, 0 }, // position, scale, rotation
+          1.0f, false,
+          101, // weightThreshold, isRepeatable, outputSignalID
+          NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
+      // Test Generator
+      SpawnGenerators("Generator", { -20, 0.5f, 10 }, { 2.0f, 2.0f, 2.0f },
+          { 0, 0, 0 }, // position, scale, rotation
+          102,       // outputID
+          NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f)); // color
+      // Build signal maps for puzzle elements
+      // Load navigation mesh
+      navMesh = std::make_unique<NavigationMesh>("NavMesh1", Vector3(-48.0f, -1.36f, 30.0f));
+      navMesh->PrintDebugInfo();
 
-    // SpawnRandomObjects();
-    //  Configure enemy spawns for Level 1
-    std::vector<EnemySpawnConfig> level1Enemies{
-        {
-            {-10.0f, 1.0f, 10.0f},  // spawnPosition
-            {-15.0f, 1.0f, -15.0f}, // patrolPointA
-            {-5.0f, 1.0f, -5.0f}    // patrolPointB
-        },
-        {
-            {10.0f, 1.0f, 10.0f}, // spawnPosition
-            {5.0f, 1.0f, 5.0f},   // patrolPointA
-            {15.0f, 1.0f, 15.0f}  // patrolPointB
-        }};
-    SpawnEnemies(level1Enemies);
+  //SpawnRandomObjects();
+  // Configure enemy spawns for Level 1
+  std::vector<EnemySpawnConfig> level1Enemies{
+    {
+      {-10.0f, 1.0f, 10.0f},   // spawnPosition
+      {-15.0f, 1.0f, -15.0f},  // patrolPointA
+      {-5.0f, 1.0f, -5.0f},    // patrolPointB
+	  {EnemyType::Water}       // EnemyType
+    },
+    {
+      {10.0f, 1.0f, 10.0f},    // spawnPosition
+      {5.0f, 1.0f, 5.0f},      // patrolPointA
+      {15.0f, 1.0f, 15.0f},    // patrolPointB
+      {EnemyType::Rock}       // EnemyType
+    }
+  };
+  SpawnEnemies(level1Enemies);
 
-    auto &ecs = scene.getEcs();
-    auto netView = ecs.view<components::NetworkObj>();
-    for (auto enttEntity : netView) {
-      auto &netObj = ecs.get<components::NetworkObj>(enttEntity);
-      if (netObj.networkID == -1) {
-        netObj.networkID = nextNetworkID++;
+  if (zeta && enemySystem) {
+      zeta->SetEnemySystem(enemySystem.get());
+  }
+  if (zeta && theta && enemySystem) {
+      enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+  }
+
+      auto& ecs = scene.getEcs();
+      auto netView = ecs.view<components::NetworkObj>();
+      for (auto enttEntity : netView) {
+          auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
+          if (netObj.networkID == -1) {
+              netObj.networkID = nextNetworkID++;
+          }
       }
     }
   }
@@ -1698,6 +1709,7 @@ void TestGame::InitLevel_1() {
 }
 
 void TestGame::InitLevel_2() {
+  navMesh.reset();
   scene.clear();
   particles.clear();
   physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
@@ -1860,23 +1872,35 @@ void TestGame::InitLevel_2() {
     // Configure enemy spawns for Level 2
     std::vector<EnemySpawnConfig> level2Enemies{
         {
-            {-15.0f, 1.0f, -15.0f}, // spawnPosition
-            {-20.0f, 1.0f, -20.0f}, // patrolPointA
-            {-10.0f, 1.0f, -10.0f}  // patrolPointB
+          {-15.0f, 1.0f, -15.0f},  // spawnPosition
+          {-20.0f, 1.0f, -20.0f},  // patrolPointA
+          {-10.0f, 1.0f, -10.0f},  // patrolPointB
+          {EnemyType::Water}       // EnemyType
         },
         {
-            {10.0f, 1.0f, 10.0f}, // spawnPosition
-            {5.0f, 1.0f, 5.0f},   // patrolPointA
-            {15.0f, 1.0f, 15.0f}  // patrolPointB
-        }};
-    //SpawnEnemies(level2Enemies);
 
-    auto &ecs = scene.getEcs();
-    auto netView = ecs.view<components::NetworkObj>();
-    for (auto enttEntity : netView) {
-      auto &netObj = ecs.get<components::NetworkObj>(enttEntity);
-      if (netObj.networkID == -1) {
-        netObj.networkID = nextNetworkID++;
+          {10.0f, 1.0f, 10.0f},    // spawnPosition
+          {5.0f, 1.0f, 5.0f},      // patrolPointA
+          {15.0f, 1.0f, 15.0f},    // patrolPointB
+          {EnemyType::Rock}       // EnemyType
+        }
+      };
+      SpawnEnemies(level2Enemies);
+      if (zeta && enemySystem) {
+          zeta->SetEnemySystem(enemySystem.get());
+      }
+      if (zeta && theta && enemySystem) {
+          enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+      }
+
+
+      auto& ecs = scene.getEcs();
+      auto netView = ecs.view<components::NetworkObj>();
+      for (auto enttEntity : netView) {
+          auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
+          if (netObj.networkID == -1) {
+              netObj.networkID = nextNetworkID++;
+          }
       }
     }
   }
@@ -1893,6 +1917,7 @@ void TestGame::InitLevel_2() {
 }
 
 void TestGame::InitLevel_3() {
+  navMesh.reset();
   scene.clear();
   particles.clear();
   physics.SetGravity(Vec3(0, settings::Physics::Gravity, 0));
@@ -2047,15 +2072,26 @@ void TestGame::InitLevel_3() {
     // Configure enemy spawns for Level 3
     std::vector<EnemySpawnConfig> level3Enemies{
         {
-            {-15.0f, 1.0f, 15.0f}, // spawnPosition
-            {-20.0f, 1.0f, 10.0f}, // patrolPointA
-            {-10.0f, 1.0f, 20.0f}  // patrolPointB
+            
+          {-15.0f, 1.0f, 15.0f},   // spawnPosition
+          {-20.0f, 1.0f, 10.0f},   // patrolPointA
+          {-10.0f, 1.0f, 20.0f},   // patrolPointB
+          {EnemyType::Water}       // EnemyType
         },
         {
-            {15.0f, 1.0f, -15.0f}, // spawnPosition
-            {20.0f, 1.0f, -20.0f}, // patrolPointA
-            {10.0f, 1.0f, -10.0f}  // patrolPointB
-        }};
+          {15.0f, 1.0f, -15.0f},  // spawnPosition
+          {20.0f, 1.0f, -20.0f},  // patrolPointA
+          {10.0f, 1.0f, -10.0f},  // patrolPointB
+          {EnemyType::Rock}       // EnemyType
+        }
+      };
+      SpawnEnemies(level3Enemies);
+      if (zeta && enemySystem) {
+          zeta->SetEnemySystem(enemySystem.get());
+      }
+      if (zeta && theta && enemySystem) {
+          enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+      }
     SpawnEnemies(level3Enemies);
 
     auto &ecs = scene.getEcs();
@@ -2067,6 +2103,7 @@ void TestGame::InitLevel_3() {
       }
     }
   }
+
 
   if (doorSystem)
     doorSystem->BuildSignalMap();

@@ -1,4 +1,5 @@
 #include "EnemyGameObject.h"
+#include "PlayerCharacter.h"
 #include "State.h"
 #include "StateTransition.h"
 #include "NavigationMesh.h"
@@ -6,6 +7,7 @@
 #include "components/color.hpp"
 #include "components/transform.hpp"
 #include "Debug.h"
+#include "ZetaComponents.h"
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/Body.h>
@@ -13,6 +15,9 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <algorithm>
 
 using namespace NCL;
 using namespace CSC8503;
@@ -36,32 +41,94 @@ EnemySystem::~EnemySystem() {
   }
 }
 
+// Get type-specific parameters
+EnemyTypeParams EnemySystem::GetTypeParams(EnemyType type) const {
+    EnemyTypeParams params;
+
+    switch (type) {
+    case EnemyType::Rock: {
+        // Heavy, slow, high damage rock enemy
+        params.patrolSpeed = 4.0f;
+        params.chaseSpeed = 8.0f;
+        params.chaseRange = 12.0f;
+        params.attackRange = 4.0f;
+        params.lostSightDelay = 3.0f;
+        params.maxHealth = 150.0f;
+        params.attackDamage = 25.0f;      // High damage, slow attack
+        params.attackCooldown = 2.0f;     // Slower cooldown
+        params.color = { 1.0f, 0.0f, 0.0f, 1.0f }; // Red
+        params.scale = { 1.0f, 1.8f, 1.0f }; // Taller, bulkier
+        break;
+    }
+    case EnemyType::Water: {
+        // Fast, agile, lower damage water enemy
+        params.patrolSpeed = 7.0f;
+        params.chaseSpeed = 14.0f;
+        params.chaseRange = 18.0f;
+        params.attackRange = 2.5f;
+        params.lostSightDelay = 1.0f;
+        params.maxHealth = 80.0f;
+        params.attackDamage = 15.0f;      // Lower damage, fast attack
+        params.attackCooldown = 0.8f;     // Faster cooldown
+        params.color = { 0.2f, 0.5f, 1.0f, 1.0f }; // Blue
+        params.scale = { 0.6f, 1.3f, 0.6f }; // Smaller, sleeker
+        break;
+    }
+    default:
+        break;
+    }
+
+    return params;
+}
 
 ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
                                     const Vector3& patrolA,
                                     const Vector3& patrolB,
                                     const std::vector<ecs::EntityHandle>& playerHandles) {
+
+    // return default type (Metal) for now
+    return SpawnEnemyOfType(EnemyType::Rock, position, patrolA, patrolB, playerHandles);
+}
+
+ecs::Entity EnemySystem::SpawnEnemyOfType(EnemyType type,
+                                          const Vector3& position,
+                                          const Vector3& patrolA,
+                                          const Vector3& patrolB,
+                                          const std::vector<ecs::EntityHandle>& playerHandles) {
+
   auto& ecs = scene.getEcs();
 
+  // Get type-specific parameters
+  EnemyTypeParams typeParams = GetTypeParams(type);
+
   // Create enemy entity
-  auto enemyEntity = scene.createEntity("Enemy_" + std::to_string(enemySerial++));
+  std::string enemyName = (type == EnemyType::Rock) ? "RockEnemy_" : "WaterEnemy_";
+  auto enemyEntity = scene.createEntity(enemyName + std::to_string(enemySerial++));
 
   // Add transform component
   auto& transform = enemyEntity.addComponent<components::Transform>();
   transform.getLocalMut().SetPosition(position).SetScale({0.8f, 1.5f, 0.8f});
 
   // Add visual components
-  enemyEntity.addComponent<components::Color>(
-      NCL::Maths::Vector4{1.0f, 0.2f, 0.2f, 1.0f}); // Red color
+  enemyEntity.addComponent<components::Color>(typeParams.color);
 
 
   // Create and initialize AI component
   EnemyAI ai;
+  ai.type = type;
+  ai.typeParams = typeParams;
   ai.playerHandles = playerHandles;
   ai.patrolPointA = patrolA;
   ai.patrolPointB = patrolB;
   ai.currentTarget = patrolA;
   ai.stateMachine = new StateMachine();
+
+  // Set AI parameters from type params
+  ai.patrolSpeed = typeParams.patrolSpeed;
+  ai.chaseSpeed = typeParams.chaseSpeed;
+  ai.chaseRange = typeParams.chaseRange;
+  ai.attackRange = typeParams.attackRange;
+  ai.lostSightDelay = typeParams.lostSightDelay;
 
   // Get enemy handle before adding component
   ecs::EntityHandle enemyHandle = enemyEntity.getHandle();
@@ -71,6 +138,21 @@ ecs::Entity EnemySystem::SpawnEnemy(const Vector3& position,
 
   // Add AI component
   enemyEntity.addComponent<EnemyAI>(std::move(ai));
+
+  // Add health component with type-specific max health
+  EnemyHealth health;
+  health.maxHealth = typeParams.maxHealth;
+  health.currentHealth = typeParams.maxHealth;
+  health.isAlive = true;
+  enemyEntity.addComponent<EnemyHealth>(health);
+
+  // Add attack component with type-specific stats
+  EnemyAttack attack;
+  attack.attackDamage = typeParams.attackDamage;
+  attack.attackCooldown = typeParams.attackCooldown;
+  attack.attackTimer = 0.0f;
+  attack.canAttack = true;
+  enemyEntity.addComponent<EnemyAttack>(attack);
 
   return enemyEntity;
 }
@@ -245,17 +327,152 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
 }
 
 void EnemySystem::UpdateEnemies(float dt) {
-  auto& ecs = scene.getEcs();
-  auto view = ecs.view<EnemyAI>();
+    auto& ecs = scene.getEcs();
+    auto view = ecs.view<EnemyAI>();
 
-  for (auto entity : view) {
-    auto& ai = view.get<EnemyAI>(entity);
-    if (ai.stateMachine) {
-      ai.stateMachine->Update(dt);
+    std::vector<ecs::EntityHandle> enemiesToDestroy;
+
+    for (auto entity : view) {
+        auto& ai = view.get<EnemyAI>(entity);
+
+        // Check if entity has health component
+        if (!ecs.all_of<EnemyHealth>(entity)) {
+            continue;
+        }
+
+        auto& health = ecs.get<EnemyHealth>(entity);
+
+        // Check if enemy died
+        if (!health.isAlive) {
+            enemiesToDestroy.push_back(ecs::EntityHandle(entity));
+            continue;
+        }
+
+        if (ai.stateMachine) {
+            ai.stateMachine->Update(dt);
+        }
+        // Draw debug info for this enemy
+        DrawDebugInfo(ecs::EntityHandle(entity), ai);
     }
-    // Draw debug info for this enemy
-    DrawDebugInfo(ecs::EntityHandle(entity), ai);
-  }
+
+    // Destroy all dead enemies
+    for (const auto& enemyHandle : enemiesToDestroy) {
+        if (ecs.valid(enemyHandle)) {
+            // Clean up the state machine
+            if (ecs.all_of<EnemyAI>(enemyHandle)) {
+                auto& ai = ecs.get<EnemyAI>(enemyHandle);
+                if (ai.stateMachine) {
+                    delete ai.stateMachine;
+                    ai.stateMachine = nullptr;
+                }
+            }
+
+            // Destroy the entity
+            ecs.destroy(enemyHandle);
+            ECS_INFO("Enemy entity destroyed");
+        }
+    }
+};
+
+
+void EnemySystem::DamageEnemy(ecs::EntityHandle enemyHandle, float damageAmount) {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyHealth>(enemyHandle)) {
+        return;
+    }
+
+    auto& health = ecs.get<EnemyHealth>(enemyHandle);
+    float healthBefore = health.currentHealth;
+    health.TakeDamage(damageAmount);
+
+    // Debug output
+    NCL_DEBUG("Enemy took {} damage! Health: {:.1f} -> {:.1f}",
+        damageAmount, healthBefore, health.currentHealth);
+
+    if (!health.isAlive) {
+        NCL_DEBUG("Enemy DEFEATED! Final health: {:.1f}/{:.1f}",
+            health.currentHealth, health.maxHealth);
+    }
+}
+
+bool EnemySystem::IsEnemyAlive(ecs::EntityHandle enemyHandle) const {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyHealth>(enemyHandle)) {
+        return false;
+    }
+
+    return ecs.get<EnemyHealth>(enemyHandle).isAlive;
+}
+
+float EnemySystem::GetEnemyHealth(ecs::EntityHandle enemyHandle) const {
+    auto& ecs = scene.getEcs();
+
+    if (!ecs.valid(enemyHandle) || !ecs.all_of<EnemyHealth>(enemyHandle)) {
+        return 0.0f;
+    }
+    return ecs.get<EnemyHealth>(enemyHandle).currentHealth;
+}
+
+void EnemySystem::CheckProjectileEnemyCollisions(
+    const std::vector<ecs::EntityHandle>& projectiles,
+    float projectileDamage) {
+    auto& ecs = scene.getEcs();
+    const JPH::NarrowPhaseQuery& narrowPhase = physics.GetNarrowPhaseQuery();
+
+    // For each projectile, check collision with all enemies
+    for (const auto& projectileHandle : projectiles) {
+        if (!ecs.valid(projectileHandle) || !ecs.all_of<JPH::BodyID>(projectileHandle)) {
+            continue;
+        }
+
+        // Check if projectile has Projectile component
+        if (!ecs.all_of<Projectile>(projectileHandle)) {
+            continue;
+        }
+
+        JPH::BodyID projectileBodyID = ecs.get<JPH::BodyID>(projectileHandle);
+        JPH::RVec3 projPos = bodyInterface.GetCenterOfMassPosition(projectileBodyID);
+
+        // Use a small sphere around the projectile for collision detection
+        JPH::Ref<JPH::Shape> sphereShape = new JPH::SphereShape(1.5f);
+
+        JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+        narrowPhase.CollideShape(
+            sphereShape,
+            JPH::Vec3::sReplicate(1.0f),
+            JPH::RMat44::sTranslation(projPos),
+            JPH::CollideShapeSettings{},
+            JPH::RVec3::sZero(),
+            collector
+        );
+
+        // Check each collision hit
+        if (!collector.mHits.empty()) {
+            for (const JPH::CollideShapeResult& hit : collector.mHits) {
+                JPH::BodyID hitBodyID = hit.mBodyID2;
+
+                // Find the entity with this BodyID
+                auto bodyView = ecs.view<JPH::BodyID>();
+                for (auto [e, bodyId] : bodyView.each()) {
+                    if (bodyId != hitBodyID)
+                        continue;
+
+                    // Check if this is an enemy AI entity
+                    if (ecs.all_of<EnemyAI, EnemyHealth>(e)) {
+                        auto& health = ecs.get<EnemyHealth>(e);
+
+                        // Only damage if alive
+                        if (health.isAlive) {
+                            DamageEnemy(ecs::EntityHandle(e), projectileDamage);
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
 }
 
 void EnemySystem::DrawDebugInfo(ecs::EntityHandle enemyHandle, const EnemyAI& ai) {
@@ -354,10 +571,10 @@ void EnemySystem::PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 
             // Debug output
             if (pathFound) {
-                std::cout << "Enemy Patrol: Found path with " << ai.currentPath.size() << " waypoints" << std::endl;
+                NCL_DEBUG("Enemy Patrol: Found path with {} waypoints", ai.currentPath.size());
             }
             else {
-                std::cout << "Enemy Patrol: Failed to find path!" << std::endl;
+                NCL_DEBUG("Enemy Patrol: Failed to find path!");
             }
         }
     }
@@ -373,7 +590,7 @@ void EnemySystem::PatrolBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
         bodyInterface.SetLinearVelocity(bodyID, newVel);
 
-        std::cout << "Enemy STOPPED - No navmesh path available!" << std::endl;
+        NCL_DEBUG("Enemy STOPPED - No navmesh path available!");
     }
 }
 
@@ -424,10 +641,10 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 
         // Debug output
         if (pathFound) {
-            std::cout << "Enemy Chase: Recalculated path with " << ai.currentPath.size() << " waypoints" << std::endl;
+            NCL_DEBUG("Enemy Chase: Recalculated path with {} waypoints", ai.currentPath.size());
         }
         else {
-            std::cout << "Enemy Chase: Failed to find path to player!" << std::endl;
+            NCL_DEBUG("Enemy Chase: Failed to find path to player!");
         }
     }
 
@@ -442,7 +659,7 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
         bodyInterface.SetLinearVelocity(bodyID, newVel);
 
-        std::cout << "Enemy STOPPED - No navmesh path to player!" << std::endl;
+        NCL_DEBUG("Enemy STOPPED - No navmesh path to player!");
     }
 }
 
@@ -464,25 +681,28 @@ void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   // Clear path when attacking
   ai.currentPath.clear();
 
-  // TODO: Implement attack logic
-  // - Play attack animation
-  // - Deal damage to player
-  // - Attack cooldown
+  // Get attack component and update cooldown
+  auto& attack = ecs.get<EnemyAttack>(enemyHandle);
+  attack.UpdateCooldown(dt);
+
+  // Call type-specific attack behavior
+  if (ai.type == EnemyType::Rock) {
+      RockEnemyAttack(enemyHandle, ai, attack, dt);
+  }
+  else if (ai.type == EnemyType::Water) {
+      WaterEnemyAttack(enemyHandle, ai, attack, dt);
+  }
 }
 
 bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
     std::vector<Vector3>& outPath) {
     if (!navigationMesh) {
-       // std::cout << "FindPath: No navigation mesh!" << std::endl;
         return false;
     }
 
     NavigationPath navPath;
     bool foundPath = navigationMesh->FindPath(start, end, navPath);
 
-    //std::cout << "FindPath from (" << start.x << "," << start.y << "," << start.z << ") to ("
-     //   << end.x << "," << end.y << "," << end.z << "): "
-     //   << (foundPath ? "SUCCESS" : "FAILED") << std::endl;
 
     if (foundPath) {
         // Convert NavigationPath to vector of Vector3
@@ -494,7 +714,6 @@ bool EnemySystem::FindPath(const Vector3& start, const Vector3& end,
 
         std::reverse(outPath.begin(), outPath.end());
 
-        //std::cout << "Path has " << outPath.size() << " waypoints" << std::endl;
         return !outPath.empty();
     }
 
@@ -520,7 +739,6 @@ void EnemySystem::FollowPath(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         // Reached end of path
         ai.currentPath.clear();
         ai.currentPathIndex = 0;
-        //std::cout << "Enemy reached end of path!" << std::endl;
         return;
     }
 
@@ -531,8 +749,7 @@ void EnemySystem::FollowPath(ecs::EntityHandle enemyHandle, EnemyAI& ai,
     // Check if we've reached this waypoint
     if (distanceToWaypoint < 1.0f) {
         ai.currentPathIndex++;
-        //std::cout << "Enemy reached waypoint " << ai.currentPathIndex << "/" << ai.currentPath.size() << std::endl;
-        return; // Wait for next frame to start moving to next waypoint
+         return; // Wait for next frame to start moving to next waypoint
     }
 
     // Move towards waypoint
@@ -728,4 +945,60 @@ NCL::CSC8503::EnemySystem::RaycastFind(
   }
 
   return ecs::Entity::null();
+}
+
+void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
+    EnemyAttack& attack, float dt) {
+    auto& ecs = scene.getEcs();
+
+    // Rock enemy does slow atacks
+    if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
+        float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
+        if (distToPlayer < ai.attackRange * 1.2f) {
+            // Rock enemy deals high damage with Rock element
+            ECS_INFO("Rock Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
+
+            // Damage the target player
+            if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
+                if (zetaCharacter) {
+                    zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+                }
+            }
+            else if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
+                if (thetaCharacter) {
+                    thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+                }
+            }
+
+            attack.ResetAttack();
+        }
+    }
+}
+
+void EnemySystem::WaterEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
+    EnemyAttack& attack, float dt) {
+    auto& ecs = scene.getEcs();
+
+    // Water enemy does fast attacks
+    if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
+        float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
+        if (distToPlayer < ai.attackRange * 1.2f) {
+            // Water enemy deals lower damage but more frequently with Water element
+            ECS_INFO("Water Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
+
+            // Damage the target player
+            if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
+                if (zetaCharacter) {
+                    zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Water);
+                }
+            }
+            else if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
+                if (thetaCharacter) {
+                    thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Water);
+                }
+            }
+
+            attack.ResetAttack();
+        }
+    }
 }
