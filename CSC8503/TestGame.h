@@ -30,10 +30,6 @@
 #include "Systems/PlatformSystem.h"
 #include "Systems/PoolsSystem.h"
 #include "Systems/PressurePlateSystem.h"
-#include "Components/GeneratorComponent.h"
-#include "Systems/GeneratorSystem.h"
-#include "Components/CableComponent.h"
-#include "Systems/CableSystem.h"
 #include "components/networkObj.hpp"
 
 #ifdef JPH_PLATFORM_BLUE
@@ -59,38 +55,44 @@
 
 namespace NCL::CSC8503 {
 
-  class PlayerCharacter;
-  class ZetaCharacter;
-  class ThetaCharacter;
+	class PlayerCharacter;
+	class ZetaCharacter;
+	class ThetaCharacter;
 
-  struct EnemySpawnConfig {
-      Vector3 spawnPosition;
-      Vector3 patrolPointA;
-      Vector3 patrolPointB;
-	  EnemyType type = EnemyType::Rock;
-  };
+	struct EnemySpawnConfig {
+		Vector3 spawnPosition;
+		Vector3 patrolPointA;
+		Vector3 patrolPointB;
+	};
 
-  class TestGame {
-  public:
-      TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
-          JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state = GameState::TestLevel1);
-    ~TestGame();
+	class TestGame {
+	public:
+		TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
+			JPH::PhysicsSystem& physics, JPH::TempAllocatorImpl& tempAllocator, JPH::JobSystemThreadPool& jobSystem, MainMenu& ref, GameState state = GameState::TestLevel1);
+		~TestGame();
 
-      void UpdateGame(float dt);
+		void UpdateGame(float dt);
 
-      bool IsNetworkValid() const { return networkValid; }
+		bool IsNetworkValid() const { return networkValid; }
 
-      bool HasServerShutdown() const {
-          return netcode && netcode->HasServerShutdown();
-      }
+		bool HasServerShutdown() const {
+			return netcode && netcode->HasServerShutdown();
+		}
 
-      void ReturnNotifications(std::vector<Notification>& notifications) {
-          if (netcode) netcode->ReturnNotifications(notifications);
-      }
+		void ReturnNotifications(std::vector<Notification>& notifications) {
+			if (netcode) netcode->ReturnNotifications(notifications);
+		}
 
-      void ResetLevel();
+		void ResetLevel();
 
-      GameState GetNextStateRequest() const { return nextStateRequest; }
+    GameState GetNextStateRequest() const {
+        if (nextStateRequest == GameState::TestLevel1 ||
+            nextStateRequest == GameState::TestLevel2 ||
+            nextStateRequest == GameState::TestLevel3) {
+            return GameState::Playing;
+        } 
+        return nextStateRequest; }
+
   private:
     void InitialiseAssets();
     void InitWorld();
@@ -130,92 +132,96 @@ namespace NCL::CSC8503 {
     void SpawnCube(const std::string& name,
                    const Vector3& position,const Vector3& scale, const Vector3& rotation,
                    const Vector4& color,bool isStatic);
+
     // Levels initialisation
     void InitLevel_1();
     void InitLevel_2();
     void InitLevel_3();
     void OnLevelComplete(const Events::LevelCompleteEvent& e);
 
-    void HandleCharacterSwitch();
-    //void HandlePlayerInput(float dt);
-    void UpdateParticles(float dt);
-    void UpdateCamera(float dt);
-    void DrawNavigationMesh();
+		void HandleCharacterSwitch();
+		//void HandlePlayerInput(float dt);
+		void UpdateParticles(float dt);
+		void UpdateCamera(float dt);
+		void DrawNavigationMesh();
 
-    InputTracker GatherInputs();
+		InputTracker GatherInputs();
 
-    bool pendingLevelSwitch = false;
-    GameState pendingLevel = GameState::TestLevel1;
+		bool pendingLevelSwitch = false;
+		GameState pendingLevel = GameState::TestLevel1;
 
-    void QueueLevelSwitch(GameState nextLevel);
-    void ApplyPendingLevelSwitch();
+		void QueueLevelSwitch(GameState nextLevel);
+		void ApplyPendingLevelSwitch();
 
-    NCL::Scene& scene;
-    GameTechRendererInterface& renderer;
-    JPH::PhysicsSystem& physics;
-    JPH::TempAllocatorImpl& tempAllocator;
-    GameState currentState = GameState::TestLevel1;
-    GameState nextStateRequest = GameState::Playing;
-    MainMenu& menu;
+		NCL::Scene& scene;
+		GameTechRendererInterface& renderer;
+		JPH::PhysicsSystem& physics;
+		JPH::TempAllocatorImpl& tempAllocator;
+		GameState currentState = GameState::TestLevel1;
+		GameState nextStateRequest = GameState::Playing;
 
-      JPH::JobSystemThreadPool& jobSystem;
+		MainMenu& menu;
 
-      JPH::BodyInterface* bodyInterface;
+		bool isLoading = false;
 
-      NCL::Rendering::Mesh cubeMesh{};
-      NCL::Rendering::Mesh capsuleMesh{};
-      NCL::Rendering::Mesh sphereMesh{};
-      NCL::Rendering::SharedShader basicShader = nullptr;
-      NCL::Rendering::SharedTexture skybox = nullptr;
+		JPH::JobSystemThreadPool& jobSystem;
 
-    ecs::Entity cameraEntity{};
+		JPH::BodyInterface* bodyInterface;
 
-    std::unique_ptr<ZetaCharacter> zeta;
-    std::unique_ptr<ThetaCharacter> theta;
-    PlayerCharacter* activeCharacter = nullptr;
+		NCL::Rendering::Mesh cubeMesh{};
+		NCL::Rendering::Mesh capsuleMesh{};
+		NCL::Rendering::Mesh sphereMesh{};
+		NCL::Rendering::SharedShader basicShader = nullptr;
+		NCL::Rendering::SharedTexture skybox = nullptr;
 
-    bool tabKeyWasDown = false;
-    float damageCooldown = 0.0f;
+		ecs::Entity cameraEntity{};
 
-    float accumulator = 0.0f;
+		std::unique_ptr<ZetaCharacter> zeta;
+		std::unique_ptr<ThetaCharacter> theta;
+		PlayerCharacter* activeCharacter = nullptr;
 
-    std::shared_ptr<NetCodeSession> netcode = nullptr;
-    NetworkRole mode;
-    CharacterChoice characterChoice = CharacterChoice::None;
-    std::string playerName;
-    bool networkValid;
+		bool tabKeyWasDown = false;
+		float damageCooldown = 0.0f;
 
-    //puzzleElements System
-      entt::dispatcher dispatcher;
-      std::unique_ptr<systems::DoorSystem> doorSystem;
-      std::unique_ptr<systems::ButtonSystem> buttonSystem;
-      std::unique_ptr<systems::PlatformSystem> platformSystem;
-      std::unique_ptr<systems::PressurePlateSystem> pressurePlateSystem;
-      std::unique_ptr<systems::KeySystem> keySystem;
-      std::unique_ptr<systems::PoolsSystem> poolsSystem;
-      std::unique_ptr<systems::GeneratorSystem> generatorSystem;
-      std::unique_ptr<systems::CableSystem> cableSystem;
-      // Enemy system
-      std::unique_ptr<EnemySystem> enemySystem;
-      // Exit state tracking
-      bool zetaExited = false;
-      bool thetaExited = false;
+		float accumulator = 0.0f;
 
-      // Input state
-      enum class InputDevice { Keyboard, Gamepad };
-      InputDevice activeInput = InputDevice::Keyboard;
-   
-      // Particle tracking
-      struct ParticleInfo {
-        ecs::EntityHandle handle;
-        JPH::BodyID bodyID;
-        float lifetime;
-        float maxLifetime;
-      };
-      std::vector<ParticleInfo> particles;
+		std::shared_ptr<NetCodeSession> netcode = nullptr;
+		NetworkRole mode;
+		CharacterChoice characterChoice = CharacterChoice::None;
+		std::string playerName;
+		bool networkValid;
 
-      //Nav mesh
-      std::unique_ptr<NavigationMesh> navMesh;
-      static constexpr bool SHOW_NAV_MESH_DEBUG = false;
-    };
+		//puzzleElements System
+		entt::dispatcher dispatcher;
+		std::unique_ptr<systems::DoorSystem> doorSystem;
+		std::unique_ptr<systems::ButtonSystem> buttonSystem;
+		std::unique_ptr<systems::PlatformSystem> platformSystem;
+		std::unique_ptr<systems::PressurePlateSystem> pressurePlateSystem;
+		std::unique_ptr<systems::KeySystem> keySystem;
+		std::unique_ptr<systems::PoolsSystem> poolsSystem;
+		std::unique_ptr<systems::GeneratorSystem> generatorSystem;
+		std::unique_ptr<systems::CableSystem> cableSystem;
+		// Enemy system
+		std::unique_ptr<EnemySystem> enemySystem;
+		// Exit state tracking
+		bool zetaExited = false;
+		bool thetaExited = false;
+
+		// Input state
+		enum class InputDevice { Keyboard, Gamepad };
+		InputDevice activeInput = InputDevice::Keyboard;
+
+		// Particle tracking
+		struct ParticleInfo {
+			ecs::EntityHandle handle;
+			JPH::BodyID bodyID;
+			float lifetime;
+			float maxLifetime;
+		};
+		std::vector<ParticleInfo> particles;
+
+		//Nav mesh
+		std::unique_ptr<NavigationMesh> navMesh;
+    static constexpr bool SHOW_NAV_MESH_DEBUG = false;
+	};
 } // namespace NCL::CSC8503

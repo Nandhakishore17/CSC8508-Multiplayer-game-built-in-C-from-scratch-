@@ -48,7 +48,7 @@ struct OGLDebugScope {
   ~OGLDebugScope();
 };
 
-constexpr uint32_t SHADOW_MAP_SIZE = 2048;
+constexpr uint32_t SHADOW_MAP_SIZE = 4096;
 constexpr float SHADOW_MAP_SIZE_F = static_cast<float>(SHADOW_MAP_SIZE);
 
 class Renderer final : public RendererBase,
@@ -69,6 +69,12 @@ public:
 
   std::vector<Rendering::Mesh>
   LoadMeshes(const std::vector<std::string> &names) final;
+  components::Animation
+  LoadAnimation(const Rendering::MeshData &meshData,
+                const Rendering::MeshAnimation &animation) final;
+
+  Rendering::Material
+  LoadMaterial(const NCL::Rendering::MeshMaterial &mat) final;
 
   std::vector<Rendering::Mesh>
   LoadMeshes(const std::vector<Rendering::MeshData> &data);
@@ -76,7 +82,7 @@ public:
   LoadedGLTFScene LoadGltf(const std::string &name) final;
 
   std::vector<uint32_t>
-  LoadMaterialLayers(const std::vector<GLTFMaterialLayer> &names);
+  LoadMaterialLayers(const std::vector<GLTFMaterialLayer> &layers) final;
 
   SharedTexture LoadTexture(const std::string &name) final;
   SharedTexture LoadCubemap(const std::string &right, const std::string &left,
@@ -84,7 +90,7 @@ public:
                             const std::string &front,
                             const std::string &back) final;
   Rendering::SharedShader LoadShader(const std::string &vertex,
-                                     const std::string &fragment) final;
+                                     const std::string &fragment);
 
   struct GBuffer {
     gl::Texture albedo = gl::Texture::uninitialized();
@@ -229,21 +235,28 @@ protected:
     NCL::Maths::Vector3 color;
     uint32_t shadowMatrixIndex;
     uint32_t shadowMapIndex;
+    uint32_t padding0 = 0;
+    uint32_t padding1 = 0;
+    uint32_t padding2 = 0;
   };
 
   struct Buffers {
     gl::Buffer vertices = gl::Buffer::uninitialized();
+    gl::Buffer skinData = gl::Buffer::uninitialized();
     gl::Buffer indices = gl::Buffer::uninitialized();
     gl::Buffer meshData = gl::Buffer::uninitialized();
     gl::Buffer textures = gl::Buffer::uninitialized();
     gl::Buffer materials = gl::Buffer::uninitialized();
+    gl::Buffer joints = gl::Buffer::uninitialized();
     gl::Buffer indirectDraw = gl::Buffer::uninitialized();
     gl::Buffer frameData = gl::Buffer::uninitialized();
     GLuint vertexEnd = 0;
+    GLuint skinDataEnd = 0;
     GLuint indexEnd = 0;
     GLuint meshDataEnd = 0;
     GLuint textureEnd = 0;
     GLuint materialEnd = 0;
+    GLuint jointEnd = 0;
   };
 
   Buffers buffers{};
@@ -261,6 +274,7 @@ protected:
   gl::Vao blankVao = gl::Vao::uninitialized();
 
   gl::Program cullComputeShader{};
+  gl::Program skinComputeShader{};
   std::shared_ptr<OGLShader> defaultShader;
   gl::Program pointLightCullShader{};
   std::shared_ptr<OGLShader> pointLightShadowShader;

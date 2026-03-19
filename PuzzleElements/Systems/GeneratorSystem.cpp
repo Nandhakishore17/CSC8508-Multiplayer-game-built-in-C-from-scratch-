@@ -5,6 +5,7 @@
 #include "ecs-logger.hpp"
 #include "components/transform.hpp"
 #include "components/player.hpp"
+#include "../Audio/AudioManager.h"
 
 using namespace components;
 using namespace Events;
@@ -12,7 +13,10 @@ using namespace systems;
 using namespace NCL;
 
 GeneratorSystem::GeneratorSystem(entt::registry& r, entt::dispatcher& d)
-    : registry(r), dispatcher(d) {}
+    : registry(r), dispatcher(d) {
+	audioSystem = AudioManager::Instance().GetAudioSystem();
+	audioSystem->createSound("Assets/Audio/generator_activate.wav", FMOD_DEFAULT, nullptr, &generatorActivateSound);
+}
 
 void GeneratorSystem::Update(float dt) {
   const Keyboard* kb = Window::GetKeyboard();
@@ -41,6 +45,7 @@ void GeneratorSystem::Update(float dt) {
       if (kb->KeyPressed(KeyCodes::E)) {
         gen.state = GeneratorState::Active;
         ECS_INFO("Generator Entity {}: Activated by player! Distance: {}",(int)entity, distance);
+		audioSystem->playSound(generatorActivateSound, nullptr, false, &channel);
         if (gen.outputSignalID != -1) {
           dispatcher.trigger<PuzzleSignalEvent>({gen.outputSignalID, true});
           ECS_INFO(

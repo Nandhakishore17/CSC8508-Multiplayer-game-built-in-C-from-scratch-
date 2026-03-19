@@ -50,6 +50,7 @@ namespace NCL::CSC8503 {
     void UpdateProjectiles(float dt);
     void CheckProjectileCollisions();
     void DestroyProjectile(int index);
+	void OnLand() override;
 
     const NCL::Rendering::Mesh& sphereMesh;
 
@@ -68,9 +69,15 @@ namespace NCL::CSC8503 {
 
 	FMOD::Channel* zapChannel = nullptr;
 	FMOD::Channel* cableTeleportChannel = nullptr;
+	FMOD::Channel* landChannel = nullptr;
+	FMOD::Channel* jumpChannel = nullptr;
+	FMOD::Channel* projectileHitChannel = nullptr;
 
 	FMOD::Sound* zapSound;
 	FMOD::Sound* cableTeleportSound;
+	FMOD::Sound* landSound;
+	FMOD::Sound* jumpSound;
+	FMOD::Sound* projectileHitSound;
 
     float cableSoundTimer = 0.0f;
 	static constexpr float CableSoundDuration = 0.5f; 

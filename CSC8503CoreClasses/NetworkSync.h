@@ -1,18 +1,17 @@
 #pragma once
-#include "GameObject.h"
-#include "NetworkBase.h"
-#include "components/transform.hpp"
-#include "components/networkObj.hpp"
-#include "components/color.hpp"
-#include <memory>
-#include <iostream>
-#include <fstream>
-#include "ecs/entity.hpp"
-#include "GameServer.h"
-#include "GameClient.h"
-#include "scene.hpp"
 #include "../loggers/net-logger.hpp"
+#include "GameClient.h"
+#include "GameServer.h"
+#include "NetworkBase.h"
 #include "Notification.h"
+#include "components/color.hpp"
+#include "components/networkObj.hpp"
+#include "components/transform.hpp"
+#include "ecs/entity.hpp"
+#include "scene.hpp"
+#include <fstream>
+#include <iostream>
+#include <memory>
 
 #include <Jolt/Jolt.h>
 
@@ -27,14 +26,13 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
-#include <optional>
 #include <atomic>
+#include <optional>
 #include <thread>
 
 namespace NCL::CSC8503 {
 	class PlayerCharacter;
 }
-
 
 struct InputTracker {
 	bool player1 = false;
@@ -55,7 +53,9 @@ struct InputTracker {
 
 class ShutdownPacketReceiver : public PacketReceiver {
 public:
-	ShutdownPacketReceiver(std::string name) : name(name), shutdownReceived(false) {}
+	ShutdownPacketReceiver(std::string name)
+		: name(name), shutdownReceived(false) {
+	}
 
 	void ReceivePacket(int type, GamePacket* payload, int source) override {
 		if (type == Shutdown) {
@@ -70,13 +70,17 @@ protected:
 	bool shutdownReceived;
 };
 
-class WorldDataReceiver : public PacketReceiver { // send over all the network object data
+class WorldDataReceiver
+	: public PacketReceiver { // send over all the network object data
 public:
-	using EntityCreatedCallback = std::function<void(ecs::Entity&, const EntityData&)>;
+	using EntityCreatedCallback =
+		std::function<void(ecs::Entity&, const EntityData&)>;
 
 	WorldDataReceiver(NCL::Scene& clientScene) : clientScene(clientScene) {}
 
-	void SetEntityCreatedCallback(EntityCreatedCallback cb) { onEntityCreated = std::move(cb); }
+	void SetEntityCreatedCallback(EntityCreatedCallback cb) {
+		onEntityCreated = std::move(cb);
+	}
 
 	void ReceivePacket(int type, GamePacket* payload, int source) override {
 		if (type == Hello) {
@@ -91,14 +95,18 @@ public:
 				if (existingEntity.isValid()) {
 					if (!existingEntity.hasAllComponents<components::NetworkObj>()) {
 						existingEntity.addComponent<components::NetworkObj>(data.networkID);
-					} else {
-						existingEntity.getComponents<components::NetworkObj>().networkID = data.networkID;
+					}
+					else {
+						existingEntity.getComponents<components::NetworkObj>().networkID =
+							data.networkID;
 					}
 					auto& netObj = existingEntity.getComponents<components::NetworkObj>();
 					netObj.lastFullState.position = data.position;
 					netObj.lastFullState.orientation = data.orientation;
 					netObj.lastFullState.stateID = 0;
-					NET_INFO(std::string("CLIENT: Skipped duplicate entity '") + entityName + "', assigned networkID " + std::to_string(data.networkID));
+					NET_INFO(std::string("CLIENT: Skipped duplicate entity '") +
+						entityName + "', assigned networkID " +
+						std::to_string(data.networkID));
 					continue;
 				}
 
@@ -125,17 +133,15 @@ public:
 			}
 			receivedSnapshot = true;
 
-			NET_INFO(std::string("CLIENT: Received world state with " + std::to_string(worldPacket->entityCount) + " entities"));
+			NET_INFO(std::string("CLIENT: Received world state with " +
+				std::to_string(worldPacket->entityCount) +
+				" entities"));
 		}
 	}
 
-	NCL::Scene& ReturnScene() {
-		return clientScene;
-	}
+	NCL::Scene& ReturnScene() { return clientScene; }
 
-	bool CheckForSnapshot() {
-		return receivedSnapshot;
-	}
+	bool CheckForSnapshot() { return receivedSnapshot; }
 
 protected:
 	NCL::Scene& clientScene;
@@ -171,12 +177,14 @@ public:
 			auto view = registry.view<components::NetworkObj>();
 			for (auto enttEntity : view) {
 				auto& netObj = registry.get<components::NetworkObj>(enttEntity);
-				if (netObj.networkID == spawnPacket->networkID) { // this will need to be revised
+				if (netObj.networkID ==
+					spawnPacket->networkID) { // this will need to be revised
 					return;
 				}
 			}
 
-			ecs::Entity newEntity = scene.createEntity("SpawnedObj_" + std::to_string(spawnPacket->networkID));
+			ecs::Entity newEntity = scene.createEntity(
+				"SpawnedObj_" + std::to_string(spawnPacket->networkID));
 			newEntity.addComponent<components::NetworkObj>(spawnPacket->networkID);
 			auto& netObj = newEntity.getComponents<components::NetworkObj>();
 			netObj.mesh = spawnPacket->meshType;
@@ -229,7 +237,9 @@ protected:
 
 class FullPacketReceiver : public PacketReceiver {
 public:
-	FullPacketReceiver(std::string name, NCL::Scene& scene) : name(name), scene(scene) {}
+	FullPacketReceiver(std::string name, NCL::Scene& scene)
+		: name(name), scene(scene) {
+	}
 
 	void ReceivePacket(int type, GamePacket* payload, int source);
 
@@ -243,11 +253,14 @@ protected:
 
 class ClientPacketReceiver : public PacketReceiver {
 public:
-	using InputApplyCallback = std::function<void(int peerID, const ClientPacket& packet)>;
+	using InputApplyCallback =
+		std::function<void(int peerID, const ClientPacket& packet)>;
 
 	ClientPacketReceiver(std::string name) : name(name) {}
 
-	void SetInputCallback(InputApplyCallback cb) { onInputReceived = std::move(cb); }
+	void SetInputCallback(InputApplyCallback cb) {
+		onInputReceived = std::move(cb);
+	}
 
 	void ReceivePacket(int type, GamePacket* payload, int source) override {
 		if (type == Client_State) {
@@ -274,14 +287,31 @@ public:
 		}
 	}
 
-	bool GetReceivedDC() { 
+	bool GetReceivedDC() {
 		bool returnDC = receivedDC;
 		receivedDC = false;
-		return returnDC; 
+		return returnDC;
 	}
 
 protected:
 	bool receivedDC = false;
+};
+
+class LevelChangePacketReceiver : public PacketReceiver {
+public:
+  using LevelChangeCallback = std::function<void(int)>;
+
+  void SetCallback(LevelChangeCallback cb) { onLevelChange = std::move(cb); }
+
+  void ReceivePacket(int type, GamePacket *payload, int source) override {
+    if (type == Level_Change && onLevelChange) {
+      LevelChangePacket *pkt = (LevelChangePacket *)payload;
+      onLevelChange(pkt->nextLevelState);
+    }
+  }
+
+protected:
+  LevelChangeCallback onLevelChange;
 };
 
 class GameClientWrapper {
@@ -299,7 +329,9 @@ public:
 	void ChangeClientID(int newID) { clientID = newID; };
 	void SetPort(int p) { port = p; }
 
-	bool HasServerShutdown() const { return shutdownReceiver->HasReceivedShutdown(); };
+	bool HasServerShutdown() const {
+		return shutdownReceiver->HasReceivedShutdown();
+	};
 
 	NCL::Scene& GetScene() { return wrldReceiver->ReturnScene(); };
 
@@ -312,19 +344,27 @@ public:
 	std::shared_ptr<SpawnPacketReceiver> accessSpawn() { return spwnReceiver; }
 
 	const NCL::CSC8503::GameClient& GetClient() const { return client; }
+
+	void SetLevelChangeCallback(LevelChangePacketReceiver::LevelChangeCallback cb) {
+		if (lvchReceiver) {
+			lvchReceiver->SetCallback(std::move(cb));
+		}
+	}
+
 protected:
-	int port;
-	NCL::CSC8503::GameClient client;
-	int clientID;
+  int port;
+  NCL::CSC8503::GameClient client;
+  int clientID;
 
-	std::unique_ptr<FullPacketReceiver> fullPcktReceiver;
-	std::unique_ptr<ShutdownPacketReceiver> shutdownReceiver;
-	std::unique_ptr<WorldDataReceiver> wrldReceiver;
-	std::shared_ptr<SpawnPacketReceiver> spwnReceiver;
-	std::unique_ptr<DestroyPacketReceiver> dstryReceiver;
+  std::unique_ptr<FullPacketReceiver> fullPcktReceiver;
+  std::unique_ptr<ShutdownPacketReceiver> shutdownReceiver;
+  std::unique_ptr<WorldDataReceiver> wrldReceiver;
+  std::shared_ptr<SpawnPacketReceiver> spwnReceiver;
+  std::unique_ptr<DestroyPacketReceiver> dstryReceiver;
+  std::unique_ptr<LevelChangePacketReceiver> lvchReceiver;
 
-	NCL::Scene& scene;
-	int latestPacketID;
+  NCL::Scene &scene;
+  int latestPacketID;
 };
 
 class GameServerWrapper {
@@ -345,7 +385,9 @@ public:
 
 	int GetPacketID() { return highestPacketID; };
 	void IteratePacketID() { highestPacketID++; };
-	void SetCallback(ClientPacketReceiver::InputApplyCallback input) { clientPacketReceiver->SetInputCallback(input); }
+	void SetCallback(ClientPacketReceiver::InputApplyCallback input) {
+		clientPacketReceiver->SetInputCallback(input);
+	}
 
 	void Flush();
 
@@ -363,9 +405,11 @@ protected:
 class NetworkSync {
 public:
 	static bool ReadPacket(ecs::Entity entity, GamePacket& p);
-	static bool WritePacket(ecs::Entity entity, GamePacket** p, bool deltaFrame, int stateID);
+	static bool WritePacket(ecs::Entity entity, GamePacket** p, bool deltaFrame,
+		int stateID);
 	static void UpdateRegistryStateHistory(ecs::Ecs& registry, int minID);
 	static void UpdateLocalStateHistory(ecs::Entity entity, int minID);
+
 private:
 	static bool ReadDeltaPacket(ecs::Entity entity, DeltaPacket& p);
 	static bool ReadFullPacket(ecs::Entity entity, FullPacket& p);
@@ -373,15 +417,16 @@ private:
 	static bool WriteDeltaPacket(ecs::Entity entity, GamePacket** p, int stateID);
 	static bool WriteFullPacket(ecs::Entity entity, GamePacket** p);
 
-	static bool GetNetworkState(const components::NetworkObj& netObj, int stateID, NCL::CSC8503::NetworkState& state);
+	static bool GetNetworkState(const components::NetworkObj& netObj, int stateID,
+		NCL::CSC8503::NetworkState& state);
 };
 
 class NetCodeSession {
 public:
-	NetCodeSession(NCL::Scene& scene, bool runningServer, JPH::PhysicsSystem& physics);
+  NetCodeSession(NCL::Scene &scene, bool runningServer,
+                 JPH::PhysicsSystem &physics);
 
-	void UpdateAsClient(float dt, InputTracker inputList); //TODO: Abstract inputsinto one formal struct structure, need to do this one Ziyang sends me the list over
-
+	void UpdateAsClient(float dt, InputTracker inputList);
 	void BroadcastSnapshot();
 
 	void BroadcastSpawn(const SpawnPacket& spawnPacket);
@@ -390,37 +435,50 @@ public:
 	void SendWorldState(NCL::Scene& scene, int peerID);
 	void SendPeerPacket(GamePacket& packet, int peerID);
 
-	void SetServerStatus(bool state) { runningServer = state; };
-	bool GetServerStatus() { return runningServer; };
-	bool HasServerShutdown() const { return Gclient.HasServerShutdown(); }
+  void BroadcastLevelChange(int nextLevelState);
+
+  void BroadcastWorldState();
+
+  void SetServerStatus(bool state) { runningServer = state; };
+  bool GetServerStatus() { return runningServer; };
+  bool HasServerShutdown() const { return Gclient.HasServerShutdown(); }
 
 	bool SetupNetworking();
 	void CloseNetworking();
 
-	void SetPort(int port) { connectPort = port; }
-	void SetHostIP(const std::string& ip) { connectIP = ip; }
+  void SetPort(int port) { connectPort = port; }
+  void SetHostIP(const std::string &ip) { connectIP = ip; }
 
+	//callbacks
 	void SetEntityCreatedCallback(WorldDataReceiver::EntityCreatedCallback cb) {
 		Gclient.SetEntityCreatedCallback(std::move(cb));
 	}
-
 	void SetSpawnCallback(SpawnPacketReceiver::SpawnCallback cb) {
 		Gclient.accessSpawn()->SetSpawnCallback(std::move(cb));
 	}
 
 	bool IsConnected() const;
 
-	void SetPlayerCharacters(NCL::CSC8503::PlayerCharacter* hostChar, NCL::CSC8503::PlayerCharacter* clientChar) {
-		hostCharacter = hostChar;
-		clientCharacter = clientChar;
-	}
+  void
+  SetLevelChangeCallBack(LevelChangePacketReceiver::LevelChangeCallback cb) {
+    Gclient.SetLevelChangeCallback(std::move(cb));
+  }
 
-	void ReturnNotifications(std::vector<NCL::CSC8503::Notification>& notifications);
+
+  void SetPlayerCharacters(NCL::CSC8503::PlayerCharacter *hostChar,
+                           NCL::CSC8503::PlayerCharacter *clientChar) {
+    hostCharacter = hostChar;
+    clientCharacter = clientChar;
+  }
+
+	void
+		ReturnNotifications(std::vector<NCL::CSC8503::Notification>& notifications);
 
 	void Update(float dt, InputTracker inputList);
+
 protected:
 	std::unique_ptr<GameServerWrapper> Gserver;
-	GameClientWrapper Gclient; //local client
+	GameClientWrapper Gclient; // local client
 	bool runningServer;
 	bool singleplayer = false;
 

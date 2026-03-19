@@ -9,9 +9,13 @@ using namespace components;
 using namespace Events;
 using namespace systems;
 using namespace NCL;
+#include "../Audio/AudioManager.h"
 
 ButtonSystem::ButtonSystem(entt::registry& r, entt::dispatcher& d)
-    : registry(r), dispatcher(d) {}
+    : registry(r), dispatcher(d) {
+	audioSystem = AudioManager::Instance().GetAudioSystem();
+	audioSystem->createSound("Assets/Audio/button_press.wav", FMOD_DEFAULT, nullptr, &buttonPressSound);
+}
 
 void ButtonSystem::Update(float dt) {
 
@@ -38,6 +42,7 @@ void ButtonSystem::Update(float dt) {
         button.state = ButtonState::Active;
         dispatcher.trigger<PuzzleSignalEvent>({button.signalID, true});
         ECS_INFO("Button {} pressed via E key!", (uint32_t)entity & 0xFFFFF);
+		audioSystem->playSound(buttonPressSound, nullptr, false, &channel);
       }
       break;
 
@@ -50,6 +55,7 @@ void ButtonSystem::Update(float dt) {
         button.state = ButtonState::Inactive;
         dispatcher.trigger<PuzzleSignalEvent>({button.signalID, false});
         ECS_INFO("Button {} toggled OFF via E key!", (uint32_t)entity & 0xFFFFF);
+		audioSystem->playSound(buttonPressSound, nullptr, false, &channel);
       }
       break;
     case ButtonState::Completed:

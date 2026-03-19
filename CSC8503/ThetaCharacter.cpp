@@ -77,6 +77,13 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   bodyInterface.AddBody(body->GetID(), EActivation::Activate);
   bodyID = body->GetID();
   entity.addComponent<JPH::BodyID>(bodyID);
+
+  if (audioSystem) {
+	  audioSystem->createSound("Assets/Audio/lockdown.wav", FMOD_DEFAULT, nullptr, &lockdownSound);
+	  audioSystem->createSound("Assets/Audio/lockdown_reversed.wav", FMOD_DEFAULT, nullptr, &lockdownSoundReversed);
+	  audioSystem->createSound("Assets/Audio/ground_slam.wav", FMOD_DEFAULT, nullptr, &groundSlamSound);
+	  audioSystem->createSound("Assets/Audio/theta_land.wav", FMOD_DEFAULT, nullptr, &landSound);
+  }
 }
 
 // ── HandleInput ────────────────────────────────────────────────────────────
@@ -97,9 +104,13 @@ void ThetaCharacter::HandleInput(float dt) {
       bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
       bodyInterface.SetMotionType(bodyID, EMotionType::Kinematic,
                                   EActivation::DontActivate);
+
+      audioSystem->playSound(lockdownSound, nullptr, false, &lockdownChannel);
+      lockdownChannel->setPitch(0.5f);
     } else {
       bodyInterface.SetMotionType(bodyID, EMotionType::Dynamic,
                                   EActivation::Activate);
+	  audioSystem->playSound(lockdownSoundReversed, nullptr, false, &lockdownChannel);
     }
   }
   lockdownKeyWasDown = lockdownKeyDown;
@@ -141,6 +152,7 @@ void ThetaCharacter::HandleInput(float dt) {
   // AoE only triggers on landing if slam was activated by pressing F
   if (grounded && slamActivated) {
     slamActivated = false;
+	audioSystem->playSound(groundSlamSound, nullptr, false, &groundSlamChannel);
     PerformGroundSlam();
   }
 }
@@ -345,4 +357,9 @@ void ThetaCharacter::CheckPressurePlates() {
       }
     }
   }
+}
+
+void ThetaCharacter::OnLand() {
+	audioSystem->playSound(landSound, nullptr, false, &landChannel);
+    landChannel->setPitch(0.1f);
 }

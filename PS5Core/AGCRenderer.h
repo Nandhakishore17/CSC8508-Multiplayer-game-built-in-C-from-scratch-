@@ -63,11 +63,15 @@ public:
   LoadMeshes(const std::vector<Rendering::MeshData> &meshData);
   Rendering::LoadedGLTFScene LoadGltf(const std::string &name) final;
   Rendering::SharedTexture LoadTexture(const std::string &name) final;
-  Rendering::SharedShader LoadShader(const std::string &vertex,
-                                     const std::string &fragment) final;
+  components::Animation
+  LoadAnimation(const Rendering::MeshData &meshData,
+                const Rendering::MeshAnimation &animation) final;
 
-  std::vector<size_t>
-  LoadMaterialLayers(const std::vector<GLTFMaterialLayer> &layers);
+  Rendering::Material
+  LoadMaterial(const NCL::Rendering::MeshMaterial &mat) final;
+
+  std::vector<uint32_t>
+  LoadMaterialLayers(const std::vector<GLTFMaterialLayer> &layers) final;
 
   Rendering::SharedTexture
   LoadCubemap(const std::string &right, const std::string &left,
@@ -223,6 +227,7 @@ protected:
     float radius;
     NCL::Maths::Vector3 color;
     uint32_t shadowMatrixIndex;
+    NCL::Maths::Vector3 padding;
     uint32_t shadowMapIndex;
   };
 
@@ -272,13 +277,17 @@ protected:
 
   struct Buffers {
     AGCBuffer vertices;
+    AGCBuffer skinData;
     AGCBuffer indices;
     AGCBuffer meshData;
+    AGCBuffer jointData;
     AGCBuffer textures;
     AGCBuffer materialData;
     size_t vertexEnd = 0;
+    size_t skinDataEnd = 0;
     size_t indexEnd = 0;
     size_t meshDataEnd = 0;
+    size_t jointDataEnd = 0;
     size_t texturesEnd = 0;
     size_t materialDataEnd = 0;
   };
@@ -293,9 +302,11 @@ protected:
 
   sce::Agc::Shader *fullscreenV = nullptr;
   sce::Agc::Shader *blitF = nullptr;
+  sce::Agc::Shader *fxaaF = nullptr;
 
   sce::Agc::Shader *cullC = nullptr;
   sce::Agc::Shader *lightCullC = nullptr;
+  sce::Agc::Shader *skinC = nullptr;
 
   struct RenderTargetTemp {
     sce::Agc::Core::RenderTargetSpec spec;

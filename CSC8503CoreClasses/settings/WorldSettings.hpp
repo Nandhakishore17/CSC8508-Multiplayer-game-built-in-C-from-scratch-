@@ -29,7 +29,7 @@ namespace settings {
     // Directional light
     inline const NCL::Maths::Vector3 LightDirection{0.3f, -1.0f, 0.5f};
     inline const NCL::Maths::Vector3 LightColor{1.0f, 0.95f, 0.85f};
-    constexpr float LightIntensity = 1.0f;
+    constexpr float LightIntensity = 1.2f;
 
     // Object spawning
     constexpr int   SpawnMinCubes      = 5;

@@ -1,3 +1,4 @@
+#include "GameTimer.h"
 #include "OGLRenderer.h"
 
 #include "Debug.h"
@@ -33,13 +34,16 @@ void Renderer::RenderImGui() {
 
 void Renderer::Render() {
   activeScene.view<components::Transform>().each(
-      [](components::Transform &transform) {
-        transform.resetFrameFlags();
-      });
+      [](components::Transform &transform) { transform.resetFrameFlags(); });
 
   activeScene.view<components::Transform>().each(
       [](components::Transform &transform) {
         transform.recalculateGlobalTransform();
+      });
+
+  activeScene.view<components::Animation>().each(
+      [](components::Animation &animation) {
+        animation.update(Window::GetTimer().GetTimeDeltaSeconds());
       });
 
   buffers.textures.bindBase(gl::Buffer::StorageTarget::STORAGE,
@@ -180,7 +184,7 @@ Renderer::WrittenData Renderer::writeFrameData() {
     if (!shadowMaps.contains(eId)) {
       CubeMapFbo shadowMap{};
       shadowMap.cubemap.init();
-      shadowMap.cubemap.storage(1, GL_DEPTH_COMPONENT24,
+      shadowMap.cubemap.storage(1, GL_DEPTH_COMPONENT32,
                                 {SHADOW_MAP_SIZE, SHADOW_MAP_SIZE});
       shadowMap.cubemap.setParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
       shadowMap.cubemap.setParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -228,7 +232,24 @@ Renderer::WrittenData Renderer::writeFrameData() {
   std::vector<InstanceData> instanceData;
   instanceData.reserve(view.size_hint());
 
+  struct SkinJob {
+    uint32_t vertexReadIndex;
+    uint32_t skinReadIndex;
+    uint32_t vertexWriteIndex;
+    uint32_t jointReadIndex;
+    uint32_t vertexCount;
+  };
+
+  std::vector<SkinJob> skinInputs;
+  std::vector<MeshData> skinOutputs;
+
   InstanceData iData{};
+
+  uint32_t firstVertex =
+      buffers.vertexEnd / sizeof(::NCL::Rendering::MeshData::Vertex);
+  uint32_t firstMesh = buffers.meshDataEnd / sizeof(MeshData);
+
+  uint32_t maxSkinnedVertexCount = 0;
 
   for (const auto &[eId, transform, mesh] : view.each()) {
     ecs::Entity entity{eId, activeScene.getEcs()};
@@ -249,21 +270,91 @@ Renderer::WrittenData Renderer::writeFrameData() {
                mesh.subMeshes.size(),
                material != nullptr ? material->indices.size() : 0);
 
-    for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
-      auto &submesh = mesh.subMeshes[i];
-      OGL_TRACE("Drawing submesh (start={}, count={})", submesh.start,
-                submesh.count);
+    auto animation = entity.tryGetComponents<components::Animation>();
 
-      iData.meshIndex = submesh.index;
+    if (animation != nullptr) {
 
-      if (material != nullptr) {
-        iData.materialIndex = material->indices[i];
-      } else {
-        iData.materialIndex = ~0u;
+      SkinJob job{
+          .vertexReadIndex = mesh.firstVertex,
+          .skinReadIndex = mesh.skinOffset,
+          .vertexWriteIndex = firstVertex,
+          .jointReadIndex = animation->getCurrentJointDataIndex(),
+          .vertexCount = mesh.vertexCount,
+      };
+
+      skinInputs.push_back(job);
+
+      maxSkinnedVertexCount = std::max(maxSkinnedVertexCount, mesh.vertexCount);
+
+      for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
+        auto &submesh = mesh.subMeshes[i];
+        OGL_TRACE("Drawing submesh (start={}, count={})", submesh.start,
+                  submesh.count);
+
+        iData.meshIndex = firstMesh++;
+
+        if (material != nullptr) {
+          iData.materialIndex = material->indices[i];
+        } else {
+          iData.materialIndex = ~0u;
+        }
+
+        if (animation != nullptr) {
+          MeshData out{
+              .minBounds = submesh.minBounds,
+              .indexCount = static_cast<uint32_t>(submesh.count),
+              .maxBounds = submesh.maxBounds,
+              .firstIndex = mesh.firstIndex + submesh.start,
+              .firstVertex = firstVertex,
+          };
+
+          skinOutputs.push_back(out);
+        }
+
+        instanceData.push_back(iData);
       }
 
-      instanceData.push_back(iData);
+      firstVertex += mesh.vertexCount;
+    } else {
+      for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
+        auto &submesh = mesh.subMeshes[i];
+        OGL_TRACE("Drawing submesh (start={}, count={})", submesh.start,
+                  submesh.count);
+
+        iData.meshIndex = submesh.index;
+
+        if (material != nullptr) {
+          iData.materialIndex = material->indices[i];
+        } else {
+          iData.materialIndex = ~0u;
+        }
+
+        instanceData.push_back(iData);
+      }
     }
+  }
+
+  uint32_t tempMeshDataSize = skinOutputs.size() * sizeof(MeshData);
+  uint32_t requiredMeshDataBufferSize = tempMeshDataSize + buffers.meshDataEnd;
+  if (buffers.meshData.size() < requiredMeshDataBufferSize) {
+    buffers.meshData.reallocate(requiredMeshDataBufferSize, true);
+    buffers.meshData.bindBase(gl::Buffer::StorageTarget::STORAGE,
+                              MESH_DATA_BIND_POINT);
+  }
+  if (tempMeshDataSize > 0) {
+      gl::Buffer stagingBuffer(tempMeshDataSize, skinOutputs.data());
+      stagingBuffer.copyTo(buffers.meshData, 0, buffers.meshDataEnd,
+          tempMeshDataSize);
+
+  }
+
+  uint32_t requiredVertexBufferSize =
+      (firstVertex * sizeof(::NCL::Rendering::MeshData::Vertex));
+
+  if (buffers.vertices.size() < requiredVertexBufferSize) {
+    buffers.vertices.reallocate(requiredVertexBufferSize, true);
+    meshVao.bindVertexBuffer(0, buffers.vertices.id(), 0,
+                             sizeof(::NCL::Rendering::MeshData::Vertex));
   }
 
   data.instances = instanceData.size();
@@ -278,8 +369,12 @@ Renderer::WrittenData Renderer::writeFrameData() {
       data.pointLightDataOffset + data.pointLightDataSize,
       gl::UNIFORM_BUFFER_OFFSET_ALIGNMENT);
 
-  uint32_t totalDataSize =
-      data.shadowMatrixDataSize + data.shadowMatrixDataOffset;
+  uint32_t skinJobDataOffset = gl::Buffer::roundToAlignment(
+      data.shadowMatrixDataOffset + data.shadowMatrixDataSize,
+      gl::UNIFORM_BUFFER_OFFSET_ALIGNMENT);
+  uint32_t skinJobSize = skinInputs.size() * sizeof(SkinJob);
+
+  uint32_t totalDataSize = skinJobDataOffset + skinJobSize;
 
   if (buffers.frameData.size() < totalDataSize) {
     buffers.frameData.reallocate(totalDataSize);
@@ -295,14 +390,23 @@ Renderer::WrittenData Renderer::writeFrameData() {
   Matrix4 *shadowMatrixMapping =
       frameDataPtr.as<Matrix4>(data.shadowMatrixDataOffset);
 
+  SkinJob *skinJobMapping = frameDataPtr.as<SkinJob>(skinJobDataOffset);
+
   memcpy(cameraMapping, cameraUniforms.data(), data.cameraDataSize);
   memcpy(instanceMapping, instanceData.data(), data.instanceDataSize);
   memcpy(pointLightMapping, pointLights.data(), data.pointLightDataSize);
   memcpy(shadowMatrixMapping, shadowMatrices.data(), data.shadowMatrixDataSize);
+  memcpy(skinJobMapping, skinInputs.data(), skinJobSize);
 
   buffers.frameData.flush(buffers.frameData.size());
 
   glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
+
+  buffers.vertices.bindBase(gl::Buffer::StorageTarget::STORAGE,
+                            VERTEX_BIND_POINT);
+  buffers.joints.bindBase(gl::Buffer::StorageTarget::STORAGE, JOINT_BIND_POINT);
+  buffers.skinData.bindBase(gl::Buffer::StorageTarget::STORAGE,
+                            SKIN_DATA_BIND_POINT);
 
   if (!cameraUniforms.empty()) {
     buffers.frameData.bindRange(gl::Buffer::StorageTarget::STORAGE,
@@ -324,9 +428,23 @@ Renderer::WrittenData Renderer::writeFrameData() {
         data.shadowMatrixDataOffset, data.shadowMatrixDataSize);
   }
 
+  if (!skinInputs.empty()) {
+    buffers.frameData.bindRange(gl::Buffer::StorageTarget::STORAGE,
+                                SKIN_JOB_BIND_POINT, skinJobDataOffset,
+                                skinJobSize);
+  }
+
   meshVao.bindVertexBuffer(1, buffers.frameData.id(), data.instanceDataOffset,
                            sizeof(InstanceData));
 
+  // Skin
+  if (!skinInputs.empty()) {
+    skinComputeShader.bind();
+    skinComputeShader.dispatchCompute(maxSkinnedVertexCount / 64 + 1,
+                                      skinInputs.size(), 1);
+  }
+
+  // Cull
   uint32_t drawCommandCount = cameraUniforms.size() * data.instances;
   drawCommandCount += data.pointLights.size() * data.instances;
   uint32_t drawCommandBufferSize =
@@ -340,7 +458,6 @@ Renderer::WrittenData Renderer::writeFrameData() {
                                 INDIRECT_DRAW_BIND_POINT);
 
   cullComputeShader.bind();
-  OGLShader::setActiveProgram(cullComputeShader.id());
 
   glUniform1ui(1, data.instances);
   glUniform1ui(2, data.cameras.size());

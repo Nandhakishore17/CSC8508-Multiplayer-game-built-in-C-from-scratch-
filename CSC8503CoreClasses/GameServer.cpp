@@ -1,5 +1,4 @@
 #include "GameServer.h"
-#include "GameWorld.h"
 #include "enet/enet.h"
 #include "net-logger.hpp"
 #include <iostream>
@@ -96,8 +95,6 @@ void GameServer::UpdateServer() {
     }
 }
 
-void GameServer::Flush() {
-    enet_host_flush(netHandle);
-}
+void GameServer::Flush() { enet_host_flush(netHandle); }
 
 void GameServer::SetGameWorld(GameWorld& g) { gameWorld = &g; }

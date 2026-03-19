@@ -109,7 +109,7 @@
   }
 #endif
 #else
-#define NET_ASSERT(cond, ...) (void)0
+#define NET_ASSERT(cond, ...) (void)0;
 #endif
 
 #ifndef _PS5

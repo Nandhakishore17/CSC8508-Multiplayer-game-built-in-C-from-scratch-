@@ -1,0 +1,59 @@
+#include "SkinnedVertex.psslh"
+
+struct MeshData {
+  float3 minBounds;
+  uint indexCount;
+  float3 maxBounds;
+  uint firstIndex;
+  float3 padding;
+  uint firstVertex;
+};
+
+struct SkinJob {
+  uint vertexReadIndex;
+  uint skinReadIndex;
+  uint vertexWriteIndex;
+  uint jointReadIndex;
+  uint vertexCount;
+};
+
+RegularBuffer<MeshData> meshData : register(t0);
+RegularBuffer<SkinJob> skinJobs : register(t1);
+RW_RegularBuffer<Vertex> vertices : register(t2);
+RegularBuffer<Skin> skinData : register(t3);
+RegularBuffer<float4x4> joints : register(t4);
+
+[CxxSymbol("Skin::c"), NUM_THREADS(64, 1, 1)]
+void main(uint3 localId : S_GROUP_THREAD_ID, uint3 dispatchId : S_GROUP_ID) {
+  uint vertexIndex = localId.x + dispatchId.x * 64;
+  uint jobIndex = dispatchId.y;
+
+  SkinJob job = skinJobs[jobIndex];
+
+  if (vertexIndex >= job.vertexCount) {
+    return;
+  }
+
+  uint readIndex = job.vertexReadIndex + vertexIndex;
+  uint skinDataIndex = job.skinReadIndex + vertexIndex;
+  uint writeIndex = job.vertexWriteIndex + vertexIndex;
+
+  Vertex vertex = vertices[readIndex];
+  Skin skin = skinData[skinDataIndex];
+
+  float4 local = float4(vertex.position, 1.0);
+  float4 skeletal = float4(0.0);
+
+  for (uint i = 0; i < 4; i++) {
+    uint jointIndex = skin.indices[i] + job.jointReadIndex;
+    float weight = skin.weights[i];
+
+    float4x4 joint = joints[jointIndex];
+
+    skeletal += mul(joint, local) * weight;
+  }
+
+  vertex.position = skeletal.xyz;
+
+  vertices[writeIndex] = vertex;
+}

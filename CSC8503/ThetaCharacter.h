@@ -3,6 +3,8 @@
 #include "PlayerCharacter.h"
 #include "Mesh.h"
 
+#include "fmod.hpp"
+
 namespace NCL::CSC8503 {
 
   class ThetaCharacter : public PlayerCharacter {
@@ -27,12 +29,22 @@ namespace NCL::CSC8503 {
 
   private:
     void PerformGroundSlam();
+	void OnLand() override;
 
     bool isLockedDown = false;
     bool lockdownKeyWasDown = false;
     bool slamKeyWasDown = false;
     bool slamActivated = false; // true only after pressing F in air
     float prevYVelocity = 0.0f;
+
+	FMOD::Channel* lockdownChannel = nullptr;
+	FMOD::Channel* groundSlamChannel = nullptr;
+	FMOD::Channel* landChannel = nullptr;
+
+	FMOD::Sound* lockdownSound = nullptr;
+	FMOD::Sound* lockdownSoundReversed = nullptr;
+	FMOD::Sound* groundSlamSound = nullptr;
+	FMOD::Sound* landSound = nullptr;
   };
 
 } // namespace NCL::CSC8503

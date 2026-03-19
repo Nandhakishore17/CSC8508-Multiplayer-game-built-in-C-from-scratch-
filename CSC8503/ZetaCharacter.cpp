@@ -101,6 +101,9 @@ ZetaCharacter::ZetaCharacter(NCL::Scene &scene, JPH::PhysicsSystem &physics,
   if (audioSystem) {
       audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr, &zapSound);
       audioSystem->createSound("Assets/Audio/cable_teleport.mp3", FMOD_DEFAULT, nullptr, &cableTeleportSound);
+	  audioSystem->createSound("Assets/Audio/land.wav", FMOD_DEFAULT, nullptr, &landSound);
+	  audioSystem->createSound("Assets/Audio/jump.wav", FMOD_DEFAULT, nullptr, &jumpSound);
+	  audioSystem->createSound("Assets/Audio/projectile_hit.aiff", FMOD_DEFAULT, nullptr, &projectileHitSound);
   }
 }
 
@@ -127,17 +130,13 @@ void ZetaCharacter::HandleInput(float dt) {
     fireKeyWasDown = fDown;
 
     bool eDown = kb->KeyDown(KeyCodes::E);
-      interactPressed = true;
+   
+    if (eDown && !interactKeyWasDown) interactPressed = true;
     interactKeyWasDown = eDown;
   }
 
   // Movement
   ApplyMovement(input.moveX, input.moveZ, moveSpeed);
-
-  // Ground resets jump count
-  if (grounded) {
-    jumpCount = 0;
-  }
 
   // Double jump
   if (jumpEdge && jumpCount < maxJumps) {
@@ -146,7 +145,13 @@ void ZetaCharacter::HandleInput(float dt) {
       bodyInterface.SetLinearVelocity(bodyID, Vec3(v.GetX(), 0.0f, v.GetZ()));
     }
     PerformJump(jumpImpulse);
+
     jumpCount++;
+    audioSystem->playSound(jumpSound, nullptr, false, &jumpChannel);
+    if (jumpChannel) {
+        float pitch = 0.5f + (0.5f * (jumpCount));
+        jumpChannel->setPitch(pitch);
+    }
   }
 
   // Zap
@@ -171,10 +176,6 @@ void ZetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump,
     moveZ /= len;
   }
   ApplyMovement(moveX, moveZ, moveSpeed);
-
-  if (grounded) {
-    jumpCount = 0;
-  }
 
   bool jumpEdge = jump && !jumpKeyWasDown;
   jumpKeyWasDown = jump;
@@ -474,6 +475,8 @@ void ZetaCharacter::CheckProjectileCollisions() {
         }
 
         if (destroyed) {
+			audioSystem->playSound(projectileHitSound, nullptr, false, &projectileHitChannel);
+            projectileHitChannel->setVolume(0.5f);
             DestroyProjectile(i);
         }
     }
@@ -489,5 +492,10 @@ void ZetaCharacter::CheckProjectileCollisions() {
         }
         ecs.destroy(e);
     }
+}
+
+void ZetaCharacter::OnLand() {
+	jumpCount = 0;
+	audioSystem->playSound(landSound, nullptr, false, &landChannel);
 }
 

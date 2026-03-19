@@ -3,13 +3,17 @@
 #include "components/transform.hpp"
 #include "Components/PressureplateComponent.h"
 #include <vector>
+#include "../Audio/AudioManager.h"
 
 using namespace components;
 using namespace Events;
 using namespace systems;
 
 PressurePlateSystem::PressurePlateSystem(entt::registry& r, entt::dispatcher& d,JPH::BodyInterface& BI,JPH::PhysicsSystem& PS)
-    : registry(r), dispatcher(d),bodyInterface(BI),physicsSystem(PS) {}
+    : registry(r), dispatcher(d),bodyInterface(BI),physicsSystem(PS) { 
+    audioSystem = AudioManager::Instance().GetAudioSystem();
+	audioSystem->createSound("Assets/Audio/pressure_plate.ogg", FMOD_DEFAULT, nullptr, &pressurePlateActivateSound);
+}
 
 void PressurePlateSystem::Update(float dt) {
   auto physicsView = registry.view<Transform, JPH::BodyID>();
@@ -61,6 +65,7 @@ void PressurePlateSystem::Update(float dt) {
           if (plate.signalID != -1) {
             dispatcher.trigger<PuzzleSignalEvent>({plate.signalID, true});
           }
+		  audioSystem->playSound(pressurePlateActivateSound, nullptr, false, &channel);
         } else if (!thresholdMet && plate.state == PressurePlateState::Active && plate.isRepeatable) {
           plate.state = PressurePlateState::Inactive;
           plate.isPressed = false;

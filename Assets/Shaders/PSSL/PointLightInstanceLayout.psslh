@@ -22,9 +22,15 @@ VertexLayout::Attribute(
     VertexAttribute::Format::k32UInt,
     VertexElementOffset{28},
     VertexAttribute::Index::kInstanceId),
+// Padding
+VertexLayout::Attribute(
+    VertexTableIndex{1},
+    VertexAttribute::Format::k32_32_32Float,
+    VertexElementOffset{32},
+    VertexAttribute::Index::kInstanceId),
 // Shadow Map Index
 VertexLayout::Attribute(
     VertexTableIndex{1},
     VertexAttribute::Format::k32UInt,
-    VertexElementOffset{32},
+    VertexElementOffset{44},
     VertexAttribute::Index::kInstanceId),

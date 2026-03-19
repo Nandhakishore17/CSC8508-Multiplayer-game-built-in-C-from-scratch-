@@ -16,7 +16,8 @@ struct VS_OUTPUT {
 };
 
 [CxxSymbol("PointLightShader::gs"), profile("vs_vs"), vertexLayout(vl)]
-VS_OUTPUT main(SkinnedVertex v, PointLightData light) {
+#pragma argument(indirect-draw)
+VS_OUTPUT main(Vertex v, PointLightData light) {
 	VS_OUTPUT output;
 	Camera cam = Cameras[0];
 

@@ -11,7 +11,13 @@
 
 #define INDIRECT_DRAW_BIND_POINT 7
 
-#define CUBE_MAP_BIND_POINT 8
+#define SKIN_JOB_BIND_POINT 8
+
+#define VERTEX_BIND_POINT 9
+
+#define JOINT_BIND_POINT 10
+
+#define SKIN_DATA_BIND_POINT 11
 
 // Textures
 #define ALBEDO_BIND_POINT 0

@@ -45,13 +45,21 @@ GameClientWrapper::GameClientWrapper(std::string name, int clientID, NCL::Scene&
 	wrldReceiver = std::make_unique<WorldDataReceiver>(scene);
 	spwnReceiver = std::make_shared<SpawnPacketReceiver>(scene);
 	dstryReceiver = std::make_unique<DestroyPacketReceiver>(scene);
+	lvchReceiver = std::make_unique<LevelChangePacketReceiver>();
 
 	client.RegisterPacketHandler(Full_State, fullPcktReceiver.get());
 	client.RegisterPacketHandler(Delta_State, fullPcktReceiver.get());
+
 	client.RegisterPacketHandler(Shutdown, shutdownReceiver.get());
+
 	client.RegisterPacketHandler(Hello, wrldReceiver.get());
+
 	client.RegisterPacketHandler(Spawn_Object, spwnReceiver.get());
+
 	client.RegisterPacketHandler(Destroy_Object, dstryReceiver.get());
+
+	client.RegisterPacketHandler(Level_Change, lvchReceiver.get());
+
 	latestPacketID = 0;
 }
 
@@ -457,6 +465,27 @@ void NetCodeSession::BroadcastDestroy(int networkID) {
 	for (int i = 0; i < Gserver->GetCount(); i++) {
 		Gserver->SendPacket(pkt, i);
 	}
+	Gserver->Flush();
+}
+
+void NetCodeSession::BroadcastLevelChange(int nextLevelState) {
+	if (!Gserver) return;
+	LevelChangePacket pkt(nextLevelState);
+	for (int i = 0; i < Gserver->GetCount(); i++) {
+		Gserver->SendPacket(pkt, i);
+	}
+	Gserver->Flush();
+}
+
+void NetCodeSession::BroadcastWorldState() {
+	if (!runningServer || !Gserver) {
+		return;
+	}
+
+	for (int i = 0; i < Gserver->GetCount(); i++) {
+		SendWorldState(scene, i);
+	}
+
 	Gserver->Flush();
 }
 

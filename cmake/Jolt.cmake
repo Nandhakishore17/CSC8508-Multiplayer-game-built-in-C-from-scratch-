@@ -105,3 +105,7 @@ if (PS5)
     ScePosix_stub_weak
   )
 endif()
+
+set_target_properties(Jolt PROPERTIES
+  CXX_CLANG_TIDY ""
+)

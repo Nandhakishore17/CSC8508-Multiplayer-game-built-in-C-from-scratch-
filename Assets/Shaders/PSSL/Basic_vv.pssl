@@ -19,7 +19,7 @@ struct VS_OUTPUT {
 
 [CxxSymbol("BasicShader::gs"), profile("vs_vs"), vertexLayout(vl)]
 #pragma argument(indirect-draw)
-VS_OUTPUT main(SkinnedVertex v, InstanceData instance) {
+VS_OUTPUT main(Vertex v, InstanceData instance) {
     VS_OUTPUT output;
 
     Camera cam = Cameras[0];

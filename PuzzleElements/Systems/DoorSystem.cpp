@@ -4,12 +4,16 @@
 #include "components/player.hpp"
 #include "components/transform.hpp"
 #include "components/color.hpp"
+#include "../Audio/AudioManager.h"
+
 using namespace components;
 using namespace systems;
 using namespace Events;
 DoorSystem::DoorSystem(entt::registry& r, entt::dispatcher& d, JPH::BodyInterface& bi)
     : registry(r), dispatcher(d), BI(bi) {
   dispatcher.sink<PuzzleSignalEvent>().connect<&DoorSystem::OnSignal>(*this);
+  audioSystem = AudioManager::Instance().GetAudioSystem();
+  audioSystem->createSound("Assets/Audio/door_open.wav", FMOD_DEFAULT, nullptr, &doorOpenSound);
 }
 
 void DoorSystem::BuildSignalMap() {
@@ -63,6 +67,7 @@ void DoorSystem::Update(float dt) {
       if (door.puzzleSolved) {
         door.state = DoorState::Completed;
         registry.remove<NeedsUpdateTag>(entity);
+		audioSystem->playSound(doorOpenSound, nullptr, false, &channel);
         return;
       }
       if (door.hasPower) {
