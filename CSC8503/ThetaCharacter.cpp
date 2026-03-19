@@ -1,9 +1,9 @@
 #include "ThetaCharacter.h"
 
 #include "components/color.hpp"
+#include "components/networkObj.hpp"
 #include "components/player.hpp"
 #include "components/transform.hpp"
-#include "components/networkObj.hpp"
 
 #include "settings/PhysicsSettings.hpp"
 #include "settings/ZetaSettings.hpp"
@@ -20,6 +20,13 @@
 
 #include "PhysicsSetup.h"
 
+#ifdef _WIN32
+#include "Windows.h"
+#include <Xinput.h>
+
+#pragma comment(lib, "Xinput.lib")
+#endif
+
 JPH_SUPPRESS_WARNINGS
 
 using namespace JPH;
@@ -31,7 +38,8 @@ using namespace components;
 
 ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                                JPH::BodyInterface& bi,
-                               const NCL::Rendering::Mesh& capsuleMesh, const Vector2& position)
+                               const NCL::Rendering::Mesh& capsuleMesh,
+                               const Vector2& position)
     : PlayerCharacter(scene, physics, bi) {
   // Configure base-class fields
   health = settings::Theta::MaxHealth;
@@ -39,8 +47,8 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   mass = settings::Theta::Mass;
   moveSpeed = settings::Theta::MoveSpeed;
   jumpImpulse = settings::Theta::JumpImpulse;
-  capsuleHalfExtent = settings::Theta::CapsuleHalfHeight +
-                      settings::Theta::CapsuleRadius;
+  capsuleHalfExtent =
+      settings::Theta::CapsuleHalfHeight + settings::Theta::CapsuleRadius;
 
   // Create entity
   entity = scene.createEntity("Theta");
@@ -51,18 +59,18 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                  settings::Theta::ScaleZ});
   entity.addComponent<Rendering::Mesh>(capsuleMesh);
   entity.addComponent<components::Color>(settings::Theta::Color);
-  entity.addComponent<components::PlayerTag>(components::PlayerTag{.playerIndex = 1});
+  entity.addComponent<components::PlayerTag>(
+      components::PlayerTag{.playerIndex = 1});
   entity.addComponent<ChargeableTag>(ChargeableTag{.isCharged = false});
   entity.addComponent<components::NetworkObj>();
   entity.getComponents<components::NetworkObj>().mesh = MeshType::Theta;
 
-  JPH::Ref<JPH::Shape> shape = new CapsuleShape(settings::Theta::CapsuleHalfHeight,
-	  settings::Theta::CapsuleRadius);
+  JPH::Ref<JPH::Shape> shape = new CapsuleShape(
+      settings::Theta::CapsuleHalfHeight, settings::Theta::CapsuleRadius);
 
   // Create physics body — bigger, heavier capsule
   BodyCreationSettings bodySettings(
-      shape,
-      RVec3(position.x, settings::Theta::GroundY, position.y),
+      shape, RVec3(position.x, settings::Theta::GroundY, position.y),
       Quat::sIdentity(), EMotionType::Dynamic, NCL::Physics::Layers::MOVING);
   bodySettings.mOverrideMassProperties =
       EOverrideMassProperties::CalculateInertia;
@@ -79,10 +87,14 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity.addComponent<JPH::BodyID>(bodyID);
 
   if (audioSystem) {
-	  audioSystem->createSound("Assets/Audio/lockdown.wav", FMOD_DEFAULT, nullptr, &lockdownSound);
-	  audioSystem->createSound("Assets/Audio/lockdown_reversed.wav", FMOD_DEFAULT, nullptr, &lockdownSoundReversed);
-	  audioSystem->createSound("Assets/Audio/ground_slam.wav", FMOD_DEFAULT, nullptr, &groundSlamSound);
-	  audioSystem->createSound("Assets/Audio/theta_land.wav", FMOD_DEFAULT, nullptr, &landSound);
+    audioSystem->createSound("Assets/Audio/lockdown.wav", FMOD_DEFAULT, nullptr,
+                             &lockdownSound);
+    audioSystem->createSound("Assets/Audio/lockdown_reversed.wav", FMOD_DEFAULT,
+                             nullptr, &lockdownSoundReversed);
+    audioSystem->createSound("Assets/Audio/ground_slam.wav", FMOD_DEFAULT,
+                             nullptr, &groundSlamSound);
+    audioSystem->createSound("Assets/Audio/theta_land.wav", FMOD_DEFAULT,
+                             nullptr, &landSound);
   }
 }
 
@@ -93,121 +105,174 @@ void ThetaCharacter::HandleInput(float dt) {
     return;
 
   const Keyboard* kb = Window::GetKeyboard();
-  if (!kb)
-    return;
 
-  // Lockdown toggle (Q key)
-  bool lockdownKeyDown = kb->KeyDown(KeyCodes::Q);
-  if (lockdownKeyDown && !lockdownKeyWasDown) {
+  float moveX = 0.0f;
+  float moveZ = 0.0f;
+
+  bool jumpDown = false;
+  bool slamDown = false;
+  bool lockdownDown = false;
+
+  if (kb) {
+    if (kb->KeyDown(KeyCodes::W))
+      moveZ += 1.0f;
+    if (kb->KeyDown(KeyCodes::S))
+      moveZ -= 1.0f;
+    if (kb->KeyDown(KeyCodes::A))
+      moveX -= 1.0f;
+    if (kb->KeyDown(KeyCodes::D))
+      moveX += 1.0f;
+
+    jumpDown = jumpDown || kb->KeyDown(KeyCodes::SPACE);
+    slamDown = slamDown || kb->KeyDown(KeyCodes::F);
+    lockdownDown = lockdownDown || kb->KeyDown(KeyCodes::Q);
+  }
+
+#ifdef _WIN32
+  XINPUT_STATE state{};
+  if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+    const SHORT lx = state.Gamepad.sThumbLX;
+    const SHORT ly = state.Gamepad.sThumbLY;
+    const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
+
+    float padX = 0.0f;
+    float padZ = 0.0f;
+
+    if (std::abs(lx) > deadzone) {
+      padX = static_cast<float>(lx) / 32767.0f;
+    }
+    if (std::abs(ly) > deadzone) {
+      padZ = static_cast<float>(ly) / 32767.0f;
+    }
+
+    moveX += padX;
+    moveZ += padZ;
+
+    const WORD buttons = state.Gamepad.wButtons;
+    jumpDown = jumpDown || (buttons & XINPUT_GAMEPAD_A);
+    slamDown = slamDown || (buttons & XINPUT_GAMEPAD_X);
+    lockdownDown = lockdownDown || (buttons & XINPUT_GAMEPAD_B);
+  }
+#endif
+
+  bool lockdownEdge = lockdownDown && !lockdownKeyWasDown;
+  lockdownKeyWasDown = lockdownDown;
+
+  if (lockdownEdge) {
     isLockedDown = !isLockedDown;
     if (isLockedDown) {
       bodyInterface.SetLinearVelocity(bodyID, Vec3(0, 0, 0));
       bodyInterface.SetMotionType(bodyID, EMotionType::Kinematic,
                                   EActivation::DontActivate);
 
-      audioSystem->playSound(lockdownSound, nullptr, false, &lockdownChannel);
-      lockdownChannel->setPitch(0.5f);
+      if (audioSystem && lockdownSound) {
+        audioSystem->playSound(lockdownSound, nullptr, false, &lockdownChannel);
+        if (lockdownChannel) {
+          lockdownChannel->setPitch(0.5f);
+        }
+      }
     } else {
       bodyInterface.SetMotionType(bodyID, EMotionType::Dynamic,
                                   EActivation::Activate);
-	  audioSystem->playSound(lockdownSoundReversed, nullptr, false, &lockdownChannel);
+
+      if (audioSystem && lockdownSoundReversed) {
+        audioSystem->playSound(lockdownSoundReversed, nullptr, false,
+                               &lockdownChannel);
+      }
     }
   }
-  lockdownKeyWasDown = lockdownKeyDown;
 
-  // If locked down, freeze and ignore input
   if (isLockedDown) {
     return;
   }
 
-  auto input = ReadWASD();
+  bool jumpEdge = jumpDown && !jumpKeyWasDown;
+  jumpKeyWasDown = jumpDown;
 
-  // Jump edge detection (single jump only)
-  bool jumpEdge = input.jumpPressed && !jumpKeyWasDown;
-  jumpKeyWasDown = input.jumpPressed;
+  bool slamEdge = slamDown && !slamKeyWasDown;
+  slamKeyWasDown = slamDown;
 
-  // Ground slam edge detection (F key)
-  bool slamKeyDown = kb->KeyDown(KeyCodes::F);
-  bool slamPressed = slamKeyDown && !slamKeyWasDown;
-  slamKeyWasDown = slamKeyDown;
-
-  // Store Y velocity before this frame's changes for slam landing detection
   prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
 
-  // Movement
-  ApplyMovement(input.moveX, input.moveZ, moveSpeed);
+  float len = std::sqrt(moveX * moveX + moveZ * moveZ);
+  if (len > 1.0f) {
+    moveX /= len;
+    moveZ /= len;
+  }
 
-  // Single jump
+  ApplyMovement(moveX, moveZ, moveSpeed);
+
   if (jumpEdge && grounded) {
     PerformJump(jumpImpulse);
   }
 
-  // Ground slam (only in air) — press F to activate
-  if (slamPressed && !grounded) {
+  if (slamEdge && !grounded) {
     slamActivated = true;
-    bodyInterface.AddImpulse(bodyID,
-                             Vec3(0, -settings::Theta::SlamImpulse, 0));
+    bodyInterface.AddImpulse(bodyID, Vec3(0, -settings::Theta::SlamImpulse, 0));
   }
 
-  // AoE only triggers on landing if slam was activated by pressing F
   if (grounded && slamActivated) {
     slamActivated = false;
-	audioSystem->playSound(groundSlamSound, nullptr, false, &groundSlamChannel);
+
+    if (audioSystem && groundSlamSound) {
+      audioSystem->playSound(groundSlamSound, nullptr, false,
+                             &groundSlamChannel);
+    }
+
     PerformGroundSlam();
   }
 }
+void ThetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump,
+                                       bool actionF, bool actionQ) {
+  if (!entity.isValid())
+    return;
 
-void ThetaCharacter::ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) {
-    if (!entity.isValid())
-        return;
-
-    if (actionQ && !lockdownKeyWasDown) {
-        isLockedDown = !isLockedDown;
-        if (isLockedDown) {
-            bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3(0, 0, 0));
-            bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Kinematic,
-                JPH::EActivation::DontActivate);
-        }
-        else {
-            bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Dynamic,
-                JPH::EActivation::Activate);
-        }
+  if (actionQ && !lockdownKeyWasDown) {
+    isLockedDown = !isLockedDown;
+    if (isLockedDown) {
+      bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3(0, 0, 0));
+      bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Kinematic,
+                                  JPH::EActivation::DontActivate);
+    } else {
+      bodyInterface.SetMotionType(bodyID, JPH::EMotionType::Dynamic,
+                                  JPH::EActivation::Activate);
     }
-    lockdownKeyWasDown = actionQ;
+  }
+  lockdownKeyWasDown = actionQ;
 
-    if (isLockedDown)
-        return;
+  if (isLockedDown)
+    return;
 
-    bool jumpEdge = jump && !jumpKeyWasDown;
-    jumpKeyWasDown = jump;
+  bool jumpEdge = jump && !jumpKeyWasDown;
+  jumpKeyWasDown = jump;
 
-    bool slamPressed = actionF && !slamKeyWasDown;
-    slamKeyWasDown = actionF;
+  bool slamPressed = actionF && !slamKeyWasDown;
+  slamKeyWasDown = actionF;
 
-    prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
+  prevYVelocity = bodyInterface.GetLinearVelocity(bodyID).GetY();
 
-    float len = sqrtf(moveX * moveX + moveZ * moveZ);
-    if (len > 1.0f) {
-        moveX /= len;
-        moveZ /= len;
-    }
+  float len = sqrtf(moveX * moveX + moveZ * moveZ);
+  if (len > 1.0f) {
+    moveX /= len;
+    moveZ /= len;
+  }
 
-    ApplyMovement(moveX, moveZ, moveSpeed);
+  ApplyMovement(moveX, moveZ, moveSpeed);
 
-    if (jumpEdge && grounded) {
-        PerformJump(jumpImpulse);
-    }
+  if (jumpEdge && grounded) {
+    PerformJump(jumpImpulse);
+  }
 
-    if (slamPressed && !grounded) {
-        slamActivated = true;
-        bodyInterface.AddImpulse(bodyID,
-            JPH::Vec3(0, -settings::Theta::SlamImpulse, 0));
-    }
+  if (slamPressed && !grounded) {
+    slamActivated = true;
+    bodyInterface.AddImpulse(bodyID,
+                             JPH::Vec3(0, -settings::Theta::SlamImpulse, 0));
+  }
 
-    if (grounded && slamActivated) {
-        slamActivated = false;
-        PerformGroundSlam();
-    }
+  if (grounded && slamActivated) {
+    slamActivated = false;
+    PerformGroundSlam();
+  }
 }
 
 // ── Update ─────────────────────────────────────────────────────────────────
@@ -259,15 +324,13 @@ void ThetaCharacter::DrawHUD(float& yOffset) {
   if (!entity.isValid())
     return;
 
-  auto pos = entity.getComponents<components::Transform>()
-                 .getLocal()
-                 .GetPosition();
+  auto pos =
+      entity.getComponents<components::Transform>().getLocal().GetPosition();
   char buf[128];
-  const char* stateStr = isLockedDown ? "LOCKED" : (IsCharged() ? "CHARGED" : "FREE");
-  snprintf(buf, sizeof(buf),
-           "Theta HP: %.0f/%.0f | %s | Pos: %.1f, %.1f, %.1f",
-           health, maxHealth, stateStr,
-           pos.x, pos.y, pos.z);
+  const char* stateStr =
+      isLockedDown ? "LOCKED" : (IsCharged() ? "CHARGED" : "FREE");
+  snprintf(buf, sizeof(buf), "Theta HP: %.0f/%.0f | %s | Pos: %.1f, %.1f, %.1f",
+           health, maxHealth, stateStr, pos.x, pos.y, pos.z);
   Debug::Print(buf, Vector2(5, yOffset), Debug::YELLOW);
   yOffset += 5.0f;
 }
@@ -278,9 +341,8 @@ void ThetaCharacter::PerformGroundSlam() {
   if (!entity.isValid())
     return;
 
-  auto thetaPos = entity.getComponents<components::Transform>()
-                      .getLocal()
-                      .GetPosition();
+  auto thetaPos =
+      entity.getComponents<components::Transform>().getLocal().GetPosition();
 
   auto& ecs = scene.getEcs();
 
@@ -321,8 +383,8 @@ void ThetaCharacter::PerformGroundSlam() {
 
   // Phase 2: Apply impulses (no lock held)
   for (auto& t : targets) {
-    bodyInterface.AddImpulse(t.id,
-                             Vec3(t.nx * t.force, t.force * 0.5f, t.nz * t.force));
+    bodyInterface.AddImpulse(
+        t.id, Vec3(t.nx * t.force, t.force * 0.5f, t.nz * t.force));
   }
 
   CheckPressurePlates();
@@ -334,9 +396,8 @@ void ThetaCharacter::CheckPressurePlates() {
   if (!entity.isValid())
     return;
 
-  auto thetaPos = entity.getComponents<components::Transform>()
-                      .getLocal()
-                      .GetPosition();
+  auto thetaPos =
+      entity.getComponents<components::Transform>().getLocal().GetPosition();
 
   auto& ecs = scene.getEcs();
   auto plateView = ecs.view<PressurePlate, components::Transform>();
@@ -360,6 +421,6 @@ void ThetaCharacter::CheckPressurePlates() {
 }
 
 void ThetaCharacter::OnLand() {
-	audioSystem->playSound(landSound, nullptr, false, &landChannel);
-    landChannel->setPitch(0.1f);
+  audioSystem->playSound(landSound, nullptr, false, &landChannel);
+  landChannel->setPitch(0.1f);
 }

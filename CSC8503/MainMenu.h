@@ -103,6 +103,10 @@ namespace NCL::CSC8503 {
     // Start Game flow data
     GameMode gameMode = GameMode::None;
     CharacterChoice characterChoice = CharacterChoice::None;
+	
+	bool yButtonWasDown = false;
+void ToggleCharacterChoice();
+	
     CharacterChoice characterChoice2 = CharacterChoice::None;
     char nameBuffer[64] = {};
     char nameBuffer2[64] = {};
