@@ -19,6 +19,11 @@
 #include <Xinput.h>
 #endif
 
+#ifdef _PS5
+#include <pad.h>
+#include "../PS5Core/PS5Window.h"
+#endif
+
 using namespace NCL::CSC8503;
 
 void MainMenu::ToggleCharacterChoice() {
@@ -737,6 +742,35 @@ void MainMenu::UpdateTypeName(float dt) {
   if (currentState != GameState::TypeName)
     return;
 
+  #ifdef _PS5
+  static const char kChars[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  static bool seeded = false;
+  if (!seeded) {
+    std::srand((unsigned)std::time(nullptr));
+    seeded = true;
+  }
+
+  std::string randomName = "Player_";
+  for (int i = 0; i < 5; ++i)
+    randomName += kChars[std::rand() % (sizeof(kChars) - 1)];
+
+  playerName = randomName;
+
+  if (gameMode == GameMode::Multiplayer) {
+    characterChoice = (networkRole == NetworkRole::Host)
+                          ? CharacterChoice::Zeta
+                          : CharacterChoice::Theta;
+    localReady = false;
+    remoteReady = false;
+    currentState = GameState::WaitingRoom;
+  } else {
+    characterChoice = CharacterChoice::None;
+    currentState = GameState::SelectCharacter;
+  }
+  return;
+#endif
+      
   ImGuiIO& io = ImGui::GetIO();
   float windowWidth = io.DisplaySize.x;
   float windowHeight = io.DisplaySize.y;
@@ -902,6 +936,32 @@ void MainMenu::UpdateSelectCharacter(float dt) {
     yButtonWasDown = false;
   }
 #endif
+#ifdef _PS5
+  ScePadData padData;
+
+  auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+  if (win && win->GetController()) {
+    int ret = scePadReadState(win->GetController()->GetPadHandle(), &padData);
+#ifdef SCE_OK
+    if (ret == SCE_OK && padData.connected) {
+#else
+    if (ret == 0 && padData.connected) {
+#endif
+      bool triangleDown = (padData.buttons & SCE_PAD_BUTTON_TRIANGLE) != 0;
+      bool trianglePressed = triangleDown && !yButtonWasDown;
+      yButtonWasDown = triangleDown;
+
+      if (trianglePressed) {
+        ToggleCharacterChoice();
+      }
+    } else {
+      yButtonWasDown = false;
+    }
+  }
+  if (characterChoice == CharacterChoice::None) {
+    characterChoice = CharacterChoice::Zeta;
+  }
+#endif
 
   bool isMultiplayer = (gameMode == GameMode::Multiplayer);
 
@@ -955,9 +1015,14 @@ void MainMenu::UpdateSelectCharacter(float dt) {
     ImGui::PopStyleColor();
     ImGui::SetWindowFontScale(1.0f);
   }
-
+#ifndef _PS5
   float cardW = 260.0f;
   float cardH = 220.0f;
+  #endif
+#ifdef _PS5
+  float cardW = 400.0f;
+  float cardH = 400.0f;
+#endif
   float cardSpacing = 50.0f;
   float totalW = cardW * 2 + cardSpacing;
   float startX = centerX - totalW * 0.5f;
@@ -990,7 +1055,10 @@ void MainMenu::UpdateSelectCharacter(float dt) {
                                         ,
                       ImGuiChildFlags_Borders
 #endif
-    );
+                      ,
+                    ImGuiWindowFlags_NoScrollbar |
+                          ImGuiWindowFlags_NoScrollWithMouse);
+
     ImGui::SetWindowFontScale(1.8f);
     float nameW = ImGui::CalcTextSize("Zeta").x;
     ImGui::SetCursorPos(ImVec2(cardW * 0.5f - nameW * 0.5f, 20.0f));
@@ -1010,12 +1078,17 @@ void MainMenu::UpdateSelectCharacter(float dt) {
       ImGui::Text("[SELECTED]");
       ImGui::PopStyleColor();
     }
+
+    #ifndef _PS5
+    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+        ImGui::IsMouseClicked(0)) {
+      characterChoice = CharacterChoice::Zeta;
+    }
+    #endif
+
     ImGui::SetWindowFontScale(1.0f);
     ImGui::EndChild();
     ImGui::PopStyleColor();
-    if (ImGui::IsItemClicked()) {
-      characterChoice = CharacterChoice::Zeta;
-    }
   }
 
   // Theta card
@@ -1030,7 +1103,9 @@ void MainMenu::UpdateSelectCharacter(float dt) {
                                          ,
                       ImGuiChildFlags_Borders
 #endif
-    );
+                      ,
+                      ImGuiWindowFlags_NoScrollbar |
+                          ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::SetWindowFontScale(1.8f);
     float nameW = ImGui::CalcTextSize("Theta").x;
     ImGui::SetCursorPos(ImVec2(cardW * 0.5f - nameW * 0.5f, 20.0f));
@@ -1050,12 +1125,17 @@ void MainMenu::UpdateSelectCharacter(float dt) {
       ImGui::Text("[SELECTED]");
       ImGui::PopStyleColor();
     }
+
+    #ifndef _PS5
+    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+        ImGui::IsMouseClicked(0)) {
+      characterChoice = CharacterChoice::Theta;
+    }
+    #endif
+
     ImGui::SetWindowFontScale(1.0f);
     ImGui::EndChild();
     ImGui::PopStyleColor();
-    if (ImGui::IsItemClicked()) {
-      characterChoice = CharacterChoice::Theta;
-    }
   }
 
   // Validation

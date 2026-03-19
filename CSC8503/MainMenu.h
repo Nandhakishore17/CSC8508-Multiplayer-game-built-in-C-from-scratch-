@@ -130,6 +130,11 @@ void ToggleCharacterChoice();
     bool remoteReady = false;
     std::string remotePlayerName;
 
+    #ifdef _PS5
+    unsigned int padHandle = 0;
+    bool triangleWasDown = false;
+#endif
+
     GameState loadingTarget = GameState::Playing;
 	int loadingFrameCount = 0;
 
