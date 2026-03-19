@@ -892,7 +892,12 @@ void MainMenu::UpdateTypeName(float dt) {
                             : CharacterChoice::Theta;
       localReady = false;
       remoteReady = false;
-      currentState = GameState::WaitingRoom;
+      // Use loading screen instead of direct transition
+      std::string message = (networkRole == NetworkRole::Host)
+                                ? "Starting Game Server..."
+                                : "Connecting to Server...";
+      std::string tip = "Initializing multiplayer connection";
+      BeginLoading(GameState::WaitingRoom, message, tip);
     } else {
       characterChoice = CharacterChoice::None;
       currentState = GameState::SelectCharacter;
@@ -1559,7 +1564,7 @@ void MainMenu::UpdateLoading(float dt) {
   LoadingScreen::Render(dt);
 
   ++loadingFrameCount;
-  if (loadingFrameCount >= 2) {
+  if (loadingFrameCount >= 60) {
     LoadingScreen::Hide();
     currentState = loadingTarget;
   }
