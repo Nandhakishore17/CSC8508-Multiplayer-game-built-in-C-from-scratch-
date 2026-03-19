@@ -111,7 +111,7 @@ void PoolsSystem::Update(float dt) {
     playerView.each([&](auto playerEntity, PlayerTag& player,
                         JPH::BodyID& playerBodyID,
                         NCL::CSC8503::PlayerCharacter* playerPtr) {
-      ECS_INFO("pool system worked");
+     // ECS_INFO("pool system worked");
       if (!playerPtr)
         return;
       JPH::RVec3 playerPos = BI.GetPosition(playerBodyID);
@@ -127,7 +127,7 @@ void PoolsSystem::Update(float dt) {
       if (inside) {
         playerPtr->TakeDamage(pool.damagePerSecond * dt, NCL::CSC8503::ElementType::None);
         float health = playerPtr->GetHealth();
-        ECS_INFO("Player {} took {} damage per second from Pool {}, Health: {}", (int)playerEntity, pool.damagePerSecond , (int)poolEntity, health);
+       // ECS_INFO("Player {} took {} damage per second from Pool {}, Health: {}", (int)playerEntity, pool.damagePerSecond , (int)poolEntity, health);
       }
     });
   });
