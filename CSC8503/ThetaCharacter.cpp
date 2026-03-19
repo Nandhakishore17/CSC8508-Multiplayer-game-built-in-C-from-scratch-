@@ -19,6 +19,7 @@
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 
 #include "PhysicsSetup.h"
+#include "Assets.h"
 
 #ifdef _WIN32
 #include "Windows.h"
@@ -87,13 +88,13 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity.addComponent<JPH::BodyID>(bodyID);
 
   if (audioSystem) {
-    audioSystem->createSound("Assets/Audio/lockdown.wav", FMOD_DEFAULT, nullptr,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "lockdown.wav").c_str(), FMOD_DEFAULT, nullptr,
                              &lockdownSound);
-    audioSystem->createSound("Assets/Audio/lockdown_reversed.wav", FMOD_DEFAULT,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "lockdown_reversed.wav").c_str(), FMOD_DEFAULT,
                              nullptr, &lockdownSoundReversed);
-    audioSystem->createSound("Assets/Audio/ground_slam.wav", FMOD_DEFAULT,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "ground_slam.wav").c_str(), FMOD_DEFAULT,
                              nullptr, &groundSlamSound);
-    audioSystem->createSound("Assets/Audio/theta_land.wav", FMOD_DEFAULT,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "theta_land.wav").c_str(), FMOD_DEFAULT,
                              nullptr, &landSound);
   }
 }

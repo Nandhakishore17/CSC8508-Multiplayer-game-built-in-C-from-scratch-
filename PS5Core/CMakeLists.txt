@@ -73,6 +73,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     SceAgcGpuAddress_debug_nosubmission
     ScePad_stub_weak
     SceUserService_stub_weak
+    SceAudio3d_stub_weak
 
   CSC8503::CSC8503
 )

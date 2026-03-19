@@ -13,6 +13,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 
 #include "../Audio/AudioManager.h"
+#include "Assets.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -26,11 +27,11 @@ PlayerCharacter::PlayerCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   audioSystem = AudioManager::Instance().GetAudioSystem();
 
   if (audioSystem) {
-    audioSystem->createSound("Assets/Audio/pain_1.wav", FMOD_DEFAULT, nullptr,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "pain_1.wav").c_str(), FMOD_DEFAULT, nullptr,
                              &pain1Sound);
-    audioSystem->createSound("Assets/Audio/pain_2.wav", FMOD_DEFAULT, nullptr,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "pain_2.wav").c_str(), FMOD_DEFAULT, nullptr,
                              &pain2Sound);
-    audioSystem->createSound("Assets/Audio/pain_3.wav", FMOD_DEFAULT, nullptr,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "pain_3.wav").c_str(), FMOD_DEFAULT, nullptr,
                              &pain3Sound);
 
     painSounds.push_back(pain1Sound);
