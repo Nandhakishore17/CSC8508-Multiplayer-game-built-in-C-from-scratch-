@@ -20,6 +20,18 @@
 
 using namespace NCL::CSC8503;
 
+void MainMenu::ToggleCharacterChoice() {
+    if (characterChoice == CharacterChoice::Zeta) {
+        characterChoice = CharacterChoice::Theta;
+    }
+    else if (characterChoice == CharacterChoice::Theta) {
+        characterChoice = CharacterChoice::Zeta;
+    }
+    else {
+        characterChoice = CharacterChoice::Zeta;
+    }
+}
+
 void MainMenu::RefreshLocalIPs() {
   if (localIPsDetected)
     return;
@@ -845,11 +857,11 @@ void MainMenu::UpdateTypeName(float dt) {
     localReady = false;
     remoteReady = false;
 
-    if (gameMode == GameMode::Multiplayer) {
-      currentState = GameState::TypeName;
-    } else {
-      currentState = GameState::ModeSelect;
-    }
+   if (gameMode == GameMode::Multiplayer) {
+  currentState = GameState::MultiplayerLobby;
+} else {
+  currentState = GameState::ModeSelect;
+}
   }
   PopButtonStyle();
 
@@ -863,6 +875,9 @@ void MainMenu::DetectInputDevice() {
   bool gamepadConnected = false;
 #ifdef _WIN32
   XINPUT_STATE state{};
+  
+
+  
   if (XInputGetState(0, &state) == 0) {
     gamepadConnected = true;
   }
@@ -873,6 +888,24 @@ void MainMenu::DetectInputDevice() {
 void MainMenu::UpdateSelectCharacter(float dt) {
   if (currentState != GameState::SelectCharacter)
     return;
+
+#ifdef _WIN32
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+        WORD buttons = state.Gamepad.wButtons;
+
+        bool yDown = (buttons & XINPUT_GAMEPAD_Y) != 0;
+        bool yPressed = yDown && !yButtonWasDown;
+        yButtonWasDown = yDown;
+
+        if (yPressed) {
+            ToggleCharacterChoice();
+        }
+    }
+    else {
+        yButtonWasDown = false;
+    }
+#endif
 
   bool isMultiplayer = (gameMode == GameMode::Multiplayer);
 
@@ -1415,13 +1448,13 @@ void MainMenu::ReturnToMainMenu() {
 void MainMenu::BeginLoading(GameState targetState,
                             const std::string& message,
                             const std::string& tip) {
-  loadingTarget     = targetState;
+  loadingTarget = targetState;
   loadingFrameCount = 0;
-  currentState      = targetState;
+  currentState = GameState::Loading;
 
-  // Activate the LoadingScreen overlay so the main loop renders it
   LoadingScreen::Show(message, tip);
 }
+
 
 void MainMenu::UpdateLoading(float dt) {
   if (currentState != GameState::Loading) {

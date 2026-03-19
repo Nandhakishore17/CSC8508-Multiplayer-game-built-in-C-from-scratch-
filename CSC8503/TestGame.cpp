@@ -418,17 +418,56 @@ void TestGame::InitWorld() {
 }
 
 void TestGame::HandleCharacterSwitch() {
-  if (mode == NetworkRole::None) {
-    const Keyboard *kb = Window::GetKeyboard();
-    if (!kb)
-      return;
+  if (mode != NetworkRole::None) {
+    return;
+  }
+
+  bool switchPressed = false;
+
+  const Keyboard *kb = Window::GetKeyboard();
+  if (kb) {
     bool tabDown = kb->KeyDown(KeyCodes::TAB);
     if (tabDown && !tabKeyWasDown) {
-      activeCharacter = (activeCharacter == zeta.get())
-                            ? static_cast<PlayerCharacter *>(theta.get())
-                            : static_cast<PlayerCharacter *>(zeta.get());
+      switchPressed = true;
     }
     tabKeyWasDown = tabDown;
+  } else {
+    tabKeyWasDown = false;
+  }
+
+#ifdef _WIN32
+  static bool yButtonWasDown = false;
+
+  XINPUT_STATE state{};
+  if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+    bool yDown = (state.Gamepad.wButtons & XINPUT_GAMEPAD_Y) != 0;
+    if (yDown && !yButtonWasDown) {
+      switchPressed = true;
+    }
+    yButtonWasDown = yDown;
+  } else {
+    yButtonWasDown = false;
+  }
+#endif
+
+  if (!switchPressed) {
+    return;
+  }
+
+  if (!zeta || !theta) {
+    return;
+  }
+
+  if (activeCharacter == zeta.get()) {
+    activeCharacter = static_cast<PlayerCharacter *>(theta.get());
+    characterChoice = CharacterChoice::Theta;
+    ScoreHUD::SetPlayerInfo(playerName, CharacterNameForChoice(characterChoice));
+    NET_DEBUG("Switched active character to Theta\n");
+  } else {
+    activeCharacter = static_cast<PlayerCharacter *>(zeta.get());
+    characterChoice = CharacterChoice::Zeta;
+    ScoreHUD::SetPlayerInfo(playerName, CharacterNameForChoice(characterChoice));
+    NET_DEBUG("Switched active character to Zeta\n");
   }
 }
 
