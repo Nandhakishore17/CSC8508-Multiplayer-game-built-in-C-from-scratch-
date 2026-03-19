@@ -2,6 +2,7 @@
 
 #include "PlayerCharacter.h"
 #include "Mesh.h"
+#include "EnemyGameObject.h"
 
 #include <vector>
 
@@ -41,6 +42,8 @@ namespace NCL::CSC8503 {
 
     void SetNetcode(NetCodeSession* nc) { netcode = nc; }
 
+    void SetEnemySystem(EnemySystem* es) { enemySystem = es; }
+
   private:
     void FireZap(float moveX, float moveZ);
     void CheckCableTeleport();
@@ -61,6 +64,8 @@ namespace NCL::CSC8503 {
 
     int nextProjectileNetID = 10000;
     NetCodeSession* netcode = nullptr;
+
+    EnemySystem* enemySystem = nullptr;
 
 	FMOD::Channel* zapChannel = nullptr;
 	FMOD::Channel* cableTeleportChannel = nullptr;

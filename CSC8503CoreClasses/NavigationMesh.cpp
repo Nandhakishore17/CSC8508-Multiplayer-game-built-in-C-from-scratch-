@@ -1,6 +1,7 @@
 #include "NavigationMesh.h"
 #include "Assets.h"
 #include "Maths.h"
+#include "Debug.h"
 #include <fstream>
 #include <queue>
 #include <unordered_map>
@@ -19,7 +20,7 @@ NavigationMesh::NavigationMesh(const std::string&filename, const Vector3& offset
 	ifstream file(Assets::DATADIR + filename);
 
 	if (!file.is_open()) {
-		std::cout << "Failed to open navigation mesh file: " << Assets::DATADIR + filename << std::endl;
+		NCL_DEBUG("Failed to open navigation mesh file: {}", Assets::DATADIR + filename);
 		return;
 	}
 
@@ -29,8 +30,8 @@ NavigationMesh::NavigationMesh(const std::string&filename, const Vector3& offset
 	file >> numVertices;
 	file >> numIndices;
 
-	std::cout << "Loading navigation mesh: " << filename << std::endl;
-	std::cout << "Vertices: " << numVertices << ", Indices: " << numIndices << std::endl;
+	NCL_DEBUG("Loading navigation mesh: {}", filename);
+	NCL_DEBUG("Vertices: {}, Indices: {}", numVertices, numIndices);
 
 	for (int i = 0; i < numVertices; ++i) {
 		Vector3 vert;
@@ -77,7 +78,7 @@ NavigationMesh::NavigationMesh(const std::string&filename, const Vector3& offset
 		}
 	}
 
-	std::cout << "Successfully loaded " << allTris.size() << " triangles" << std::endl;
+	NCL_DEBUG("Successfully loaded {} triangles", allTris.size());
 
 	// Recalculate centroids with offset
 	for (auto& tri : allTris) {
@@ -201,7 +202,7 @@ bool NavigationMesh::FindPath(const Vector3& from, const Vector3& to, Navigation
 
 void NavigationMesh::PrintDebugInfo() const {
 	if (allVerts.empty()) {
-		std::cout << "NavMesh: No vertices loaded!" << std::endl;
+		NCL_DEBUG("NavMesh: No vertices loaded!");
 		return;
 	}
 
@@ -217,16 +218,15 @@ void NavigationMesh::PrintDebugInfo() const {
 		maxBounds.z = std::max(maxBounds.z, v.z);
 	}
 
-	std::cout << "=== NavMesh Debug Info ===" << std::endl;
-	std::cout << "Triangles: " << allTris.size() << std::endl;
-	std::cout << "Vertices: " << allVerts.size() << std::endl;
-	std::cout << "Bounds Min: (" << minBounds.x << ", " << minBounds.y << ", " << minBounds.z << ")" << std::endl;
-	std::cout << "Bounds Max: (" << maxBounds.x << ", " << maxBounds.y << ", " << maxBounds.z << ")" << std::endl;
-	std::cout << "Center: (" << (minBounds.x + maxBounds.x) / 2 << ", "
-		<< (minBounds.y + maxBounds.y) / 2 << ", "
-		<< (minBounds.z + maxBounds.z) / 2 << ")" << std::endl;
-	std::cout << "Offset: (" << meshOffset.x << ", " << meshOffset.y << ", " << meshOffset.z << ")" << std::endl;
-	std::cout << "==========================" << std::endl;
+	NCL_DEBUG("=== NavMesh Debug Info ===");
+	NCL_DEBUG("Triangles: {}", allTris.size());
+	NCL_DEBUG("Vertices: {}", allVerts.size());
+	NCL_DEBUG("Bounds Min: ({}, {}, {})", minBounds.x, minBounds.y, minBounds.z);
+	NCL_DEBUG("Bounds Max: ({}, {}, {})", maxBounds.x, maxBounds.y, maxBounds.z);
+	NCL_DEBUG("Center: ({}, {}, {})", (minBounds.x + maxBounds.x) / 2,
+		(minBounds.y + maxBounds.y) / 2, (minBounds.z + maxBounds.z) / 2);
+	NCL_DEBUG("Offset: ({}, {}, {})", meshOffset.x, meshOffset.y, meshOffset.z);
+	NCL_DEBUG("==========================");
 }
 
 /*
@@ -293,12 +293,10 @@ const NavigationMesh::NavTri* NavigationMesh::GetTriForPosition(const Vector3& p
 
 	// Use fallback only if very close
 	if (closestTri && closestDist < fallbackDistThreshold) {
-		//std::cout << "NavMesh: Using closest triangle (dist=" << closestDist << ") for position ("
-			//<< pos.x << "," << pos.y << "," << pos.z << ") - possible edge-case" << std::endl;
+		//NCL_DEBUG("NavMesh: Using closest triangle (dist={}) for position ({},{},{}) - possible edge-case", closestDist, pos.x, pos.y, pos.z);
 		return closestTri;
 	}
 
-	//std::cout << "NavMesh: No triangle found for position (" << pos.x << "," << pos.y << "," << pos.z << ")"
-		//<< " - closest was " << closestDist << " units away" << std::endl;
+	//NCL_DEBUG("NavMesh: No triangle found for position ({},{},{}) - closest was {} units away", pos.x, pos.y, pos.z, closestDist);
 	return nullptr;
 }
