@@ -63,6 +63,7 @@ namespace NCL::CSC8503 {
 		Vector3 spawnPosition;
 		Vector3 patrolPointA;
 		Vector3 patrolPointB;
+        EnemyType enemyType;
 	};
 
 	class TestGame {
