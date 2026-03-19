@@ -1614,12 +1614,12 @@ void TestGame::InitLevel_1() {
                                            Vector2{-12.5f, -10.0f});
     zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
-
+   
     theta = std::make_unique<ThetaCharacter>(
         scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
     theta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
-
+    
     if (characterChoice == CharacterChoice::Theta) {
       activeCharacter = theta.get();
     } else {
@@ -1788,12 +1788,16 @@ void TestGame::InitLevel_2() {
                                            Vector2{-12.5f, -10.0f});
     zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
-
+    auto& zetaEntity = zeta->GetEntity();
+    scene.getEcs().emplace<PlayerCharacter*>(zetaEntity.getHandle(),
+                                             zeta.get());
     theta = std::make_unique<ThetaCharacter>(
         scene, physics, *bodyInterface, capsuleMesh, Vector2{-12.5f, -5.0f});
     theta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
-
+    auto& thetaEntity = theta->GetEntity();
+    scene.getEcs().emplace<PlayerCharacter*>(thetaEntity.getHandle(),
+                                             theta.get());
     if (characterChoice == CharacterChoice::Theta) {
       activeCharacter = theta.get();
     } else {
@@ -1865,7 +1869,7 @@ void TestGame::InitLevel_2() {
             {5.0f, 1.0f, 5.0f},   // patrolPointA
             {15.0f, 1.0f, 15.0f}  // patrolPointB
         }};
-    SpawnEnemies(level2Enemies);
+    //SpawnEnemies(level2Enemies);
 
     auto &ecs = scene.getEcs();
     auto netView = ecs.view<components::NetworkObj>();
