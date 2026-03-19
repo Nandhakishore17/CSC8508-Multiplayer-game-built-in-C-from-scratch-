@@ -10,11 +10,12 @@ using namespace Events;
 using namespace systems;
 using namespace NCL;
 #include "../Audio/AudioManager.h"
+#include "Assets.h"
 
 ButtonSystem::ButtonSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {
 	audioSystem = AudioManager::Instance().GetAudioSystem();
-	audioSystem->createSound("Assets/Audio/button_press.wav", FMOD_DEFAULT, nullptr, &buttonPressSound);
+	audioSystem->createSound((NCL::Assets::SOUNDSDIR + "button_press.wav").c_str(), FMOD_DEFAULT, nullptr, &buttonPressSound);
 }
 
 void ButtonSystem::Update(float dt) {
@@ -22,7 +23,7 @@ void ButtonSystem::Update(float dt) {
   const Keyboard* kb = NCL::Window::GetKeyboard();
   //if only one player can touch button
  Vector3 playerPos;
-  auto playerView = registry.view<components::PlayerTag, components::Transform>();
+ auto playerView = registry.view<components::PlayerTag, components::Transform>();
  playerView.each([&](auto entity, PlayerTag& player, Transform& transform) {
     playerPos = transform.getGlobal().GetColumn(3);
   });

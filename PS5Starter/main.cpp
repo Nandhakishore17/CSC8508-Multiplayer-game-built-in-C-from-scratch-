@@ -40,6 +40,8 @@ size_t sceLibcHeapSize = 128 * 1024 * 1024;
 
 #include "AudioManager.h"
 
+#include "Assets.h"
+
 using namespace NCL;
 using namespace CSC8503;
 
@@ -154,7 +156,8 @@ int main() {
   bool lastLocalReady = true;
 
   FMOD::Sound* sound;
-  audioSystem->createSound("Assets/Audio/menu_music.wav", FMOD_LOOP_NORMAL,
+  audioSystem->createSound((Assets::SOUNDSDIR + "menu_music.wav").c_str(),
+                           FMOD_LOOP_NORMAL,
                            nullptr, &sound);
   audioSystem->playSound(sound, nullptr, false, &channel);
   while (window.UpdateWindow()) {

@@ -6,6 +6,7 @@
 #include "components/transform.hpp"
 #include "components/player.hpp"
 #include "../Audio/AudioManager.h"
+#include "Assets.h"
 
 using namespace components;
 using namespace Events;
@@ -15,7 +16,7 @@ using namespace NCL;
 GeneratorSystem::GeneratorSystem(entt::registry& r, entt::dispatcher& d)
     : registry(r), dispatcher(d) {
 	audioSystem = AudioManager::Instance().GetAudioSystem();
-	audioSystem->createSound("Assets/Audio/generator_activate.wav", FMOD_DEFAULT, nullptr, &generatorActivateSound);
+	audioSystem->createSound((NCL::Assets::SOUNDSDIR + "generator_activate.wav").c_str(), FMOD_DEFAULT, nullptr, &generatorActivateSound);
 }
 
 void GeneratorSystem::Update(float dt) {

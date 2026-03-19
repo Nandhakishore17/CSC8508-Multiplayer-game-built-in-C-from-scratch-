@@ -24,6 +24,7 @@
 #include "PhysicsSetup.h"
 
 #include "fmod.hpp"
+#include "Assets.h"
 
 #ifdef _WIN32
 #include "Windows.h"
@@ -103,15 +104,15 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                                                10.0f);
 
   if (audioSystem) {
-    audioSystem->createSound("Assets/Audio/zap.wav", FMOD_DEFAULT, nullptr,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "zap.wav").c_str(), FMOD_DEFAULT, nullptr,
                              &zapSound);
-    audioSystem->createSound("Assets/Audio/cable_teleport.mp3", FMOD_DEFAULT,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "cable_teleport.mp3").c_str(), FMOD_DEFAULT,
                              nullptr, &cableTeleportSound);
-    audioSystem->createSound("Assets/Audio/land.wav", FMOD_DEFAULT, nullptr,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "land.wav").c_str(), FMOD_DEFAULT, nullptr,
                              &landSound);
-    audioSystem->createSound("Assets/Audio/jump.wav", FMOD_DEFAULT, nullptr,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "jump.wav").c_str(), FMOD_DEFAULT, nullptr,
                              &jumpSound);
-    audioSystem->createSound("Assets/Audio/projectile_hit.aiff", FMOD_DEFAULT,
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "projectile_hit.aiff").c_str(), FMOD_DEFAULT,
                              nullptr, &projectileHitSound);
   }
 }

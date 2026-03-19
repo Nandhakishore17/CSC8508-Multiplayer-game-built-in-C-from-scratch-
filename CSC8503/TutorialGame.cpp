@@ -45,6 +45,7 @@
 #include "PhysicsSetup.h"
 
 #include "MainMenu.h"
+#include "Assets.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -63,8 +64,7 @@ public:
       : audioSystem(system), channelRef(channelRef),
         rng(std::random_device{}()), pitchDist(0.8f, 1.5f),
         impactSound(nullptr) {
-    FMOD_RESULT res = audioSystem->createSound(
-        "Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+    FMOD_RESULT res = audioSystem->createSound((NCL::Assets::SOUNDSDIR + "impact.wav").c_str(), FMOD_DEFAULT, nullptr, &impactSound);
   }
 
   ~MyContactListener() override {
@@ -91,7 +91,7 @@ public:
                               ContactSettings &ioSettings) override {
     PHYS_TRACE("A contact was added");
 
-	FMOD_RESULT result = audioSystem->createSound("Assets/Audio/impact.wav", FMOD_DEFAULT, nullptr, &impactSound);
+	FMOD_RESULT result = audioSystem->createSound((NCL::Assets::SOUNDSDIR + "impact.wav").c_str(), FMOD_DEFAULT, nullptr, &impactSound);
     result = audioSystem->playSound(impactSound, nullptr, false, &channelRef);
     float pitch = pitchDist(rng);
     channelRef->setPitch(pitch);
