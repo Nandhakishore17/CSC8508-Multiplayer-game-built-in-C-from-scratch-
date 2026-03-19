@@ -977,27 +977,45 @@ void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 
     // If dash hits player, damage them
     if (distToPlayer < 2.0f) { // Hit radius during dash
-      ECS_INFO("Rock Enemy DASHES into player! Dealing {} damage",
-               attack.attackDamage);
+        ECS_INFO("Rock Enemy DASHES into player! Dealing {} damage",
+                 attack.attackDamage);
 
-      // Damage the target player
-      if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
-        if (zetaCharacter) {
-          zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+         // Check if hit Theta, enemy dies if it did
+        bool hitTheta = false;
+        if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
+          hitTheta = true;
+          if (thetaCharacter) {
+            thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+          }
+          ECS_INFO("Rock Enemy hit THETA! Enemy takes damage and dies!");
+        } else if (ai.currentTargetPlayer ==
+                   zetaCharacter->GetEntity().getHandle()) {
+          // Hit Zeta, enemy survives
+          if (zetaCharacter) {
+            zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+          }
+          ECS_INFO("Rock Enemy hit ZETA! Enemy survives the dash!");
         }
-      } else if (ai.currentTargetPlayer ==
-                 thetaCharacter->GetEntity().getHandle()) {
-        if (thetaCharacter) {
-          thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
-        }
+
+        // End dash after hitting
+        attack.isDashing = false;
+
+        // If hit Theta, kill the enemy
+        if (hitTheta) {
+            // Mark enemy as dead
+            if (ecs.all_of<EnemyHealth>(enemyHandle)) {
+                auto& health = ecs.get<EnemyHealth>(enemyHandle);
+                health.isAlive = false;
+                health.currentHealth = 0.0f;
+                ECS_INFO("Rock Enemy defeated by collision with THETA!");
+             }
+         } else {
+              // If hit Zeta, just reset attack cooldown
+              attack.ResetAttack();
+         }
       }
-
-      // End dash after hitting
-      attack.isDashing = false;
-      attack.ResetAttack();
+      return;
     }
-    return;
-  }
 
   // Start dash attack if ready
   if (attack.canAttack) {
