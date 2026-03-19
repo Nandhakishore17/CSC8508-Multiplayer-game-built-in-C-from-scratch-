@@ -69,3 +69,8 @@ Physics/Jolt/Core/PlatformBlue.h
 
 **/PlatformBlue.*
 /vendor/FMOD
+/prx
+/vendor/FMOD/CMakeLists.txt
+/vendor/FMOD/uninstall.exe.nsis
+/vendor/FMOD/VC_redist.x64.exe
+/vendor/FMOD/VC_redist.x86.exe
