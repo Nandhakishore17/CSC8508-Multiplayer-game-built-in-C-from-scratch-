@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
+#include <map>
 
 #include "State.h"
 #include "StateMachine.h"
@@ -161,6 +162,10 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
   dispatcher.sink<Events::LevelCompleteEvent>()
       .connect<&TestGame::OnLevelComplete>(*this);
 
+  // Cache for remote health updates (networkID -> currentHealth,maxHealth
+  // stored as pair)
+  remotePlayerHealth.clear();
+
   InitialiseAssets();
 
   if (mode == NetworkRole::Host) {
@@ -228,6 +233,14 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
       case MeshType::Cube:
         entity.addComponent<Rendering::Mesh>(cubeMesh);
         break;
+      }
+
+      // Important: record remote player entity references so HUD code can look
+      // up their NetworkObj.networkID
+      if (entityName == "Zeta") {
+        zetaEntity = entity;
+      } else if (entityName == "Theta") {
+        thetaEntity = entity;
       }
 
       JPH::EMotionType motionType =
@@ -303,6 +316,11 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
         lightEntity.addComponent<components::PointLight>(settings::Zeta::Color,
                                                          10.0f, 10.0f);
       }
+    });
+
+    netcode->SetPlayerHealthCallback([this](int networkID, float currentHealth,
+                                            float maxHealth) {
+      remotePlayerHealth[networkID] = std::make_pair(currentHealth, maxHealth);
     });
 
     netcode->SetLevelChangeCallBack([this](int nextLevelState) {
@@ -843,6 +861,15 @@ void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig>& enemyConfigs) {
   // Initialize enemy system
   enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics,
                                               navMesh.get());
+
+  // Register destroy callback so host can broadcast destroy packets
+  if (enemySystem) {
+    enemySystem->SetEnemyDestroyCallback([this](int networkID) {
+      if (netcode && mode == NetworkRole::Host) {
+        netcode->BroadcastDestroy(networkID);
+      }
+    });
+  }
 
   // Collect both player handles
   std::vector<ecs::EntityHandle> playerHandles;
@@ -1504,6 +1531,49 @@ void TestGame::UpdateGame(float dt) {
   float tH = (theta) ? theta->GetHealth() : 0.0f;
   float tMax = (theta) ? theta->GetMaxHealth() : 100.0f;
 
+  // If running as host, broadcast player health values so clients can show
+  // accurate HUD
+  if (mode == NetworkRole::Host && netcode) {
+    if (zeta && zeta->GetEntity().isValid() &&
+        zeta->GetEntity().hasAllComponents<components::NetworkObj>()) {
+      int netID =
+          zeta->GetEntity().getComponents<components::NetworkObj>().networkID;
+      netcode->BroadcastPlayerHealth(netID, zH, zMax);
+    }
+    if (theta && theta->GetEntity().isValid() &&
+        theta->GetEntity().hasAllComponents<components::NetworkObj>()) {
+      int netID =
+          theta->GetEntity().getComponents<components::NetworkObj>().networkID;
+      netcode->BroadcastPlayerHealth(netID, tH, tMax);
+    }
+  }
+
+  // If on client and zeta/theta pointers are null, use remotePlayerHealth map
+  // to display values.
+  if (!zeta || !zeta->IsValid()) {
+    // attempt to get by networkID (if we know it)
+    if (zetaEntity.isValid() &&
+        zetaEntity.hasAllComponents<components::NetworkObj>()) {
+      int zid = zetaEntity.getComponents<components::NetworkObj>().networkID;
+      if (remotePlayerHealth.find(zid) != remotePlayerHealth.end()) {
+        auto pr = remotePlayerHealth[zid];
+        zH = pr.first;
+        zMax = pr.second;
+      }
+    }
+  }
+  if (!theta || !theta->IsValid()) {
+    if (thetaEntity.isValid() &&
+        thetaEntity.hasAllComponents<components::NetworkObj>()) {
+      int tid = thetaEntity.getComponents<components::NetworkObj>().networkID;
+      if (remotePlayerHealth.find(tid) != remotePlayerHealth.end()) {
+        auto pr = remotePlayerHealth[tid];
+        tH = pr.first;
+        tMax = pr.second;
+      }
+    }
+  }
+
   ScoreHUD::SetPlayerHealths(zH, zMax, tH, tMax);
 
   if (!paused) {
@@ -2097,8 +2167,8 @@ void TestGame::InitLevel_3() {
     SpawnPlatforms("Rising_Platform", {12.5, 10, 0}, {3, 0.5f, 3}, {0, 0, 0},
                    true,                                   // isFixedTrack
                    3.0f, {{12.5f, 10, 0}, {12.5, 0.5, 0}}, // trackPoints
-                   false, false, true,   // loop,pingpong,forward
-                   false, {101, 102}, 2, // haspower, powerIDs, signalNums
+                   false, false, true, // loop,pingpong,forward
+                   false, {102}, 1,    // haspower, powerIDs, signalNums
                    NCL::Maths::Vector4(0.8f, 0.1f, 0.1f, 1.0f)); // color
     // Cube on a platform
     SpawnCube("CubeOnPlatform", {12.5f, 12.5f, 0}, {3, 3, 3}, {0, 0, 0},
