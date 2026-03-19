@@ -4,6 +4,8 @@
 #include <Vector.h>
 #include <ecs/entity.hpp>
 #include <scene.hpp>
+#include <fmod.hpp>
+#include "../Audio/AudioManager.h"
 #include <vector>
 using namespace NCL::Maths;
 #include <Jolt/Jolt.h>
@@ -117,6 +119,7 @@ namespace NCL::CSC8503 {
 
     // line of sight
     bool hasLineOfSight = false;
+    bool hasPlayedAlertSound = false;
     float lostSightTimer = 0.0f;
     float lostSightDelay = 2.0f;
     Vector3 lastKnownPlayerPosition;
@@ -129,6 +132,12 @@ namespace NCL::CSC8503 {
 
     StateMachine* stateMachine = nullptr;
     std::string currentStateName = "PATROL";
+
+    FMOD::System* audioSystem = nullptr;
+
+    FMOD::Sound* attackSound = nullptr;
+    FMOD::Sound* deathSound = nullptr;
+    FMOD::Sound* alertSound = nullptr;
   };
 
   // Manager class for enemy AI system

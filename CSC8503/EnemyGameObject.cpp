@@ -39,6 +39,15 @@ EnemySystem::~EnemySystem() {
 
   for (auto entity : view) {
     auto& ai = view.get<EnemyAI>(entity);
+
+    // Release sounds
+    if (ai.attackSound)
+      ai.attackSound->release();
+    if (ai.alertSound)
+      ai.alertSound->release();
+    if (ai.deathSound)
+      ai.deathSound->release();
+
     if (ai.stateMachine) {
       delete ai.stateMachine;
       ai.stateMachine = nullptr;
@@ -135,6 +144,29 @@ ecs::Entity EnemySystem::SpawnEnemyOfType(
   ai.chaseRange = typeParams.chaseRange;
   ai.attackRange = typeParams.attackRange;
   ai.lostSightDelay = typeParams.lostSightDelay;
+
+  // Initialize audio system
+  ai.audioSystem = AudioManager::Instance().GetAudioSystem();
+
+  if (ai.audioSystem) {
+    if (type == EnemyType::Rock) {
+      // Rock enemy sounds
+      ai.audioSystem->createSound("Assets/Audio/RockAttack.wav", FMOD_DEFAULT,
+                                  nullptr, &ai.attackSound);
+      ai.audioSystem->createSound("Assets/Audio/EnemyAlert.wav", FMOD_DEFAULT,
+                                  nullptr, &ai.alertSound);
+      ai.audioSystem->createSound("Assets/Audio/RockDeath.wav", FMOD_DEFAULT,
+                                  nullptr, &ai.deathSound);
+    } else if (type == EnemyType::Water) {
+      // Water enemy sounds
+      ai.audioSystem->createSound("Assets/Audio/WaterAttack.wav", FMOD_DEFAULT,
+                                  nullptr, &ai.attackSound);
+      ai.audioSystem->createSound("Assets/Audio/EnemyAlert.wav", FMOD_DEFAULT,
+                                  nullptr, &ai.alertSound);
+      ai.audioSystem->createSound("Assets/Audio/WaterDeath.wav", FMOD_DEFAULT,
+                                  nullptr, &ai.deathSound);
+    }
+  }
 
   // Get enemy handle before adding component
   ecs::EntityHandle enemyHandle = enemyEntity.getHandle();
@@ -258,6 +290,7 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
         if (dist > ai.chaseRange * 1.5f) {
           ai.lostSightTimer = 0.0f;
           ai.hasLineOfSight = false;
+          ai.hasPlayedAlertSound = false;
           ai.currentPath.clear();
           return true;
         }
@@ -324,6 +357,7 @@ void EnemySystem::InitializeStateMachine(EnemyAI& ai,
         if (dist > ai.chaseRange * 1.5f) {
           ai.lostSightTimer = 0.0f;
           ai.hasLineOfSight = false;
+          ai.hasPlayedAlertSound = false;
           ai.currentPath.clear();
           return true;
         }
@@ -361,17 +395,21 @@ void EnemySystem::UpdateEnemies(float dt) {
     DrawDebugInfo(ecs::EntityHandle(entity), ai);
   }
 
-  // Destroy all dead enemies
-  for (const auto& enemyHandle : enemiesToDestroy) {
-    if (ecs.valid(enemyHandle)) {
-      // Clean up the state machine
-      if (ecs.all_of<EnemyAI>(enemyHandle)) {
-        auto& ai = ecs.get<EnemyAI>(enemyHandle);
-        if (ai.stateMachine) {
-          delete ai.stateMachine;
-          ai.stateMachine = nullptr;
-        }
-      }
+    // Destroy all dead enemies
+    for (const auto& enemyHandle : enemiesToDestroy) {
+        if (ecs.valid(enemyHandle)) {
+            // Clean up the state machine
+            if (ecs.all_of<EnemyAI>(enemyHandle)) {
+                auto& ai = ecs.get<EnemyAI>(enemyHandle);
+                if (ai.stateMachine) {
+                    delete ai.stateMachine;
+                    ai.stateMachine = nullptr;
+                }
+                if (ai.audioSystem && ai.deathSound) {
+                  ai.audioSystem->playSound(ai.deathSound, nullptr, false,
+                                            nullptr);
+                }
+            }
 
       if (ecs.all_of<components::NetworkObj>(enemyHandle)) {
         int netID = ecs.get<components::NetworkObj>(enemyHandle).networkID;
@@ -630,19 +668,23 @@ void EnemySystem::ChaseBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
   Vector3 playerPos = playerTransform.getLocal().GetPosition();
 
-  // Check line of sight
-  bool canSeeNow = CanSeePlayer(enemyHandle, ai);
-
-  if (canSeeNow) {
-    // Can see player, reset timer and update last known position
-    ai.hasLineOfSight = true;
-    ai.lostSightTimer = 0.0f;
-    ai.lastKnownPlayerPosition = playerPos;
-  } else {
-    // Lost sight, start/increment timer
-    ai.hasLineOfSight = false;
-    ai.lostSightTimer += dt;
-  }
+    if (canSeeNow) {
+        // Can see player, reset timer and update last known position
+        ai.hasLineOfSight = true;
+        ai.lostSightTimer = 0.0f;
+        ai.lastKnownPlayerPosition = playerPos;
+        if (!ai.hasPlayedAlertSound) {
+          if (ai.audioSystem && ai.alertSound) {
+            ai.audioSystem->playSound(ai.alertSound, nullptr, false, nullptr);
+          }
+          ai.hasPlayedAlertSound = true;
+        }
+    }
+    else {
+        // Lost sight, start/increment timer
+        ai.hasLineOfSight = false;
+        ai.lostSightTimer += dt;
+    }
 
   // Pathfinding - recalculate path periodically
   ai.pathRecalculateTimer += dt;
@@ -1063,6 +1105,10 @@ void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
         dirToPlayer = NCL::Maths::Vector::Normalise(dirToPlayer);
       }
 
+      if (ai.audioSystem && ai.attackSound) {
+        ai.audioSystem->playSound(ai.attackSound, nullptr, false, nullptr);
+      }
+
       ECS_INFO("Rock Enemy initiates DASH attack towards player");
       attack.StartDash(dirToPlayer);
     }
@@ -1070,27 +1116,30 @@ void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
 }
 
 void EnemySystem::WaterEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
-                                   EnemyAttack& attack, float dt) {
-  auto& ecs = scene.getEcs();
+    EnemyAttack& attack, float dt) {
+    auto& ecs = scene.getEcs();
 
-  // Water enemy does fast attacks
-  if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
-    float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
-    if (distToPlayer < ai.attackRange * 1.2f) {
-      // Water enemy deals lower damage but more frequently with Water element
-      ECS_INFO("Water Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
+    // Water enemy does fast attacks
+    if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
+        float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
+        if (distToPlayer < ai.attackRange * 1.2f) {
+          if (ai.audioSystem && ai.attackSound) {
+            ai.audioSystem->playSound(ai.attackSound, nullptr, false, nullptr);
+          }
+            // Water enemy deals lower damage but more frequently with Water element
+            ECS_INFO("Water Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
 
-      // Damage the target player
-      if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
-        if (zetaCharacter) {
-          zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Water);
-        }
-      } else if (ai.currentTargetPlayer ==
-                 thetaCharacter->GetEntity().getHandle()) {
-        if (thetaCharacter) {
-          thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Water);
-        }
-      }
+            // Damage the target player
+            if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
+                if (zetaCharacter) {
+                    zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Water);
+                }
+            }
+            else if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
+                if (thetaCharacter) {
+                    thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Water);
+                }
+            }
 
       attack.ResetAttack();
     }
