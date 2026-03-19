@@ -20,9 +20,10 @@ using namespace Rendering;
 
 std::map<std::string, TextureLoadFunction> TextureLoader::fileHandlers;
 
-bool TextureLoader::LoadTexture(const std::string &filename, char *&outData,
-                                uint32_t &width, uint32_t &height,
-                                uint32_t &channels, uint32_t &flags) {
+bool TextureLoader::LoadTexture(const std::string& filename, char*& outData,
+                                uint32_t& width, uint32_t& height,
+                                uint32_t& channels, uint32_t& flags,
+                                bool flipY) {
   if (filename.empty()) {
     return false;
   }
@@ -51,9 +52,9 @@ bool TextureLoader::LoadTexture(const std::string &filename, char *&outData,
   int stbiHeight = 0;
   int stbiChannels = 0;
 
-  stbi_set_flip_vertically_on_load(true);
+  stbi_set_flip_vertically_on_load(flipY);
 
-  stbi_uc *texData =
+  stbi_uc* texData =
       stbi_load(realPath.c_str(), &stbiWidth, &stbiHeight, &stbiChannels,
                 0); // 4 forces this to always be rgba!
   width = stbiWidth;
@@ -62,7 +63,7 @@ bool TextureLoader::LoadTexture(const std::string &filename, char *&outData,
                            // channel size
 
   if (texData) {
-    outData = (char *)texData;
+    outData = (char*)texData;
     return true;
   }
 
@@ -70,11 +71,11 @@ bool TextureLoader::LoadTexture(const std::string &filename, char *&outData,
 }
 
 void TextureLoader::RegisterTextureLoadFunction(
-    TextureLoadFunction f, const std::string &fileExtension) {
+    TextureLoadFunction f, const std::string& fileExtension) {
   fileHandlers.insert(std::make_pair(fileExtension, f));
 }
 
-std::string TextureLoader::GetFileExtension(const std::string &fileExtension) {
+std::string TextureLoader::GetFileExtension(const std::string& fileExtension) {
   std::filesystem::path p = std::filesystem::path(fileExtension);
 
   std::filesystem::path ext = p.extension();
@@ -82,8 +83,8 @@ std::string TextureLoader::GetFileExtension(const std::string &fileExtension) {
   return ext.string();
 }
 
-void TextureLoader::DeleteTextureData(char *data) {
+void TextureLoader::DeleteTextureData(char* data) {
   if (data) {
-    stbi_image_free(static_cast<void *>(data));
+    stbi_image_free(static_cast<void*>(data));
   }
 }
