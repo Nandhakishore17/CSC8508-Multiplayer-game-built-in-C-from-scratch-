@@ -67,67 +67,67 @@ using namespace NCL;
 using namespace CSC8503;
 
 namespace {
-float RandF(float lo, float hi) {
-  return lo + static_cast<float>(rand()) /
-                  (static_cast<float>(RAND_MAX / (hi - lo)));
-}
-
-struct GamepadState {
-  float leftX = 0;
-  float leftY = 0;
-  bool aButton = false;
-  bool connected = false;
-};
-
-const char *LevelNameForState(GameState state) {
-  switch (state) {
-  case GameState::TestLevel1:
-    return "Level 1";
-  case GameState::TestLevel2:
-    return "Level 2";
-  case GameState::TestLevel3:
-    return "Level 3";
-  default:
-    return "Test";
+  float RandF(float lo, float hi) {
+    return lo + static_cast<float>(rand()) /
+                    (static_cast<float>(RAND_MAX / (hi - lo)));
   }
-}
 
-const char *CharacterNameForChoice(CharacterChoice choice) {
-  switch (choice) {
-  case CharacterChoice::Theta:
-    return "Theta";
-  case CharacterChoice::Zeta:
-    return "Zeta";
-  default:
-    return "Character";
+  struct GamepadState {
+    float leftX = 0;
+    float leftY = 0;
+    bool aButton = false;
+    bool connected = false;
+  };
+
+  const char* LevelNameForState(GameState state) {
+    switch (state) {
+    case GameState::TestLevel1:
+      return "Level 1";
+    case GameState::TestLevel2:
+      return "Level 2";
+    case GameState::TestLevel3:
+      return "Level 3";
+    default:
+      return "Test";
+    }
   }
-}
 
-GamepadState PollGamepad() {
-  GamepadState gp;
+  const char* CharacterNameForChoice(CharacterChoice choice) {
+    switch (choice) {
+    case CharacterChoice::Theta:
+      return "Theta";
+    case CharacterChoice::Zeta:
+      return "Zeta";
+    default:
+      return "Character";
+    }
+  }
+
+  GamepadState PollGamepad() {
+    GamepadState gp;
 #ifdef _WIN32
-  XINPUT_STATE state{};
-  if (XInputGetState(0, &state) == ERROR_SUCCESS) {
-    gp.connected = true;
-    float lx = state.Gamepad.sThumbLX / 32767.0f;
-    float ly = state.Gamepad.sThumbLY / 32767.0f;
-    if (fabsf(lx) < settings::Input::GamepadDeadzone)
-      lx = 0;
-    if (fabsf(ly) < settings::Input::GamepadDeadzone)
-      ly = 0;
-    gp.leftX = lx;
-    gp.leftY = ly;
-    gp.aButton = (state.Gamepad.wButtons & XINPUT_GAMEPAD_A) != 0;
-  }
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+      gp.connected = true;
+      float lx = state.Gamepad.sThumbLX / 32767.0f;
+      float ly = state.Gamepad.sThumbLY / 32767.0f;
+      if (fabsf(lx) < settings::Input::GamepadDeadzone)
+        lx = 0;
+      if (fabsf(ly) < settings::Input::GamepadDeadzone)
+        ly = 0;
+      gp.leftX = lx;
+      gp.leftY = ly;
+      gp.aButton = (state.Gamepad.wButtons & XINPUT_GAMEPAD_A) != 0;
+    }
 #endif
-  return gp;
-}
+    return gp;
+  }
 } // namespace
 
-TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
-                   JPH::PhysicsSystem &physics,
-                   JPH::TempAllocatorImpl &tempAllocator,
-                   JPH::JobSystemThreadPool &jobSystem, MainMenu &ref,
+TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
+                   JPH::PhysicsSystem& physics,
+                   JPH::TempAllocatorImpl& tempAllocator,
+                   JPH::JobSystemThreadPool& jobSystem, MainMenu& ref,
                    GameState state)
     : scene(scene), renderer(renderer), physics(physics), currentState(state),
       menu(ref), networkValid(true), tempAllocator(tempAllocator),
@@ -141,7 +141,7 @@ TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
   ScoreHUD::SetPlayerInfo(playerName, CharacterNameForChoice(characterChoice));
   ScoreHUD::BeginLevel(LevelNameForState(currentState));
 
-  JPH::BodyInterface &joltBodyInterface = physics.GetBodyInterface();
+  JPH::BodyInterface& joltBodyInterface = physics.GetBodyInterface();
   // puzzleElements Systems
   doorSystem = std::make_unique<systems::DoorSystem>(scene.getEcs(), dispatcher,
                                                      joltBodyInterface);
@@ -177,11 +177,11 @@ TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
     netcode->SetPort(menu.GetHostPort());
     netcode->SetHostIP(menu.GetHostIP());
 
-    netcode->SetSpawnCallback([this, &scene](const SpawnPacket &sp) {
-      auto &registry = scene.getEcs();
+    netcode->SetSpawnCallback([this, &scene](const SpawnPacket& sp) {
+      auto& registry = scene.getEcs();
       auto view = registry.view<components::NetworkObj>();
       for (auto enttEntity : view) {
-        auto &netObj = registry.get<components::NetworkObj>(enttEntity);
+        auto& netObj = registry.get<components::NetworkObj>(enttEntity);
         if (netObj.networkID == sp.networkID) {
           ecs::Entity entity(enttEntity, registry);
           if (!entity.hasAllComponents<Rendering::Mesh>()) {
@@ -208,8 +208,8 @@ TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
       }
     });
 
-    netcode->SetEntityCreatedCallback([this, &scene](ecs::Entity &entity,
-                                                     const EntityData &data) {
+    netcode->SetEntityCreatedCallback([this, &scene](ecs::Entity& entity,
+                                                     const EntityData& data) {
       std::string entityName(data.entityName, data.nameLength);
 
       switch (data.meshType) {
@@ -261,7 +261,7 @@ TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
         bodySettings.mMassPropertiesOverride.mMass = 1.0f;
       }
 
-      JPH::Body *body = bodyInterface->CreateBody(bodySettings);
+      JPH::Body* body = bodyInterface->CreateBody(bodySettings);
 
       if (body) {
         JPH::EActivation activation = data.isStatic
@@ -282,7 +282,7 @@ TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
             components::GeneratorComponent{.isPowered = false});
 
         auto lEntity = scene.createEntity("GeneratorLight");
-        auto &lT = lEntity.addComponent<components::Transform>();
+        auto& lT = lEntity.addComponent<components::Transform>();
         lT.getLocalMut().SetPosition({0, 4.0f, 0});
         lT.setParent(entity);
         lEntity.addComponent<components::PointLight>(
@@ -297,7 +297,7 @@ TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
 
       if (data.meshType == MeshType::Zeta) {
         auto lightEntity = scene.createEntity("Zeta Light");
-        auto &lT = lightEntity.addComponent<components::Transform>();
+        auto& lT = lightEntity.addComponent<components::Transform>();
         lT.getLocalMut().SetPosition({0, 4.0f, 0});
         lT.setParent(entity);
         lightEntity.addComponent<components::PointLight>(settings::Zeta::Color,
@@ -324,7 +324,7 @@ TestGame::TestGame(NCL::Scene &scene, GameTechRendererInterface &renderer,
   renderer.setCubeMesh(cubeMesh).setSphereMesh(sphereMesh);
 }
 
-void TestGame::OnLevelComplete(const Events::LevelCompleteEvent &e) {
+void TestGame::OnLevelComplete(const Events::LevelCompleteEvent& e) {
   if (e.playerIndex == 0)
     zetaExited = true;
   else if (e.playerIndex == 1)
@@ -424,7 +424,7 @@ void TestGame::HandleCharacterSwitch() {
 
   bool switchPressed = false;
 
-  const Keyboard *kb = Window::GetKeyboard();
+  const Keyboard* kb = Window::GetKeyboard();
   if (kb) {
     bool tabDown = kb->KeyDown(KeyCodes::TAB);
     if (tabDown && !tabKeyWasDown) {
@@ -459,28 +459,30 @@ void TestGame::HandleCharacterSwitch() {
   }
 
   if (activeCharacter == zeta.get()) {
-    activeCharacter = static_cast<PlayerCharacter *>(theta.get());
+    activeCharacter = static_cast<PlayerCharacter*>(theta.get());
     characterChoice = CharacterChoice::Theta;
-    ScoreHUD::SetPlayerInfo(playerName, CharacterNameForChoice(characterChoice));
+    ScoreHUD::SetPlayerInfo(playerName,
+                            CharacterNameForChoice(characterChoice));
     NET_DEBUG("Switched active character to Theta\n");
   } else {
-    activeCharacter = static_cast<PlayerCharacter *>(zeta.get());
+    activeCharacter = static_cast<PlayerCharacter*>(zeta.get());
     characterChoice = CharacterChoice::Zeta;
-    ScoreHUD::SetPlayerInfo(playerName, CharacterNameForChoice(characterChoice));
+    ScoreHUD::SetPlayerInfo(playerName,
+                            CharacterNameForChoice(characterChoice));
     NET_DEBUG("Switched active character to Zeta\n");
   }
 }
 
-void TestGame::SpawnDoors(const std::string &doorName, const Vector3 &position,
-                          const Vector3 &scale, const Vector3 &rotation,
+void TestGame::SpawnDoors(const std::string& doorName, const Vector3& position,
+                          const Vector3& scale, const Vector3& rotation,
                           bool isExit, bool isRepeatable, int playerID,
-                          const std::vector<int> &powerIDs, int signalNums,
+                          const std::vector<int>& powerIDs, int signalNums,
                           Vector4 color) {
   auto doorEntity = scene.createEntity(doorName);
   Quaternion nclQuat =
       Quaternion::EulerAnglesToQuaternion(rotation.x, rotation.y, rotation.z);
 
-  auto &doorTransform = doorEntity.addComponent<components::Transform>();
+  auto& doorTransform = doorEntity.addComponent<components::Transform>();
   doorTransform.getLocalMut()
       .SetPosition(position)
       .SetScale(scale)
@@ -511,7 +513,7 @@ void TestGame::SpawnDoors(const std::string &doorName, const Vector3 &position,
                                     EMotionType::Static,
                                     NCL::Physics::Layers::NON_MOVING);
   doorSettings.mIsSensor = true;
-  Body *doorBody = bodyInterface->CreateBody(doorSettings);
+  Body* doorBody = bodyInterface->CreateBody(doorSettings);
   bodyInterface->AddBody(doorBody->GetID(), EActivation::DontActivate);
   doorEntity.addComponent<JPH::BodyID>(doorBody->GetID());
 
@@ -519,16 +521,16 @@ void TestGame::SpawnDoors(const std::string &doorName, const Vector3 &position,
   doorEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
-void TestGame::SpawnGenerators(const std::string &generatorName,
-                               const Vector3 &position, const Vector3 &scale,
-                               const Vector3 &rotation, int outputID,
+void TestGame::SpawnGenerators(const std::string& generatorName,
+                               const Vector3& position, const Vector3& scale,
+                               const Vector3& rotation, int outputID,
                                Vector4 color) {
   auto generatorEntity = scene.createEntity(generatorName);
 
   Quaternion nclQuat =
       Quaternion::EulerAnglesToQuaternion(rotation.x, rotation.y, rotation.z);
 
-  auto &generatorTransform =
+  auto& generatorTransform =
       generatorEntity.addComponent<components::Transform>();
   generatorTransform.getLocalMut()
       .SetPosition(position)
@@ -556,12 +558,12 @@ void TestGame::SpawnGenerators(const std::string &generatorName,
                                          EMotionType::Static,
                                          NCL::Physics::Layers::NON_MOVING);
   generatorSettings.mIsSensor = false;
-  Body *generatorBody = bodyInterface->CreateBody(generatorSettings);
+  Body* generatorBody = bodyInterface->CreateBody(generatorSettings);
   bodyInterface->AddBody(generatorBody->GetID(), EActivation::DontActivate);
   generatorEntity.addComponent<JPH::BodyID>(generatorBody->GetID());
 
   auto lEntity = scene.createEntity("GeneratorLight");
-  auto &lT = lEntity.addComponent<components::Transform>();
+  auto& lT = lEntity.addComponent<components::Transform>();
   lT.getLocalMut().SetPosition({0, 4.0f, 0});
   lT.setParent(generatorEntity);
   lEntity.addComponent<components::PointLight>(color, 10.0f, 10.0f);
@@ -571,9 +573,9 @@ void TestGame::SpawnGenerators(const std::string &generatorName,
 }
 
 void TestGame::SpawnPressurePlates(const std::string pressurePlateName,
-                                   const Vector3 &position,
-                                   const Vector3 &scale,
-                                   const Vector3 &rotation,
+                                   const Vector3& position,
+                                   const Vector3& scale,
+                                   const Vector3& rotation,
                                    float weightThreshold, bool isRepeatable,
                                    int outputSignalID, Vector4 color) {
   auto pressurePlateEntity = scene.createEntity(pressurePlateName);
@@ -581,7 +583,7 @@ void TestGame::SpawnPressurePlates(const std::string pressurePlateName,
   Quaternion nclQuat =
       Quaternion::EulerAnglesToQuaternion(rotation.x, rotation.y, rotation.z);
 
-  auto &pressurePlateTransform =
+  auto& pressurePlateTransform =
       pressurePlateEntity.addComponent<components::Transform>();
   pressurePlateTransform.getLocalMut()
       .SetPosition(position)
@@ -612,7 +614,7 @@ void TestGame::SpawnPressurePlates(const std::string pressurePlateName,
                                              NCL::Physics::Layers::NON_MOVING);
   pressurePlateSettings.mIsSensor = true;
 
-  Body *pressurePlateBody = bodyInterface->CreateBody(pressurePlateSettings);
+  Body* pressurePlateBody = bodyInterface->CreateBody(pressurePlateSettings);
   bodyInterface->AddBody(pressurePlateBody->GetID(), EActivation::DontActivate);
   pressurePlateEntity.addComponent<JPH::BodyID>(pressurePlateBody->GetID());
 
@@ -620,9 +622,9 @@ void TestGame::SpawnPressurePlates(const std::string pressurePlateName,
   pressurePlateEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
-void TestGame::SpawnButtons(const std::string &buttonName,
-                            const Vector3 &position, const Vector3 &scale,
-                            const Vector3 &rotation, bool isRepeatable,
+void TestGame::SpawnButtons(const std::string& buttonName,
+                            const Vector3& position, const Vector3& scale,
+                            const Vector3& rotation, bool isRepeatable,
                             int outputSignalID, Vector4 color) {
   auto buttonEntity = scene.createEntity(buttonName);
 
@@ -655,7 +657,7 @@ void TestGame::SpawnButtons(const std::string &buttonName,
                                       NCL::Physics::Layers::NON_MOVING);
   buttonSettings.mIsSensor = true;
 
-  Body *buttonBody = bodyInterface->CreateBody(buttonSettings);
+  Body* buttonBody = bodyInterface->CreateBody(buttonSettings);
   bodyInterface->AddBody(buttonBody->GetID(), EActivation::DontActivate);
   buttonEntity.addComponent<JPH::BodyID>(buttonBody->GetID());
 
@@ -663,9 +665,9 @@ void TestGame::SpawnButtons(const std::string &buttonName,
   buttonEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
-void TestGame::SpawnPlatforms(const std::string &platformName,
-                              const Vector3 &position, const Vector3 &scale,
-                              const Vector3 &rotation, bool isFixed,
+void TestGame::SpawnPlatforms(const std::string& platformName,
+                              const Vector3& position, const Vector3& scale,
+                              const Vector3& rotation, bool isFixed,
                               float speed, std::vector<Vector3> waypoints,
                               bool loop, bool pingpong, bool forward,
                               bool hasPower, std::vector<int> powerIDs,
@@ -673,7 +675,7 @@ void TestGame::SpawnPlatforms(const std::string &platformName,
   auto platformEntity = scene.createEntity(platformName);
   Quaternion nclQuat =
       Quaternion::EulerAnglesToQuaternion(rotation.x, rotation.y, rotation.z);
-  auto &platformTransform =
+  auto& platformTransform =
       platformEntity.addComponent<components::Transform>();
   platformTransform.getLocalMut()
       .SetPosition(position)
@@ -713,7 +715,7 @@ void TestGame::SpawnPlatforms(const std::string &platformName,
       EOverrideMassProperties::CalculateInertia;
   platformSettings.mMassPropertiesOverride.mMass = 100.0f;
   platformSettings.mGravityFactor = 0.0f;
-  Body *platformBody = bodyInterface->CreateBody(platformSettings);
+  Body* platformBody = bodyInterface->CreateBody(platformSettings);
   bodyInterface->AddBody(platformBody->GetID(), EActivation::Activate);
   platformEntity.addComponent<JPH::BodyID>(platformBody->GetID());
 
@@ -721,8 +723,8 @@ void TestGame::SpawnPlatforms(const std::string &platformName,
   platformEntity.getComponents<NetworkObj>().mesh = MeshType::Cube;
 }
 
-void TestGame::SpawnCables(const std::string &cableName,
-                           const Vector3 &startPos, const Vector3 &endPos,
+void TestGame::SpawnCables(const std::string& cableName,
+                           const Vector3& startPos, const Vector3& endPos,
                            int cableID, int powerSignalID, float interactRange,
                            bool isActive, Vector4 color) {
   // Start Node
@@ -768,7 +770,7 @@ void TestGame::SpawnCables(const std::string &cableName,
       sphereShape, RVec3(startPos.x, startPos.y, startPos.z), Quat::sIdentity(),
       EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   startsettings.mIsSensor = true;
-  Body *startbody = bodyInterface->CreateBody(startsettings);
+  Body* startbody = bodyInterface->CreateBody(startsettings);
   bodyInterface->AddBody(startbody->GetID(), EActivation::DontActivate);
   startNode.addComponent<JPH::BodyID>(startbody->GetID());
   // endNode physics body
@@ -776,7 +778,7 @@ void TestGame::SpawnCables(const std::string &cableName,
       sphereShape, RVec3(endPos.x, endPos.y, endPos.z), Quat::sIdentity(),
       EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
   endsettings.mIsSensor = true;
-  Body *endbody = bodyInterface->CreateBody(endsettings);
+  Body* endbody = bodyInterface->CreateBody(endsettings);
   bodyInterface->AddBody(endbody->GetID(), EActivation::DontActivate);
   endNode.addComponent<JPH::BodyID>(endbody->GetID());
 
@@ -790,13 +792,13 @@ void TestGame::SpawnCables(const std::string &cableName,
            (int)startNode.getHandle(), (int)endNode.getHandle());
 }
 
-void TestGame::SpawnPools(const std::string &poolName, const Vector3 &position,
-                          const Vector3 &scale, float damagePerSecond,
+void TestGame::SpawnPools(const std::string& poolName, const Vector3& position,
+                          const Vector3& scale, float damagePerSecond,
                           std::vector<int> powerIDs, int requiredSignals,
                           bool isActive, Vector4 color) {
   auto poolEntity = scene.createEntity(poolName);
 
-  auto &poolTransform = poolEntity.addComponent<components::Transform>();
+  auto& poolTransform = poolEntity.addComponent<components::Transform>();
   poolTransform.getLocalMut().SetPosition(position).SetScale(scale);
 
   poolEntity.addComponent<components::PoolsComponent>(
@@ -825,7 +827,7 @@ void TestGame::SpawnPools(const std::string &poolName, const Vector3 &position,
                                     NCL::Physics::Layers::NON_MOVING);
   poolSettings.mIsSensor = true;
 
-  Body *poolBody = bodyInterface->CreateBody(poolSettings);
+  Body* poolBody = bodyInterface->CreateBody(poolSettings);
   bodyInterface->AddBody(poolBody->GetID(), EActivation::DontActivate);
 
   poolEntity.addComponent<JPH::BodyID>(poolBody->GetID());
@@ -837,7 +839,7 @@ void TestGame::SpawnPools(const std::string &poolName, const Vector3 &position,
            ",damage ", damagePerSecond);
 }
 
-void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig> &enemyConfigs) {
+void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig>& enemyConfigs) {
   // Initialize enemy system
   enemySystem = std::make_unique<EnemySystem>(scene, *bodyInterface, physics,
                                               navMesh.get());
@@ -851,11 +853,11 @@ void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig> &enemyConfigs) {
     playerHandles.push_back(theta->GetEntity().getHandle());
   }
 
-  for (const auto &config : enemyConfigs) {
+  for (const auto& config : enemyConfigs) {
     // Spawn enemy through the system
-    auto enemy =
-        enemySystem->SpawnEnemyOfType(config.enemyType, config.spawnPosition, config.patrolPointA,
-                                config.patrolPointB, playerHandles);
+    auto enemy = enemySystem->SpawnEnemyOfType(
+        config.enemyType, config.spawnPosition, config.patrolPointA,
+        config.patrolPointB, playerHandles);
 
     // Add mesh
     enemy.addComponent<Rendering::Mesh>(capsuleMesh);
@@ -876,7 +878,7 @@ void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig> &enemyConfigs) {
         EAllowedDOFs::TranslationX | EAllowedDOFs::TranslationY |
         EAllowedDOFs::TranslationZ | EAllowedDOFs::RotationY;
 
-    Body *enemyBody = bodyInterface->CreateBody(enemySettings);
+    Body* enemyBody = bodyInterface->CreateBody(enemySettings);
     bodyInterface->AddBody(enemyBody->GetID(), EActivation::Activate);
     enemy.addComponent<JPH::BodyID>(enemyBody->GetID());
 
@@ -885,15 +887,15 @@ void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig> &enemyConfigs) {
   }
 }
 
-void TestGame::SpawnCube(const std::string &name, const Vector3 &position,
-                         const Vector3 &scale, const Vector3 &rotation,
-                         const Vector4 &color, bool isStatic) {
+void TestGame::SpawnCube(const std::string& name, const Vector3& position,
+                         const Vector3& scale, const Vector3& rotation,
+                         const Vector4& color, bool isStatic) {
   auto e = scene.createEntity(name);
 
   Quaternion nclQuat =
       Quaternion::EulerAnglesToQuaternion(rotation.x, rotation.y, rotation.z);
 
-  auto &t = e.addComponent<components::Transform>();
+  auto& t = e.addComponent<components::Transform>();
   t.getLocalMut().SetPosition(position).SetScale(scale).SetOrientation(nclQuat);
 
   e.addComponent<Rendering::Mesh>(cubeMesh);
@@ -923,13 +925,12 @@ void TestGame::SpawnCube(const std::string &name, const Vector3 &position,
     cubeSettings.mAllowSleeping = false;
   }
 
-  Body *body = bodyInterface->CreateBody(cubeSettings);
+  Body* body = bodyInterface->CreateBody(cubeSettings);
   if (isStatic) {
     bodyInterface->AddBody(body->GetID(), EActivation::DontActivate);
   } else {
     bodyInterface->AddBody(body->GetID(), EActivation::Activate);
     bodyInterface->ActivateBody(body->GetID());
-
   }
   e.addComponent<JPH::BodyID>(body->GetID());
 
@@ -947,7 +948,7 @@ void TestGame::SpawnRandomObjects() {
   std::vector<PlacedAABB> placed;
 
   auto overlaps = [&](float x, float z, float hx, float hz) {
-    for (auto &p : placed) {
+    for (auto& p : placed) {
       if (fabsf(x - p.x) < (hx + p.hx) && fabsf(z - p.z) < (hz + p.hz))
         return true;
     }
@@ -982,7 +983,7 @@ void TestGame::SpawnRandomObjects() {
     placed.push_back({x, z, halfExt, halfExt});
 
     auto e = scene.createEntity("Cube_" + std::to_string(i));
-    auto &t = e.addComponent<components::Transform>();
+    auto& t = e.addComponent<components::Transform>();
     t.getLocalMut().SetPosition({x, groundY, z}).SetScale({size, size, size});
     e.addComponent<Rendering::Mesh>(cubeMesh);
     e.addComponent<components::Color>(NCL::Maths::Vector4{
@@ -1011,7 +1012,7 @@ void TestGame::SpawnRandomObjects() {
     cubeSettings.mRestitution = settings::Physics::Restitution;
     cubeSettings.mLinearDamping = settings::Physics::LinearDamping;
 
-    Body *cube = bodyInterface->CreateBody(cubeSettings);
+    Body* cube = bodyInterface->CreateBody(cubeSettings);
 
     bodyInterface->AddBody(cube->GetID(), EActivation::Activate);
 
@@ -1040,7 +1041,7 @@ void TestGame::SpawnRandomObjects() {
     placed.push_back({x, z, radius, radius});
 
     auto e = scene.createEntity("Sphere_" + std::to_string(i));
-    auto &t = e.addComponent<components::Transform>();
+    auto& t = e.addComponent<components::Transform>();
     t.getLocalMut()
         .SetPosition({x, groundY, z})
         .SetScale({radius, radius, radius});
@@ -1063,7 +1064,7 @@ void TestGame::SpawnRandomObjects() {
     sphereSettings.mFriction = settings::Physics::ObjectFriction;
     sphereSettings.mLinearDamping = settings::Physics::LinearDamping;
 
-    Body *sphere = bodyInterface->CreateBody(sphereSettings);
+    Body* sphere = bodyInterface->CreateBody(sphereSettings);
 
     bodyInterface->AddBody(sphere->GetID(), EActivation::Activate);
 
@@ -1081,7 +1082,7 @@ void TestGame::UpdateParticles(float dt) {
            .hasAllComponents<components::ParticleEmitter>())
     return;
 
-  auto &emitter =
+  auto& emitter =
       activeCharacter->GetEntity().getComponents<components::ParticleEmitter>();
   auto playerPos = activeCharacter->GetEntity()
                        .getComponents<components::Transform>()
@@ -1111,7 +1112,7 @@ void TestGame::UpdateParticles(float dt) {
       spawnPos.z += RandF(-settings::Particle::SpawnOffsetXZ,
                           settings::Particle::SpawnOffsetXZ);
 
-      auto &particleTransform = particle.addComponent<components::Transform>();
+      auto& particleTransform = particle.addComponent<components::Transform>();
       particleTransform.getLocalMut().SetPosition(spawnPos).SetScale(
           {emitter.particleSize, emitter.particleSize, emitter.particleSize});
 
@@ -1134,7 +1135,7 @@ void TestGame::UpdateParticles(float dt) {
       particleSettings.mMassPropertiesOverride.mMass = 0.01f;
       particleSettings.mGravityFactor = settings::Particle::GravityScale;
 
-      JPH::Body *particleBody = bodyInterface->CreateBody(particleSettings);
+      JPH::Body* particleBody = bodyInterface->CreateBody(particleSettings);
       bodyInterface->AddBody(particleBody->GetID(), EActivation::Activate);
 
       Vector3 pVel{
@@ -1164,9 +1165,9 @@ void TestGame::UpdateParticles(float dt) {
   }
 
   // Update existing particles
-  auto &ecs = scene.getEcs();
+  auto& ecs = scene.getEcs();
   for (int i = static_cast<int>(particles.size()) - 1; i >= 0; --i) {
-    auto &p = particles[i];
+    auto& p = particles[i];
     p.lifetime += dt;
 
     if (p.lifetime >= p.maxLifetime || !ecs.valid(p.handle)) {
@@ -1177,7 +1178,7 @@ void TestGame::UpdateParticles(float dt) {
       continue;
     }
 
-    auto &t = ecs.get<components::Transform>(p.handle);
+    auto& t = ecs.get<components::Transform>(p.handle);
     auto pos = t.getLocal().GetPosition();
 
     float lifeRatio = p.lifetime / p.maxLifetime;
@@ -1186,7 +1187,7 @@ void TestGame::UpdateParticles(float dt) {
     t.getLocalMut().SetPosition(pos).SetScale({scale, scale, scale});
 
     if (ecs.all_of<components::Color>(p.handle)) {
-      auto &col = ecs.get<components::Color>(p.handle);
+      auto& col = ecs.get<components::Color>(p.handle);
       col.color.w = (1.0f - lifeRatio);
     }
   }
@@ -1207,7 +1208,7 @@ void TestGame::UpdateCamera(float dt) {
                     settings::World::CameraOffsetZ};
   Vector3 targetCamPos = playerPos + camOffset;
 
-  auto &camTransform = cameraEntity.getComponents<components::Transform>();
+  auto& camTransform = cameraEntity.getComponents<components::Transform>();
   auto currentPos = camTransform.getLocal().GetPosition();
 
   float smoothSpeed = settings::World::CameraSmoothSpeed * dt;
@@ -1226,8 +1227,8 @@ void TestGame::DrawNavigationMesh() {
   if (!navMesh || !SHOW_NAV_MESH_DEBUG)
     return;
 
-  const auto &triangles = navMesh->GetAllTris();
-  const auto &vertices = navMesh->GetAllVerts();
+  const auto& triangles = navMesh->GetAllTris();
+  const auto& vertices = navMesh->GetAllVerts();
 
   float yOffset = 0.15f;
 
@@ -1236,7 +1237,7 @@ void TestGame::DrawNavigationMesh() {
   bool drawNeighbors = false; // Neighbor connections (can be cluttered)
   bool drawVertices = true;   // Vertex markers (can be cluttered)
 
-  for (const auto &tri : triangles) {
+  for (const auto& tri : triangles) {
     Vector3 v0 = vertices[tri.indices[0]];
     Vector3 v1 = vertices[tri.indices[1]];
     Vector3 v2 = vertices[tri.indices[2]];
@@ -1277,7 +1278,7 @@ void TestGame::DrawNavigationMesh() {
   }
 
   if (drawVertices) {
-    for (const auto &vert : vertices) {
+    for (const auto& vert : vertices) {
       Vector3 v = vert;
       v.y += yOffset;
 
@@ -1325,7 +1326,7 @@ void TestGame::UpdateGame(float dt) {
   }
 
 #ifndef NDEBUG // If we're in debug mode, we can just press 0 to switch
-  if (const Keyboard *kb = Window::GetKeyboard();
+  if (const Keyboard* kb = Window::GetKeyboard();
       kb && kb->KeyPressed(KeyCodes::NUM0) && mode != NetworkRole::Client) {
     NCL_DEBUG("TestGame: Pressed 0, advancing to next level early.");
     GameState next = GameState::MainMenu;
@@ -1485,7 +1486,7 @@ void TestGame::UpdateGame(float dt) {
   }
 
   // HUD
-  const char *inputStr =
+  const char* inputStr =
       (activeInput == InputDevice::Gamepad) ? "Gamepad" : "Keyboard";
   Debug::Print(std::string("Input: ") + inputStr, Vector2(5, 5), Debug::WHITE);
   Debug::Print("WASD: Move | Space: Jump | Gamepad: LStick+A", Vector2(5, 10),
@@ -1496,10 +1497,14 @@ void TestGame::UpdateGame(float dt) {
                    .getComponents<components::Transform>()
                    .getLocal()
                    .GetPosition();
-    char buf[128];
-    snprintf(buf, sizeof(buf), "Player: %.1f, %.1f, %.1f", pos.x, pos.y, pos.z);
-    Debug::Print(buf, Vector2(5, 15), Debug::YELLOW);
   }
+
+  float zH = (zeta) ? zeta->GetHealth() : 0.0f;
+  float zMax = (zeta) ? zeta->GetMaxHealth() : 100.0f;
+  float tH = (theta) ? theta->GetHealth() : 0.0f;
+  float tMax = (theta) ? theta->GetMaxHealth() : 100.0f;
+
+  ScoreHUD::SetPlayerHealths(zH, zMax, tH, tMax);
 
   if (!paused) {
     ScoreHUD::Update(dt);
@@ -1508,7 +1513,7 @@ void TestGame::UpdateGame(float dt) {
 }
 // == Spawn Wall ===============================================================
 
-void TestGame::SpawnWall(const Vector3 &startPos, const Vector3 &endPos,
+void TestGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
                          float height, float thickness) {
   Vector3 wallDir = endPos - startPos;
   float wallLength = Maths::Vector::Length(wallDir);
@@ -1536,7 +1541,7 @@ void TestGame::SpawnWall(const Vector3 &startPos, const Vector3 &endPos,
   }
 
   auto e = scene.createEntity("Wall");
-  auto &t = e.addComponent<components::Transform>();
+  auto& t = e.addComponent<components::Transform>();
   t.getLocalMut()
       .SetPosition(wallCenter)
       .SetOrientation(orientation)
@@ -1555,7 +1560,7 @@ void TestGame::SpawnWall(const Vector3 &startPos, const Vector3 &endPos,
       wallShapeResult.Get(), RVec3(wallCenter.x, wallCenter.y, wallCenter.z),
       jphRot, EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
-  Body *wall = bodyInterface->CreateBody(wallSettings);
+  Body* wall = bodyInterface->CreateBody(wallSettings);
 
   bodyInterface->AddBody(wall->GetID(), EActivation::DontActivate);
 
@@ -1575,14 +1580,14 @@ void TestGame::InitLevel_1() {
 
   // Camera
   cameraEntity = scene.createEntity("Camera");
-  auto &camTransform = cameraEntity.addComponent<components::Transform>();
+  auto& camTransform = cameraEntity.addComponent<components::Transform>();
   camTransform.getLocalMut()
       .SetPosition({settings::World::CameraStartX,
                     settings::World::CameraStartY,
                     settings::World::CameraStartZ})
       .SetOrientation(Quaternion::AxisAngleToQuaterion(
           Vector3(1, 0, 0), settings::World::CameraStartPitch));
-  auto &camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
       components::PerspectiveCamera::Params{
           .fov = settings::World::CameraFov,
           .aspect = Window::GetWindow()->GetScreenAspect(),
@@ -1600,7 +1605,7 @@ void TestGame::InitLevel_1() {
 
   // White ground plane
   auto floorEntity = scene.createEntity("Floor");
-  auto &floorTransform = floorEntity.addComponent<components::Transform>();
+  auto& floorTransform = floorEntity.addComponent<components::Transform>();
   floorTransform.getLocalMut()
       .SetPosition({0, settings::World::FloorPosY, 0})
       .SetScale({settings::World::FloorScaleX, settings::World::FloorScaleY,
@@ -1620,7 +1625,7 @@ void TestGame::InitLevel_1() {
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
       EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
-  Body *floor = bodyInterface->CreateBody(floorSettings);
+  Body* floor = bodyInterface->CreateBody(floorSettings);
 
   bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
 
@@ -1654,12 +1659,12 @@ void TestGame::InitLevel_1() {
                                            Vector2{-12.5f, -10.0f});
     zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
-   
+
     theta = std::make_unique<ThetaCharacter>(
         scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
     theta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
-    
+
     if (characterChoice == CharacterChoice::Theta) {
       activeCharacter = theta.get();
     } else {
@@ -1671,77 +1676,75 @@ void TestGame::InitLevel_1() {
     activeCharacter = theta.get();
   }
 
-  if (mode != NetworkRole::Client) {//TODO 
-      // ZETA Exit Door
-      SpawnDoors("ZETADoor", { 20, 0, 20 }, { 1, 2, 0.1f },
-          { 0, 0, 0 },   // position, scale, rotation
-          true, false, // isExit, isRepeatable
-          0, { 101 }, 1, // playerID, powerIDs, signalNums
-          NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
-      // THETA Exit Door
-      SpawnDoors("THETADoor", { -20, 0, 20 }, { 2, 4, 0.1f },
-          { 0, 0, 0 },   // position, scale, rotation
-          true, false, // isExit, isRepeatable
-          1, { 102 }, 1, // playerID, powerIDs, signalNums
-          NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
-      // Mid Door
-      SpawnDoors("MIDDoor", { 0, 0, 0 }, { 1, 2, 0.1f },
-          { 0, 90, 0 },        // position, scale, rotation
-          false, false,     // isExit, isRepeatable
-          1, { 101, 102 }, 2, // playerID, powerID, signalNums
-          NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
-      // Test Pressure Plate
-      SpawnPressurePlates("TestPressurePlate", { 5, 0.1f, -10 }, { 3, 0.2f, 3 },
-          { 0, 0, 0 }, // position, scale, rotation
-          1.0f, false,
-          101, // weightThreshold, isRepeatable, outputSignalID
-          NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
-      // Test Generator
-      SpawnGenerators("Generator", { -20, 0.5f, 10 }, { 2.0f, 2.0f, 2.0f },
-          { 0, 0, 0 }, // position, scale, rotation
-          102,       // outputID
-          NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f)); // color
-      // Build signal maps for puzzle elements
-      // Load navigation mesh
-      navMesh = std::make_unique<NavigationMesh>("NavMesh1", Vector3(-48.0f, -1.36f, 30.0f));
-      navMesh->PrintDebugInfo();
+  if (mode != NetworkRole::Client) { // TODO
+    // ZETA Exit Door
+    SpawnDoors("ZETADoor", {20, 0, 20}, {1, 2, 0.1f},
+               {0, 0, 0},   // position, scale, rotation
+               true, false, // isExit, isRepeatable
+               0, {101}, 1, // playerID, powerIDs, signalNums
+               NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
+    // THETA Exit Door
+    SpawnDoors("THETADoor", {-20, 0, 20}, {2, 4, 0.1f},
+               {0, 0, 0},   // position, scale, rotation
+               true, false, // isExit, isRepeatable
+               1, {102}, 1, // playerID, powerIDs, signalNums
+               NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
+    // Mid Door
+    SpawnDoors("MIDDoor", {0, 0, 0}, {1, 2, 0.1f},
+               {0, 90, 0},       // position, scale, rotation
+               false, false,     // isExit, isRepeatable
+               1, {101, 102}, 2, // playerID, powerID, signalNums
+               NCL::Maths::Vector4(0.1f, 0.8f, 0.1f, 1.0f)); // color
+    // Test Pressure Plate
+    SpawnPressurePlates("TestPressurePlate", {5, 0.1f, -10}, {3, 0.2f, 3},
+                        {0, 0, 0}, // position, scale, rotation
+                        1.0f, false,
+                        101, // weightThreshold, isRepeatable, outputSignalID
+                        NCL::Maths::Vector4(0.1f, 0.1f, 0.8f, 1.0f)); // color
+    // Test Generator
+    SpawnGenerators("Generator", {-20, 0.5f, 10}, {2.0f, 2.0f, 2.0f},
+                    {0, 0, 0}, // position, scale, rotation
+                    102,       // outputID
+                    NCL::Maths::Vector4(0.8f, 0.8f, 0.1f, 1.0f)); // color
+    // Build signal maps for puzzle elements
+    // Load navigation mesh
+    navMesh = std::make_unique<NavigationMesh>("NavMesh1",
+                                               Vector3(-48.0f, -1.36f, 30.0f));
+    navMesh->PrintDebugInfo();
 
-  //SpawnRandomObjects();
-  // Configure enemy spawns for Level 1
-  std::vector<EnemySpawnConfig> level1Enemies
-  {
-    {
-      {-10.0f, 1.0f, 10.0f},   // spawnPosition
-      {-15.0f, 1.0f, -15.0f},  // patrolPointA
-      {-5.0f, 1.0f, -5.0f},    // patrolPointB
-	  {EnemyType::Water}       // EnemyType
-    },
-    {
-      {10.0f, 1.0f, 10.0f},    // spawnPosition
-      {5.0f, 1.0f, 5.0f},      // patrolPointA
-      {15.0f, 1.0f, 15.0f},    // patrolPointB
-      {EnemyType::Rock}       // EnemyType
-    }
-  };
-  SpawnEnemies(level1Enemies);
+    // SpawnRandomObjects();
+    //  Configure enemy spawns for Level 1
+    std::vector<EnemySpawnConfig> level1Enemies{
+        {
+            {-10.0f, 1.0f, 10.0f},  // spawnPosition
+            {-15.0f, 1.0f, -15.0f}, // patrolPointA
+            {-5.0f, 1.0f, -5.0f},   // patrolPointB
+            {EnemyType::Water}      // EnemyType
+        },
+        {
+            {10.0f, 1.0f, 10.0f}, // spawnPosition
+            {5.0f, 1.0f, 5.0f},   // patrolPointA
+            {15.0f, 1.0f, 15.0f}, // patrolPointB
+            {EnemyType::Rock}     // EnemyType
+        }};
+    SpawnEnemies(level1Enemies);
 
-  if (zeta && enemySystem) {
+    if (zeta && enemySystem) {
       zeta->SetEnemySystem(enemySystem.get());
-  }
-  if (zeta && theta && enemySystem) {
+    }
+    if (zeta && theta && enemySystem) {
       enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
-  }
+    }
 
-      auto& ecs = scene.getEcs();
-      auto netView = ecs.view<components::NetworkObj>();
-      for (auto enttEntity : netView) {
-          auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
-          if (netObj.networkID == -1) {
-              netObj.networkID = nextNetworkID++;
-          }
+    auto& ecs = scene.getEcs();
+    auto netView = ecs.view<components::NetworkObj>();
+    for (auto enttEntity : netView) {
+      auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
+      if (netObj.networkID == -1) {
+        netObj.networkID = nextNetworkID++;
       }
     }
-  
+  }
 
   if (doorSystem) {
     doorSystem->BuildSignalMap();
@@ -1760,14 +1763,14 @@ void TestGame::InitLevel_2() {
 
   // Camera
   cameraEntity = scene.createEntity("Camera");
-  auto &camTransform = cameraEntity.addComponent<components::Transform>();
+  auto& camTransform = cameraEntity.addComponent<components::Transform>();
   camTransform.getLocalMut()
       .SetPosition({settings::World::CameraStartX,
                     settings::World::CameraStartY,
                     settings::World::CameraStartZ})
       .SetOrientation(Quaternion::AxisAngleToQuaterion(
           Vector3(1, 0, 0), settings::World::CameraStartPitch));
-  auto &camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
       components::PerspectiveCamera::Params{
           .fov = settings::World::CameraFov,
           .aspect = Window::GetWindow()->GetScreenAspect(),
@@ -1785,7 +1788,7 @@ void TestGame::InitLevel_2() {
 
   // White ground plane
   auto floorEntity = scene.createEntity("Floor");
-  auto &floorTransform = floorEntity.addComponent<components::Transform>();
+  auto& floorTransform = floorEntity.addComponent<components::Transform>();
   floorTransform.getLocalMut()
       .SetPosition({0, settings::World::FloorPosY, 0})
       .SetScale({settings::World::FloorScaleX, settings::World::FloorScaleY,
@@ -1805,7 +1808,7 @@ void TestGame::InitLevel_2() {
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
       EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
-  Body *floor = bodyInterface->CreateBody(floorSettings);
+  Body* floor = bodyInterface->CreateBody(floorSettings);
 
   bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
 
@@ -1912,38 +1915,35 @@ void TestGame::InitLevel_2() {
     // Configure enemy spawns for Level 2
     std::vector<EnemySpawnConfig> level2Enemies{
         {
-          {-15.0f, 1.0f, -15.0f},  // spawnPosition
-          {-20.0f, 1.0f, -20.0f},  // patrolPointA
-          {-10.0f, 1.0f, -10.0f},  // patrolPointB
-          {EnemyType::Water}       // EnemyType
+            {-15.0f, 1.0f, -15.0f}, // spawnPosition
+            {-20.0f, 1.0f, -20.0f}, // patrolPointA
+            {-10.0f, 1.0f, -10.0f}, // patrolPointB
+            {EnemyType::Water}      // EnemyType
         },
         {
 
-          {10.0f, 1.0f, 10.0f},    // spawnPosition
-          {5.0f, 1.0f, 5.0f},      // patrolPointA
-          {15.0f, 1.0f, 15.0f},    // patrolPointB
-          {EnemyType::Rock}       // EnemyType
-        }
-      };
-      SpawnEnemies(level2Enemies);
-      if (zeta && enemySystem) {
-          zeta->SetEnemySystem(enemySystem.get());
-      }
-      if (zeta && theta && enemySystem) {
-          enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
-      }
+            {10.0f, 1.0f, 10.0f}, // spawnPosition
+            {5.0f, 1.0f, 5.0f},   // patrolPointA
+            {15.0f, 1.0f, 15.0f}, // patrolPointB
+            {EnemyType::Rock}     // EnemyType
+        }};
+    SpawnEnemies(level2Enemies);
+    if (zeta && enemySystem) {
+      zeta->SetEnemySystem(enemySystem.get());
+    }
+    if (zeta && theta && enemySystem) {
+      enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+    }
 
-
-      auto& ecs = scene.getEcs();
-      auto netView = ecs.view<components::NetworkObj>();
-      for (auto enttEntity : netView) {
-          auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
-          if (netObj.networkID == -1) {
-              netObj.networkID = nextNetworkID++;
-          }
+    auto& ecs = scene.getEcs();
+    auto netView = ecs.view<components::NetworkObj>();
+    for (auto enttEntity : netView) {
+      auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
+      if (netObj.networkID == -1) {
+        netObj.networkID = nextNetworkID++;
       }
     }
-  
+  }
 
   if (doorSystem)
     doorSystem->BuildSignalMap();
@@ -1968,14 +1968,14 @@ void TestGame::InitLevel_3() {
 
   // Camera
   cameraEntity = scene.createEntity("Camera");
-  auto &camTransform = cameraEntity.addComponent<components::Transform>();
+  auto& camTransform = cameraEntity.addComponent<components::Transform>();
   camTransform.getLocalMut()
       .SetPosition({settings::World::CameraStartX,
                     settings::World::CameraStartY,
                     settings::World::CameraStartZ})
       .SetOrientation(Quaternion::AxisAngleToQuaterion(
           Vector3(1, 0, 0), settings::World::CameraStartPitch));
-  auto &camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
+  auto& camComp = cameraEntity.addComponent<components::PerspectiveCameraZO>(
       components::PerspectiveCamera::Params{
           .fov = settings::World::CameraFov,
           .aspect = Window::GetWindow()->GetScreenAspect(),
@@ -1993,7 +1993,7 @@ void TestGame::InitLevel_3() {
 
   // White ground plane
   auto floorEntity = scene.createEntity("Floor");
-  auto &floorTransform = floorEntity.addComponent<components::Transform>();
+  auto& floorTransform = floorEntity.addComponent<components::Transform>();
   floorTransform.getLocalMut()
       .SetPosition({0, settings::World::FloorPosY, 0})
       .SetScale({settings::World::FloorScaleX, settings::World::FloorScaleY,
@@ -2013,7 +2013,7 @@ void TestGame::InitLevel_3() {
       floorShape, RVec3(0, settings::World::FloorPosY, 0), Quat::sIdentity(),
       EMotionType::Static, NCL::Physics::Layers::NON_MOVING);
 
-  Body *floor = bodyInterface->CreateBody(floorSettings);
+  Body* floor = bodyInterface->CreateBody(floorSettings);
 
   bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
 
@@ -2040,15 +2040,17 @@ void TestGame::InitLevel_3() {
   // Player capsule
   // Spawn characters via OOP classes
 
-	if (mode != NetworkRole::Client) {
-		zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-			capsuleMesh, sphereMesh,
-			Vector2{ -12.5f, 10.0f });
-		zeta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
+  if (mode != NetworkRole::Client) {
+    zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
+                                           capsuleMesh, sphereMesh,
+                                           Vector2{-12.5f, 10.0f});
+    zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
+        nextNetworkID++;
 
-		theta = std::make_unique<ThetaCharacter>(scene, physics, *bodyInterface,
-			capsuleMesh, Vector2{ -12.5f, -5.0f });
-		theta->GetEntity().getComponents<components::NetworkObj>().networkID = nextNetworkID++;
+    theta = std::make_unique<ThetaCharacter>(
+        scene, physics, *bodyInterface, capsuleMesh, Vector2{-12.5f, -5.0f});
+    theta->GetEntity().getComponents<components::NetworkObj>().networkID =
+        nextNetworkID++;
 
     if (characterChoice == CharacterChoice::Theta) {
       activeCharacter = theta.get();
@@ -2112,37 +2114,35 @@ void TestGame::InitLevel_3() {
     // Configure enemy spawns for Level 3
     std::vector<EnemySpawnConfig> level3Enemies{
         {
-            
-          {-15.0f, 1.0f, 15.0f},   // spawnPosition
-          {-20.0f, 1.0f, 10.0f},   // patrolPointA
-          {-10.0f, 1.0f, 20.0f},   // patrolPointB
-          {EnemyType::Water}       // EnemyType
+
+            {-15.0f, 1.0f, 15.0f}, // spawnPosition
+            {-20.0f, 1.0f, 10.0f}, // patrolPointA
+            {-10.0f, 1.0f, 20.0f}, // patrolPointB
+            {EnemyType::Water}     // EnemyType
         },
         {
-          {15.0f, 1.0f, -15.0f},  // spawnPosition
-          {20.0f, 1.0f, -20.0f},  // patrolPointA
-          {10.0f, 1.0f, -10.0f},  // patrolPointB
-          {EnemyType::Rock}       // EnemyType
-        }
-      };
-      SpawnEnemies(level3Enemies);
-      if (zeta && enemySystem) {
-          zeta->SetEnemySystem(enemySystem.get());
-      }
-      if (zeta && theta && enemySystem) {
-          enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
-      }
+            {15.0f, 1.0f, -15.0f}, // spawnPosition
+            {20.0f, 1.0f, -20.0f}, // patrolPointA
+            {10.0f, 1.0f, -10.0f}, // patrolPointB
+            {EnemyType::Rock}      // EnemyType
+        }};
+    SpawnEnemies(level3Enemies);
+    if (zeta && enemySystem) {
+      zeta->SetEnemySystem(enemySystem.get());
+    }
+    if (zeta && theta && enemySystem) {
+      enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+    }
 
-    auto &ecs = scene.getEcs();
+    auto& ecs = scene.getEcs();
     auto netView = ecs.view<components::NetworkObj>();
     for (auto enttEntity : netView) {
-      auto &netObj = ecs.get<components::NetworkObj>(enttEntity);
+      auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
       if (netObj.networkID == -1) {
         netObj.networkID = nextNetworkID++;
       }
     }
   }
-
 
   if (doorSystem)
     doorSystem->BuildSignalMap();
@@ -2159,7 +2159,7 @@ InputTracker TestGame::GatherInputs() {
 
   inputs.player1 = (activeCharacter == zeta.get());
 
-  const Keyboard *kb = Window::GetKeyboard();
+  const Keyboard* kb = Window::GetKeyboard();
   if (!kb)
     return inputs;
 
