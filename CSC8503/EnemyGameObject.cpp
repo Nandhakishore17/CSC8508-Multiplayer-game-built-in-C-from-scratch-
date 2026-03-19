@@ -8,6 +8,8 @@
 #include "components/transform.hpp"
 #include "Debug.h"
 #include "ZetaComponents.h"
+#include "ThetaCharacter.h"
+#include "ZetaCharacter.h"
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/Body.h>
@@ -672,11 +674,6 @@ void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   if (!ecs.all_of<JPH::BodyID>(enemyHandle))
     return;
 
-  // Stop moving
-  auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
-  JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
-  JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
-  bodyInterface.SetLinearVelocity(bodyID, newVel);
 
   // Clear path when attacking
   ai.currentPath.clear();
@@ -948,31 +945,111 @@ NCL::CSC8503::EnemySystem::RaycastFind(
 }
 
 void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
-    EnemyAttack& attack, float dt) {
-    auto& ecs = scene.getEcs();
+                                  EnemyAttack& attack, float dt) {
+  auto& ecs = scene.getEcs();
 
-    // Rock enemy does slow atacks
-    if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
-        float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
-        if (distToPlayer < ai.attackRange * 1.2f) {
-            // Rock enemy deals high damage with Rock element
-            ECS_INFO("Rock Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
+  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.currentTargetPlayer)) {
+    return;
+  }
 
-            // Damage the target player
-            if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
-                if (zetaCharacter) {
-                    zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+  if (!ecs.all_of<JPH::BodyID, components::Transform>(enemyHandle)) {
+    return;
+  }
+
+  // Update dash duration
+  attack.UpdateDash(dt);
+
+  // If already dashing, apply dash velocity
+  if (attack.isDashing) {
+    auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
+    JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
+    JPH::Vec3 dashVel =
+        JPH::Vec3(attack.dashDirection.x * attack.dashSpeed, currentVel.GetY(),
+                  attack.dashDirection.z * attack.dashSpeed);
+    bodyInterface.SetLinearVelocity(bodyID, dashVel);
+
+    // Check for collision with player during dash
+    auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+    auto& playerTransform =
+        ecs.get<components::Transform>(ai.currentTargetPlayer);
+
+    Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+    Vector3 playerPos = playerTransform.getLocal().GetPosition();
+    float distToPlayer = NCL::Maths::Vector::Length(playerPos - enemyPos);
+
+    // If dash hits player, damage them
+    if (distToPlayer < 2.0f) { // Hit radius during dash
+        ECS_INFO("Rock Enemy DASHES into player! Dealing {} damage",
+                 attack.attackDamage);
+
+         // Check if hit Theta, only dies if theta has lockdown mode on
+        bool shouldDie = false;
+        if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
+            if (thetaCharacter) {
+                thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+
+                // Check if Theta is locked down
+                ThetaCharacter* theta = dynamic_cast<ThetaCharacter*>(thetaCharacter);
+                if (theta && theta->IsLockedDown()) {
+                  shouldDie = true;
+                  ECS_INFO("Rock Enemy hit LOCKED DOWN THETA! Enemy dies!");
+                } else {
+                  ECS_INFO("Rock Enemy hit THETA! Theta is not locked down, "
+                           "enemy survives!");
                 }
             }
-            else if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
-                if (thetaCharacter) {
-                    thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
-                }
+        } else if (ai.currentTargetPlayer ==
+                   zetaCharacter->GetEntity().getHandle()) {
+            // Hit Zeta, enemy survives 
+            if (zetaCharacter) {
+                zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
             }
-
-            attack.ResetAttack();
+            ECS_INFO("Rock Enemy hit ZETA! Enemy survives the dash!");
         }
+
+        // End dash after hitting
+        attack.isDashing = false;
+
+        // If hit Theta, kill the enemy
+        if (shouldDie) {
+            // Mark enemy as dead
+            if (ecs.all_of<EnemyHealth>(enemyHandle)) {
+                auto& health = ecs.get<EnemyHealth>(enemyHandle);
+                health.isAlive = false;
+                health.currentHealth = 0.0f;
+                ECS_INFO("Rock Enemy defeated by collision with locked down THETA!");
+             }
+         } else {
+              // If hit Zeta or unlocked theta, just reset attack cooldown
+              attack.ResetAttack();
+         }
+      }
+      return;
     }
+
+  // Start dash attack if ready
+  if (attack.canAttack) {
+    float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
+    if (distToPlayer <
+        ai.attackRange * 1.5f) { // Trigger dash within attack range
+      auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+      auto& playerTransform =
+          ecs.get<components::Transform>(ai.currentTargetPlayer);
+
+      Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+      Vector3 playerPos = playerTransform.getLocal().GetPosition();
+      Vector3 dirToPlayer = playerPos - enemyPos;
+
+      // Normalize direction
+      float distLen = NCL::Maths::Vector::Length(dirToPlayer);
+      if (distLen > 0.1f) {
+        dirToPlayer = NCL::Maths::Vector::Normalise(dirToPlayer);
+      }
+
+      ECS_INFO("Rock Enemy initiates DASH attack towards player");
+      attack.StartDash(dirToPlayer);
+    }
+  }
 }
 
 void EnemySystem::WaterEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
