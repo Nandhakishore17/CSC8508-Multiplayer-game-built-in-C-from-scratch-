@@ -170,7 +170,7 @@ void MainMenu::Update(float dt) {
   cursorY += buttonSize.y + spacing;
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
-  if (CenteredButton("Test Game", buttonSize, centerX)) {
+  if (CenteredButton("Sandbox Mode", buttonSize, centerX)) {
     currentState = GameState::TestLevelSelect;
   }
   PopButtonStyle();

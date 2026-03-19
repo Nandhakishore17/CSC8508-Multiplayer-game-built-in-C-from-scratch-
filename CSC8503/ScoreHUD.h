@@ -59,6 +59,9 @@ public:
                             const std::string& characterName,
                             int initialScore = 3000);
 
+  /// Set the current health values for Zeta and Theta (call each frame).
+  static void SetPlayerHealths(float zetaHealth, float zetaMax, float thetaHealth, float thetaMax);
+
 private:
   struct LevelRecord {
     std::string name;
@@ -74,6 +77,12 @@ private:
   static std::string             characterName;
   static int                     initialScore;
   static std::vector<LevelRecord> history;
+
+  // Health display (for multiplayer / both characters)
+  static float zetaHealth;
+  static float zetaMaxHealth;
+  static float thetaHealth;
+  static float thetaMaxHealth;
 };
 
 } // namespace NCL::CSC8503
