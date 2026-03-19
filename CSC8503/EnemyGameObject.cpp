@@ -1051,7 +1051,7 @@ void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
           thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
 
           // Check if Theta is locked down
-          ThetaCharacter* theta = dynamic_cast<ThetaCharacter*>(thetaCharacter);
+          ThetaCharacter* theta = static_cast<ThetaCharacter*>(thetaCharacter);
           if (theta && theta->IsLockedDown()) {
             shouldDie = true;
             ECS_INFO("Rock Enemy hit LOCKED DOWN THETA! Enemy dies!");
