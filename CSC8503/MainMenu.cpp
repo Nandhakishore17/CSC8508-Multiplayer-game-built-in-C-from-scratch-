@@ -20,6 +20,8 @@
 #endif
 
 #ifdef _PS5
+#include <scebase.h>
+#include <user_service.h>
 #include <pad.h>
 #include "../PS5Core/PS5Window.h"
 #endif
@@ -743,19 +745,38 @@ void MainMenu::UpdateTypeName(float dt) {
     return;
 
   #ifdef _PS5
-  static const char kChars[] =
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  static bool seeded = false;
-  if (!seeded) {
-    std::srand((unsigned)std::time(nullptr));
-    seeded = true;
+  static bool nameFetched = false;
+  if (!nameFetched) {
+    nameFetched = true;
+
+    SceUserServiceUserId userId = SCE_USER_SERVICE_USER_ID_INVALID;
+    SceUserServiceInitializeParams params{};
+    params.priority = SCE_KERNEL_PRIO_FIFO_DEFAULT;
+    sceUserServiceInitialize(&params);
+    sceUserServiceGetInitialUser(&userId);
+
+    if (userId != SCE_USER_SERVICE_USER_ID_INVALID) {
+      SceUserServiceLoginUserIdList loggedInUsers{};
+      char accountName[SCE_USER_SERVICE_MAX_USER_NAME_LENGTH + 1]{};
+      if (sceUserServiceGetUserName(userId, accountName, sizeof(accountName)) ==
+          SCE_OK) {
+        playerName = accountName;
+      }
+    }
+    if (playerName.empty()) {
+      static const char kChars[] =
+          "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      static bool seeded = false;
+      if (!seeded) {
+        std::srand((unsigned)std::time(nullptr));
+        seeded = true;
+      }
+      std::string randomName = "Player_";
+      for (int i = 0; i < 5; ++i)
+        randomName += kChars[std::rand() % (sizeof(kChars) - 1)];
+      playerName = randomName;
+    }
   }
-
-  std::string randomName = "Player_";
-  for (int i = 0; i < 5; ++i)
-    randomName += kChars[std::rand() % (sizeof(kChars) - 1)];
-
-  playerName = randomName;
 
   if (gameMode == GameMode::Multiplayer) {
     characterChoice = (networkRole == NetworkRole::Host)
