@@ -1707,7 +1707,7 @@ void TestGame::InitLevel_1() {
   if (doorSystem) {
     doorSystem->BuildSignalMap();
   }
-};
+}
 
 void TestGame::InitLevel_2() {
   navMesh.reset();
