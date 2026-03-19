@@ -25,6 +25,7 @@ struct MaterialData {
 
 RegularBuffer<sce::Agc::Core::Texture> textures : register(t0);
 RegularBuffer<MaterialData> materials : register(t1);
+SamplerState samplerState : register(s0);
 
 struct DeferredOut {
 	float4 albedo;
@@ -50,12 +51,28 @@ DeferredOut main(VS_OUTPUT input) :  S_TARGET_OUTPUT
 	MaterialData mat = materials[input.materialIndex];
 
 	float4 albedoSample = float4(1.f);
-	float3 normalSample = float3(0.f, 0.f, 1.f);
+	float3 normalSample = float3(0.5f, 0.5f, 1.f);
 	float occlusionSample = 1.f;
 	float3 emissiveSample = float3(0.f, 0.f, 0.f);
 	float2 materialSample = float2(1.f, 1.f);
 
-	// TODO: Texture
+
+	if (mat.albedo != ~0u) {
+		Texture2D<float4> tex = Texture2D<float4>(textures[NonUniformResourceIndex(mat.albedo)]);
+		albedoSample = tex.Sample(samplerState, input.uv);
+	}
+	if (mat.bump != ~0u) {
+		Texture2D<float4> tex = Texture2D<float4>(textures[NonUniformResourceIndex(mat.bump)]);
+		normalSample = tex.Sample(samplerState, input.uv).rgb;
+	}
+	if (mat.emission != 0u) {
+		Texture2D<float4> tex = Texture2D<float4>(textures[NonUniformResourceIndex(mat.emission)]);
+		emissiveSample = tex.Sample(samplerState, input.uv).rgb;
+	}
+	if (mat.metallic != ~0u) {
+		Texture2D<float4> tex = Texture2D<float4>(textures[NonUniformResourceIndex(mat.metallic)]);
+		materialSample = tex.Sample(samplerState, input.uv).bg;
+	}
 
 	output.albedo *= albedoSample * mat.albedoColour;
 
