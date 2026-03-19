@@ -57,6 +57,13 @@ namespace NCL::CSC8503 {
       float attackTimer = 0.0f;
       bool canAttack = true;
 
+      // Dash attack properties
+      bool isDashing = false;
+      float dashSpeed = 20.0f;
+      float dashDuration = 0.5f;
+      float dashTimer = 0.0f;
+      Vector3 dashDirection;
+
       void ResetAttack() {
           attackTimer = attackCooldown;
           canAttack = false;
@@ -69,6 +76,21 @@ namespace NCL::CSC8503 {
                   canAttack = true;
               }
           }
+      }
+      
+      void StartDash(const Vector3& direction) {
+        isDashing = true;
+        dashTimer = dashDuration;
+        dashDirection = direction;
+      }
+
+      void UpdateDash(float dt) {
+        if (isDashing) {
+          dashTimer -= dt;
+          if (dashTimer <= 0.0f) {
+            isDashing = false;
+          }
+        }
       }
   };
 

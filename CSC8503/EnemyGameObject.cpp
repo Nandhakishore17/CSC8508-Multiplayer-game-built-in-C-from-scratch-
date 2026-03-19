@@ -948,31 +948,85 @@ NCL::CSC8503::EnemySystem::RaycastFind(
 }
 
 void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
-    EnemyAttack& attack, float dt) {
-    auto& ecs = scene.getEcs();
+                                  EnemyAttack& attack, float dt) {
+  auto& ecs = scene.getEcs();
 
-    // Rock enemy does slow atacks
-    if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
-        float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
-        if (distToPlayer < ai.attackRange * 1.2f) {
-            // Rock enemy deals high damage with Rock element
-            ECS_INFO("Rock Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
+  if (!ecs.valid(enemyHandle) || !ecs.valid(ai.currentTargetPlayer)) {
+    return;
+  }
 
-            // Damage the target player
-            if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
-                if (zetaCharacter) {
-                    zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
-                }
-            }
-            else if (ai.currentTargetPlayer == thetaCharacter->GetEntity().getHandle()) {
-                if (thetaCharacter) {
-                    thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
-                }
-            }
+  if (!ecs.all_of<JPH::BodyID, components::Transform>(enemyHandle)) {
+    return;
+  }
 
-            attack.ResetAttack();
+  // Update dash duration
+  attack.UpdateDash(dt);
+
+  // If already dashing, apply dash velocity
+  if (attack.isDashing) {
+    auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
+    JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
+    JPH::Vec3 dashVel =
+        JPH::Vec3(attack.dashDirection.x * attack.dashSpeed, currentVel.GetY(),
+                  attack.dashDirection.z * attack.dashSpeed);
+    bodyInterface.SetLinearVelocity(bodyID, dashVel);
+
+    // Check for collision with player during dash
+    auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+    auto& playerTransform =
+        ecs.get<components::Transform>(ai.currentTargetPlayer);
+
+    Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+    Vector3 playerPos = playerTransform.getLocal().GetPosition();
+    float distToPlayer = NCL::Maths::Vector::Length(playerPos - enemyPos);
+
+    // If dash hits player, damage them
+    if (distToPlayer < 2.0f) { // Hit radius during dash
+      ECS_INFO("Rock Enemy DASHES into player! Dealing {} damage",
+               attack.attackDamage);
+
+      // Damage the target player
+      if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
+        if (zetaCharacter) {
+          zetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
         }
+      } else if (ai.currentTargetPlayer ==
+                 thetaCharacter->GetEntity().getHandle()) {
+        if (thetaCharacter) {
+          thetaCharacter->TakeDamage(attack.attackDamage, ElementType::Rock);
+        }
+      }
+
+      // End dash after hitting
+      attack.isDashing = false;
+      attack.ResetAttack();
     }
+    return;
+  }
+
+  // Start dash attack if ready
+  if (attack.canAttack) {
+    float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
+    if (distToPlayer <
+        ai.attackRange * 1.5f) { // Trigger dash within attack range
+      auto& enemyTransform = ecs.get<components::Transform>(enemyHandle);
+      auto& playerTransform =
+          ecs.get<components::Transform>(ai.currentTargetPlayer);
+
+      Vector3 enemyPos = enemyTransform.getLocal().GetPosition();
+      Vector3 playerPos = playerTransform.getLocal().GetPosition();
+      Vector3 dirToPlayer = playerPos - enemyPos;
+
+      // Normalize direction
+      float distLen = NCL::Maths::Vector::Length(dirToPlayer);
+      if (distLen > 0.1f) {
+        dirToPlayer = NCL::Maths::Vector::Normalise(dirToPlayer);
+      }
+
+      ECS_INFO("Rock Enemy initiates DASH attack towards player");
+      attack.StartDash(dirToPlayer);
+    }
+  }
 }
 
 void EnemySystem::WaterEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
