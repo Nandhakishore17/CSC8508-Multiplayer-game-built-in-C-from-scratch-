@@ -44,7 +44,7 @@ void PressurePlateSystem::Update(float dt) {
               const JPH::Body& body = lock.GetBody();
 
               if (body.IsDynamic() || body.IsKinematic()) {
-                float invMass = body.GetMotionProperties()->GetInverseMass();
+                float invMass = body.GetMotionProperties()->GetInverseMassUnchecked();
                 if (invMass > 0.0f) {
                   mass = 1.0f / invMass;
                 }
