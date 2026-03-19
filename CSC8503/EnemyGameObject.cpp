@@ -672,11 +672,6 @@ void EnemySystem::AttackBehavior(ecs::EntityHandle enemyHandle, EnemyAI& ai,
   if (!ecs.all_of<JPH::BodyID>(enemyHandle))
     return;
 
-  // Stop moving
-  auto& bodyID = ecs.get<JPH::BodyID>(enemyHandle);
-  JPH::Vec3 currentVel = bodyInterface.GetLinearVelocity(bodyID);
-  JPH::Vec3 newVel = JPH::Vec3(0, currentVel.GetY(), 0);
-  bodyInterface.SetLinearVelocity(bodyID, newVel);
 
   // Clear path when attacking
   ai.currentPath.clear();
