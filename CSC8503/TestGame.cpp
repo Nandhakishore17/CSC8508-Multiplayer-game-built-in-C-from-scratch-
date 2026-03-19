@@ -1499,13 +1499,13 @@ void TestGame::InitLevel_1() {
       {-10.0f, 1.0f, 10.0f},   // spawnPosition
       {-15.0f, 1.0f, -15.0f},  // patrolPointA
       {-5.0f, 1.0f, -5.0f},    // patrolPointB
-	  {EnemyType::Rock}       // EnemyType
+	  {EnemyType::Water}       // EnemyType
     },
     {
       {10.0f, 1.0f, 10.0f},    // spawnPosition
       {5.0f, 1.0f, 5.0f},      // patrolPointA
       {15.0f, 1.0f, 15.0f},    // patrolPointB
-      {EnemyType::Water}       // EnemyType
+      {EnemyType::Rock}       // EnemyType
     }
   };
   SpawnEnemies(level1Enemies);
@@ -1703,6 +1703,12 @@ void TestGame::InitLevel_2() {
         }
       };
       SpawnEnemies(level2Enemies);
+      if (zeta && enemySystem) {
+          zeta->SetEnemySystem(enemySystem.get());
+      }
+      if (zeta && theta && enemySystem) {
+          enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+      }
 
       auto& ecs = scene.getEcs();
       auto netView = ecs.view<components::NetworkObj>();
@@ -1901,7 +1907,14 @@ void TestGame::InitLevel_3() {
         }
       };
       SpawnEnemies(level3Enemies);
+      if (zeta && enemySystem) {
+          zeta->SetEnemySystem(enemySystem.get());
+      }
+      if (zeta && theta && enemySystem) {
+          enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+      }
   }
+
 
   if (doorSystem)
       doorSystem->BuildSignalMap();

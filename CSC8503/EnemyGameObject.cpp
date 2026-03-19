@@ -955,8 +955,8 @@ void EnemySystem::RockEnemyAttack(ecs::EntityHandle enemyHandle, EnemyAI& ai,
     if (attack.canAttack && ecs.valid(ai.currentTargetPlayer)) {
         float distToPlayer = GetDistanceToPlayer(enemyHandle, ai);
         if (distToPlayer < ai.attackRange * 1.2f) {
-            // Metal enemy deals high damage with Rock element
-            ECS_INFO("Metal Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
+            // Rock enemy deals high damage with Rock element
+            ECS_INFO("Rock Enemy ATTACKS! Dealing {} damage", attack.attackDamage);
 
             // Damage the target player
             if (ai.currentTargetPlayer == zetaCharacter->GetEntity().getHandle()) {
