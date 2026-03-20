@@ -926,41 +926,6 @@ void ZetaGame::DrawHUD() {
 void ZetaGame::UpdateGame(float dt) {
   damageCooldown = (damageCooldown > 0.0f) ? damageCooldown - dt : 0.0f;
 
-  bool pausePressed = false;
-
-  const Keyboard* kb = Window::GetKeyboard();
-  if (kb) {
-    static bool escWasDown = false;
-    bool escDown = kb->KeyDown(KeyCodes::ESCAPE);
-    if (escDown && !escWasDown) {
-      pausePressed = true;
-    }
-    escWasDown = escDown;
-  }
-
-#ifdef _PS5
-  {
-    static bool optionsWasDown = false;
-    auto* ps5Window = static_cast<NCL::PS5::PS5Window*>(Window::GetWindow());
-    if (ps5Window && ps5Window->GetController()) {
-      auto* controller = ps5Window->GetController();
-      controller->Update(dt);
-
-      bool optionsDown = controller->GetButton(10); // Options
-      if (optionsDown && !optionsWasDown) {
-        pausePressed = true;
-      }
-      optionsWasDown = optionsDown;
-    } else {
-      optionsWasDown = false;
-    }
-  }
-#endif
-
-  if (pausePressed) {
-    menu.TogglePause(GameState::Playing);
-  }
-
   bool paused = menu.IsPaused();
 
   if (!paused) {
