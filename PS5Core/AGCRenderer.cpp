@@ -471,37 +471,6 @@ namespace NCL {
       error = sce::Agc::Core::initialize(&skinBuffer, &skinBufSpec);
       PS5_ASSERT(error == SCE_OK, "Failed to create skin AGC Buffer.");
 
-      sce::Agc::Core::BufferSpec cameraBufSpec;
-      sce::Agc::Core::BufferSpec instanceBufSpec;
-      sce::Agc::Core::BufferSpec pointLightBufSpec;
-      sce::Agc::Core::BufferSpec shadowMatrixBufSpec;
-      sce::Agc::Core::BufferSpec skinBufSpec;
-
-      cameraBufSpec.initAsRegularBuffer(f.allocation.ptr,
-                                        sizeof(components::Camera::Uniforms),
-                                        cameraData.size());
-
-      instanceBufSpec.initAsRegularBuffer(
-          f.allocation.ptr + data.instanceDataOffset, sizeof(InstanceData),
-          instanceData.size()); // <-- count reflects THIS frame
-
-      pointLightBufSpec.initAsRegularBuffer(
-          f.allocation.ptr + data.pointLightDataOffset, sizeof(PointLightData),
-          pointLightData.size());
-
-      shadowMatrixBufSpec.initAsRegularBuffer(
-          f.allocation.ptr + data.shadowMatrixDataOffset, sizeof(Matrix4),
-          shadowMatrices.size());
-
-      skinBufSpec.initAsRegularBuffer(f.allocation.ptr + skinDataOffset,
-                                      sizeof(SkinJob), skinJobs.size());
-
-      sce::Agc::Core::initialize(&f.cameraBuffer, &cameraBufSpec);
-      sce::Agc::Core::initialize(&f.instanceBuffer, &instanceBufSpec);
-      sce::Agc::Core::initialize(&f.pointLightBuffer, &pointLightBufSpec);
-      sce::Agc::Core::initialize(&f.shadowMatrixBuffer, &shadowMatrixBufSpec);
-      sce::Agc::Core::initialize(&skinBuffer, &skinBufSpec);
-
       memcpy(f.allocation.ptr, cameraData.data(),
              cameraData.size() * sizeof(components::Camera::Uniforms));
       memcpy(f.allocation.ptr + data.instanceDataOffset, instanceData.data(),
