@@ -189,7 +189,6 @@ void ZetaCharacter::HandleInput(float dt) {
     const float dead = 0.15f;
     float padX = win->GetController()->GetAxis(0);
     float padZ = -win->GetController()->GetAxis(1);
-    // Apply small deadzone
     if (std::fabs(padX) > dead) {
       moveX += padX;
     }
@@ -197,8 +196,6 @@ void ZetaCharacter::HandleInput(float dt) {
       moveZ += padZ;
     }
 
-    // Map to same semantics used on Windows:
-    // jump -> Cross (index 2), fire -> Square (3), interact -> Circle (1)
     jumpDown = jumpDown || win->GetController()->GetButton(2);
     fireDown = fireDown || win->GetController()->GetButton(3);
     interactDown = interactDown || win->GetController()->GetButton(1);
