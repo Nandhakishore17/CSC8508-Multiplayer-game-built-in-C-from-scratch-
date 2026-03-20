@@ -273,7 +273,7 @@ void MainMenu::UpdateLevelSelect(float dt) {
   float cursorY = buttonsStartY;
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.18f, 0.55f, 0.34f, 1.0f));
-  if (CenteredButton("Graphic Design", buttonSize, centerX)) {
+  if (CenteredButton("Random Objects", buttonSize, centerX)) {
     currentState = GameState::GraphicDesign;
   }
   PopButtonStyle();
@@ -282,7 +282,7 @@ void MainMenu::UpdateLevelSelect(float dt) {
   cursorY += buttonSize.y + spacing;
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
-  if (CenteredButton("Character Design", buttonSize, centerX)) {
+  if (CenteredButton("Collisions", buttonSize, centerX)) {
     currentState = GameState::CharacterDesign;
   }
   PopButtonStyle();
