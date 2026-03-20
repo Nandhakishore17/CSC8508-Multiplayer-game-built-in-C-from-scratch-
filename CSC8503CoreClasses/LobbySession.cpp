@@ -20,7 +20,7 @@ LobbySession::LobbySession(bool isHost, int port, const std::string& remoteIP) :
 	const std::string& ip = isHost ? "127.0.0.1" : remoteIP;
 	unsigned int a = 127, b = 0, c = 0, d = 1;
 	sscanf_s(ip.c_str(), "%u.%u.%u.%u", &a, &b, &c, &d);
-	client->Connect(static_cast<uint8_t>(a), static_cast<uint8_t>(b), static_cast<uint8_t>(c), static_cast<uint8_t>(d), port);
+	client->Connect(static_cast<uint8_t>(a), static_cast<uint8_t>(b), static_cast<uint8_t>(c), static_cast<uint8_t>(d), port, 100);
 }
 
 LobbySession::~LobbySession() {

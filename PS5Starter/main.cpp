@@ -40,6 +40,8 @@ size_t sceLibcHeapSize = 128 * 1024 * 1024;
 
 #include "AudioManager.h"
 
+#include "Assets.h"
+
 using namespace NCL;
 using namespace CSC8503;
 
@@ -154,8 +156,8 @@ int main() {
   bool lastLocalReady = true;
 
   FMOD::Sound* sound;
-  audioSystem->createSound("Assets/Audio/menu_music.wav", FMOD_LOOP_NORMAL,
-                           nullptr, &sound);
+  audioSystem->createSound((Assets::SOUNDSDIR + "menu_music.wav").c_str(),
+                           FMOD_LOOP_NORMAL, nullptr, &sound);
   audioSystem->playSound(sound, nullptr, false, &channel);
   while (window.UpdateWindow()) {
     float dt = window.GetTimer().GetTimeDeltaSeconds();
@@ -167,7 +169,40 @@ int main() {
       break;
     }
 
-    if (Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE)) {
+    bool escapePressed = Window::GetKeyboard()->KeyPressed(KeyCodes::ESCAPE);
+
+#ifdef _PS5
+    {
+      auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+      static bool s_optionsWasDown = false;
+      if (win && win->GetController()) {
+        ScePadData padData;
+        int ret =
+            scePadReadState(win->GetController()->GetPadHandle(), &padData);
+#ifdef SCE_OK
+        if (ret == SCE_OK && padData.connected) {
+#else
+        if (ret == 0 && padData.connected) {
+#endif
+          bool optionsDown = false;
+#ifdef SCE_PAD_BUTTON_OPTIONS
+          optionsDown = (padData.buttons & SCE_PAD_BUTTON_OPTIONS) != 0;
+#elif defined(SCE_PAD_BUTTON_START)
+          optionsDown = (padData.buttons & SCE_PAD_BUTTON_START) != 0;
+#else
+        optionsDown = (padData.buttons & SCE_PAD_BUTTON_CIRCLE) != 0;
+#endif
+          bool optionsPressed = optionsDown && !s_optionsWasDown;
+          s_optionsWasDown = optionsDown;
+          escapePressed = escapePressed || optionsPressed;
+        } else {
+          s_optionsWasDown = false;
+        }
+      }
+    }
+#endif
+
+    if (escapePressed) {
       switch (state) {
       case GameState::Playing:
         menu.TogglePause(GameState::Playing);

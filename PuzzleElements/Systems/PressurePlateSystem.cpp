@@ -4,6 +4,7 @@
 #include "Components/PressureplateComponent.h"
 #include <vector>
 #include "../Audio/AudioManager.h"
+#include "Assets.h"
 
 using namespace components;
 using namespace Events;
@@ -12,7 +13,7 @@ using namespace systems;
 PressurePlateSystem::PressurePlateSystem(entt::registry& r, entt::dispatcher& d,JPH::BodyInterface& BI,JPH::PhysicsSystem& PS)
     : registry(r), dispatcher(d),bodyInterface(BI),physicsSystem(PS) { 
     audioSystem = AudioManager::Instance().GetAudioSystem();
-	audioSystem->createSound("Assets/Audio/pressure_plate.ogg", FMOD_DEFAULT, nullptr, &pressurePlateActivateSound);
+	audioSystem->createSound((NCL::Assets::SOUNDSDIR + "pressure_plate.ogg").c_str(), FMOD_DEFAULT, nullptr, &pressurePlateActivateSound);
 }
 
 void PressurePlateSystem::Update(float dt) {
@@ -44,7 +45,7 @@ void PressurePlateSystem::Update(float dt) {
               const JPH::Body& body = lock.GetBody();
 
               if (body.IsDynamic() || body.IsKinematic()) {
-                float invMass = body.GetMotionProperties()->GetInverseMass();
+                float invMass = body.GetMotionProperties()->GetInverseMassUnchecked();
                 if (invMass > 0.0f) {
                   mass = 1.0f / invMass;
                 }
@@ -65,7 +66,7 @@ void PressurePlateSystem::Update(float dt) {
           if (plate.signalID != -1) {
             dispatcher.trigger<PuzzleSignalEvent>({plate.signalID, true});
           }
-		  audioSystem->playSound(pressurePlateActivateSound, nullptr, false, &channel);
+	  audioSystem->playSound(pressurePlateActivateSound, nullptr, false, &channel);
         } else if (!thresholdMet && plate.state == PressurePlateState::Active && plate.isRepeatable) {
           plate.state = PressurePlateState::Inactive;
           plate.isPressed = false;

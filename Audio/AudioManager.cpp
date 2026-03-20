@@ -1,6 +1,11 @@
 #include "AudioManager.h"
 #include <iostream>
 
+#ifdef _PS5
+#include <scebase.h>
+#include <audio3d.h>
+#endif
+
 AudioManager& AudioManager::Instance() {
 	static AudioManager instance;
 	return instance;
@@ -16,7 +21,18 @@ bool AudioManager::Initialise(int maxChannels) {
         return false;
     }
 
+    #ifdef _PS5
+    result = audioSystem->setOutput(FMOD_OUTPUTTYPE_AUDIOOUT);
+    if (result != FMOD_OK) {
+      std::cerr << "FMOD: setOutput failed: " << result << "\n";
+      audioSystem->release();
+      audioSystem = nullptr;
+      return false;
+    }
+#endif
+
     result = audioSystem->init(maxChannels, FMOD_INIT_NORMAL, nullptr);
+
     if (result != FMOD_OK) {
         std::cerr << "FMOD: System::init failed\n";
         audioSystem->release();
