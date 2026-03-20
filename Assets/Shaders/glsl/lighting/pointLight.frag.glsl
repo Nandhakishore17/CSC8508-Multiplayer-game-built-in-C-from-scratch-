@@ -85,7 +85,7 @@ void main() {
 
   radiance *= shadow;
 
-  specular = vec4(specularBRDF * radiance * NdotL, 1.0);
+  specular = vec4(specularBRDF, 1.0);
 
   vec3 adjusted = kD * albedoSample.rgb / PI;
   diffuse = vec4(adjusted * radiance * NdotL, 1.0);

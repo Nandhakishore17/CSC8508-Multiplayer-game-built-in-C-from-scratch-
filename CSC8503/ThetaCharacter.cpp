@@ -45,7 +45,7 @@ using namespace components;
 
 ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                                JPH::BodyInterface& bi,
-                               const NCL::Rendering::Mesh& capsuleMesh,
+                               std::function<void(ecs::Entity&)> entityInitFunc,
                                const Vector2& position)
     : PlayerCharacter(scene, physics, bi) {
   // Configure base-class fields
@@ -64,7 +64,7 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
       .SetPosition({position.x, settings::Theta::GroundY, position.y})
       .SetScale({settings::Theta::ScaleX, settings::Theta::ScaleY,
                  settings::Theta::ScaleZ});
-  entity.addComponent<Rendering::Mesh>(capsuleMesh);
+  entityInitFunc(entity);
   entity.addComponent<components::Color>(settings::Theta::Color);
   entity.addComponent<components::PlayerTag>(
       components::PlayerTag{.playerIndex = 1});

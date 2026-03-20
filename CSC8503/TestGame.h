@@ -56,9 +56,27 @@
 
 namespace NCL::CSC8503 {
 
-  class PlayerCharacter;
-  class ZetaCharacter;
+  struct Sanctum {
+    NCL::Rendering::Mesh roleT;
+    NCL::Rendering::Mesh chair;
+    NCL::Rendering::Mesh straight;
+    NCL::Rendering::Mesh straightEndL;
+    NCL::Rendering::Mesh straightEndR;
+    NCL::Rendering::Mesh cornerInBoth;
+    NCL::Rendering::Mesh cornerInL;
+    NCL::Rendering::Mesh cornerInLOutR;
+    NCL::Rendering::Mesh cornerInLOutREnd;
+    NCL::Rendering::Mesh cornerInR;
+    NCL::Rendering::Mesh cornerInROutL;
+    NCL::Rendering::Mesh cornerInROutLEnd;
+    NCL::Rendering::Material roleTMat;
+    NCL::Rendering::Material chairMat;
+    NCL::Rendering::Material wallMat;
+    components::Animation roleTAnim;
+  };
+
   class ThetaCharacter;
+  class ZetaCharacter;
 
   struct EnemySpawnConfig {
     Vector3 spawnPosition;
@@ -182,6 +200,8 @@ namespace NCL::CSC8503 {
     NCL::Rendering::Mesh sphereMesh{};
     NCL::Rendering::SharedShader basicShader = nullptr;
     NCL::Rendering::SharedTexture skybox = nullptr;
+    
+    Sanctum sanctum;
 
     ecs::Entity cameraEntity{};
 

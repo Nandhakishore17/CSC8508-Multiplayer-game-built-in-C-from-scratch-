@@ -28,4 +28,3 @@ struct PointLightData {
 };
 
 RegularBuffer<Camera> Cameras : register(t5);
-RegularBuffer<float4x4> ShadowMatrices : register(t6);

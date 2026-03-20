@@ -1,8 +1,10 @@
 #include "TestGame.h"
+#include "MshLoader.h"
 #include "PlayerCharacter.h"
 #include "ThetaCharacter.h"
 #include "ZetaCharacter.h"
 
+#include "components/animation.hpp"
 #include "components/camera.hpp"
 #include "components/color.hpp"
 #include "components/lights.hpp"
@@ -413,6 +415,74 @@ void TestGame::InitialiseAssets() {
   if (skybox) {
     skybox->label("Skybox cubemap");
   }
+
+  using MD = NCL::Rendering::MeshData;
+  using MM = NCL::Rendering::MeshMaterial;
+#define S "Sanctum/inner_sanctum_max_"
+  struct SanctumData {
+    MD roleT;
+    MD chair;
+    MD straight;
+    MD straightEndL;
+    MD straightEndR;
+    MD cornerInBoth;
+    MD cornerInL;
+    MD cornerInLOutR;
+    MD cornerInLOutREnd;
+    MD cornerInR;
+    MD cornerInROutL;
+    MD cornerInROutLEnd;
+    MM roleTMat{"Role_T.mat"};
+    MM chairMat{"Sanctum/InSanct_Max_Table_Big_Chair.mat"};
+    MM wallMat{S "wall_straight_mid.mat"};
+  } meshData;
+
+  using ML = NCL::Rendering::MshLoader;
+
+  ML::LoadMesh("Role_T.msh", meshData.roleT);
+  ML::LoadMesh("Sanctum/InSanct_Max_Table_Big_Chair.msh", meshData.chair);
+  ML::LoadMesh(S "wall_straight_mid.msh", meshData.straight);
+  ML::LoadMesh(S "wall_straight_mid_end_L.msh", meshData.straightEndL);
+  ML::LoadMesh(S "wall_straight_mid_end_R.msh", meshData.straightEndR);
+  ML::LoadMesh(S "wall_corner_in_Both.msh", meshData.cornerInBoth);
+  ML::LoadMesh(S "wall_corner_in_L.msh", meshData.cornerInL);
+  ML::LoadMesh(S "Wall_Corner_In_L_Out_R.msh", meshData.cornerInLOutR);
+  ML::LoadMesh(S "Wall_Corner_In_L_Out_R_end.msh", meshData.cornerInLOutREnd);
+  ML::LoadMesh(S "wall_corner_in_R.msh", meshData.cornerInR);
+  ML::LoadMesh(S "Wall_Corner_In_R_Out_L.msh", meshData.cornerInROutL);
+  ML::LoadMesh(S "Wall_Corner_In_R_Out_L_end.msh", meshData.cornerInROutLEnd);
+#undef S
+
+  Rendering::MeshAnimation roleTAnimData("Role_T.anm");
+
+  auto mshes = renderer.LoadMeshes(
+      {meshData.roleT, meshData.chair, meshData.cornerInBoth,meshData.cornerInL,
+       meshData.cornerInLOutR, meshData.cornerInLOutREnd, meshData.cornerInR,
+       meshData.cornerInROutL, meshData.cornerInROutLEnd, meshData.straight,
+       meshData.straightEndL, meshData.straightEndR});
+
+  sanctum.roleT = mshes[0];
+  sanctum.chair = mshes[0];
+  sanctum.cornerInBoth = mshes[1];
+  sanctum.cornerInL = mshes[2];
+  sanctum.cornerInLOutR = mshes[3];
+  sanctum.cornerInLOutREnd = mshes[4];
+  sanctum.cornerInR = mshes[5];
+  sanctum.cornerInROutL = mshes[6];
+  sanctum.cornerInROutLEnd = mshes[7];
+  sanctum.straight = mshes[8];
+  sanctum.straightEndL = mshes[9];
+  sanctum.straightEndR = mshes[10];
+
+  sanctum.roleTMat = renderer.LoadMaterial(meshData.roleTMat);
+  sanctum.chairMat = renderer.LoadMaterial(meshData.chairMat);
+  sanctum.wallMat = renderer.LoadMaterial(meshData.wallMat);
+
+  sanctum.roleTAnim = renderer.LoadAnimation(meshData.roleT, roleTAnimData);
+
+  sanctum.chairMat.indices.push_back(
+      sanctum.chairMat.indices[0]); // Both submeshes use the same material
+
   InitWorld();
 }
 
@@ -1611,6 +1681,8 @@ void TestGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
   float wallLength = Maths::Vector::Length(wallDir);
   wallDir /= wallLength;
 
+  uint32_t wallSegments = std::ceil(wallLength);
+
   Vector3 wallCenter = startPos + wallDir * (wallLength * 0.5f);
 
   Vector3 defaultAxis = {1, 0, 0};
@@ -1634,12 +1706,27 @@ void TestGame::SpawnWall(const Vector3& startPos, const Vector3& endPos,
 
   auto e = scene.createEntity("Wall");
   auto& t = e.addComponent<components::Transform>();
-  t.getLocalMut()
-      .SetPosition(wallCenter)
-      .SetOrientation(orientation)
-      .SetScale({wallLength, height, thickness});
-  e.addComponent<Rendering::Mesh>(cubeMesh);
-  e.addComponent<components::Color>(Vector4(0.75f, 0.55f, 0.55f, 1.0f));
+  t.getLocalMut().SetPosition(wallCenter).SetOrientation(orientation);
+  for (int i = -wallLength / 2; i < wallLength / 2; i++) {
+    auto segmentPos = Vector3(i + 0.5f, 0, thickness * 2);
+    Vector3 scale{1.f, height / 6, thickness * 2};
+    auto segment = scene.createEntity("WallSegment");
+    auto& t = segment.addComponent<components::Transform>();
+    t.setParent(e);
+    t.getLocalMut().SetPosition(segmentPos).SetScale(scale);
+    segment.addComponent<Rendering::Mesh>(sanctum.straight);
+    segment.addComponent<Rendering::Material>(sanctum.wallMat);
+    auto backSeg = scene.createEntity("WallSegmentBack");
+    auto& t2 = backSeg.addComponent<components::Transform>();
+    segmentPos.z = -segmentPos.z;
+    t2.setParent(e);
+    t2.getLocalMut()
+        .SetPosition(segmentPos)
+        .SetOrientation(Quaternion::EulerAnglesToQuaternion(0, 180, 0))
+        .SetScale(scale);
+    backSeg.addComponent<Rendering::Mesh>(sanctum.straight);
+    backSeg.addComponent<Rendering::Material>(sanctum.wallMat);
+  }
 
   BoxShapeSettings wallShapeSettings(
       Vec3(wallLength * 0.5f, height * 0.5f, thickness * 0.5f));
@@ -1745,14 +1832,25 @@ void TestGame::InitLevel_1() {
   // Player capsule
   // Spawn characters via OOP classes
   if (mode != NetworkRole::Client) {
-    zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-                                           capsuleMesh, sphereMesh,
-                                           Vector2{-12.5f, -10.0f});
+    zeta = std::make_unique<ZetaCharacter>(
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        sphereMesh, Vector2{-12.5f, -10.0f});
     zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
 
     theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        Vector2{12.5f, -5.0f});
     theta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
 
@@ -1763,7 +1861,13 @@ void TestGame::InitLevel_1() {
     }
   } else {
     theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        Vector2{12.5f, -5.0f});
     activeCharacter = theta.get();
   }
 
@@ -1843,9 +1947,10 @@ void TestGame::InitLevel_1() {
     }
   }
 
-  if (doorSystem) {
-    doorSystem->BuildSignalMap();
-  }
+    if (doorSystem) {
+      doorSystem->BuildSignalMap();
+    }
+  
 }
 
 void TestGame::InitLevel_2() {
@@ -1934,15 +2039,26 @@ void TestGame::InitLevel_2() {
 
   // Spawn characters via OOP classes
   if (mode != NetworkRole::Client) {
-    zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-                                           capsuleMesh, sphereMesh,
-                                           Vector2{-12.5f, -10.0f});
+    zeta = std::make_unique<ZetaCharacter>(
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        sphereMesh, Vector2{-12.5f, -10.0f});
     zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
      auto& zetaEntity = zeta->GetEntity();
   scene.getEcs().emplace<PlayerCharacter*>(zetaEntity.getHandle(), zeta.get());
     theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{-12.5f, -5.0f});
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        Vector2{-12.5f, -5.0f});
     theta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
     auto& thetaEntity = theta->GetEntity();
@@ -1955,7 +2071,13 @@ void TestGame::InitLevel_2() {
     }
   } else {
     theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        Vector2{12.5f, -5.0f});
     activeCharacter = theta.get();
   }
 
@@ -2054,15 +2176,16 @@ void TestGame::InitLevel_2() {
     }
   }
 
-  if (doorSystem)
-    doorSystem->BuildSignalMap();
-  if (platformSystem)
-    platformSystem->BuildSignalMap();
-  if (cableSystem)
-    cableSystem->BuildSignalMap();
-  if (poolsSystem)
-    poolsSystem->BuildSignalMap();
-  // SpawnRandomObjects();
+    if (doorSystem)
+      doorSystem->BuildSignalMap();
+    if (platformSystem)
+      platformSystem->BuildSignalMap();
+    if (cableSystem)
+      cableSystem->BuildSignalMap();
+    if (poolsSystem)
+      poolsSystem->BuildSignalMap();
+    // SpawnRandomObjects();
+  
 }
 
 void TestGame::InitLevel_3() {
@@ -2149,14 +2272,25 @@ void TestGame::InitLevel_3() {
   // Spawn characters via OOP classes
 
   if (mode != NetworkRole::Client) {
-    zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-                                           capsuleMesh, sphereMesh,
-                                           Vector2{-12.5f, 10.0f});
+    zeta = std::make_unique<ZetaCharacter>(
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        sphereMesh, Vector2{-12.5f, 10.0f});
     zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
 
     theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{-12.5f, -5.0f});
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        Vector2{-12.5f, -5.0f});
     theta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
 
@@ -2167,7 +2301,13 @@ void TestGame::InitLevel_3() {
     }
   } else {
     theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          e.addComponent<Rendering::Mesh>(sanctum.roleT);
+          e.addComponent<Rendering::Material>(sanctum.roleTMat);
+          e.addComponent<components::Animation>(sanctum.roleTAnim);
+        },
+        Vector2{12.5f, -5.0f});
     activeCharacter = theta.get();
   }
 

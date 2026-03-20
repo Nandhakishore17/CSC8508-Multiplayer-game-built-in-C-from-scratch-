@@ -14,6 +14,7 @@ struct InstanceData {
   float radius;
   vec3 color;
   uint shadowCameraIndex;
+  vec3 padding;
   uint shadowMapIndex;
 };
 

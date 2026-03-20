@@ -389,15 +389,22 @@ void ZetaGame::InitWorld() {
   bodyInterface->AddBody(floor->GetID(), EActivation::DontActivate);
   floorEntity.addComponent<JPH::BodyID>(floor->GetID());
 
-  if (mode != NetworkRole::Client) {
-    zeta = std::make_unique<ZetaCharacter>(scene, physics, *bodyInterface,
-                                           capsuleMesh, sphereMesh,
-                                           Vector2{-12.5f, -10.0f});
+    if (mode != NetworkRole::Client) {
+    zeta = std::make_unique<ZetaCharacter>(
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          // Initialization lambda - customize as needed
+        },
+        sphereMesh, Vector2{-12.5f, -10.0f});
     zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
 
     theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          // Initialization lambda - customize as needed
+        },
+        Vector2{12.5f, -5.0f});
     theta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
 
@@ -408,7 +415,11 @@ void ZetaGame::InitWorld() {
     }
   } else {
     theta = std::make_unique<ThetaCharacter>(
-        scene, physics, *bodyInterface, capsuleMesh, Vector2{12.5f, -5.0f});
+        scene, physics, *bodyInterface,
+        [&](ecs::Entity& e) {
+          // Initialization lambda - customize as needed
+        },
+        Vector2{12.5f, -5.0f});
     activeCharacter = theta.get();
   }
 

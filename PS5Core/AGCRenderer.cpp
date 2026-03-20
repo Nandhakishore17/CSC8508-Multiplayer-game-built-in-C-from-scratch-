@@ -34,6 +34,7 @@ SHADER(FxaaShader, ps)
 
 SHADER(CullShader, cs)
 SHADER(LightCullShader, cs)
+SHADER(SkinShader, cs)
 
 namespace {
   template <typename... Ts> struct overloaded : Ts... {
@@ -91,10 +92,6 @@ namespace NCL {
       activeScene.view<components::Transform>().each(
           [](components::Transform& transform) {
             transform.resetFrameFlags();
-          });
-
-      activeScene.view<components::Transform>().each(
-          [](components::Transform& transform) {
             transform.recalculateGlobalTransform();
           });
 
@@ -113,7 +110,6 @@ namespace NCL {
 
       if (!data.cameras.empty() && data.instances > 0) {
         drawDeferred(data);
-        drawShadows(data);
 
         sce::Agc::Core::gpuSyncEvent(
             &frameContext->m_dcb, sce::Agc::Core::SyncWaitMode::kDrainGraphics,
@@ -219,9 +215,7 @@ namespace NCL {
       auto pointLightView =
           activeScene.view<components::Transform, components::PointLight>();
 
-      std::vector<Matrix4> shadowMatrices{};
       std::vector<PointLightData> pointLightData{};
-      shadowMatrices.reserve(pointLightView.size_hint() * 6);
       pointLightData.reserve(pointLightView.size_hint());
       data.pointLights.reserve(pointLightView.size_hint());
 
@@ -237,23 +231,6 @@ namespace NCL {
             .color = pointLight.color * pointLight.intensity,
             .shadowMatrixIndex = shadowMatrixIndex,
         };
-        shadowMatrixIndex += 6;
-
-        constexpr std::array<Vector3, 6> directions{
-            Vector3{1, 0, 0},  Vector3{-1, 0, 0}, Vector3{0, 1, 0},
-            Vector3{0, -1, 0}, Vector3{0, 0, 1},  Vector3{0, 0, -1},
-        };
-
-        Matrix4 projection =
-            Matrix::PerspectiveLH_ZO(.1f, pointLight.radius, 1.f, 90.f);
-        for (size_t i = 0; i < directions.size(); ++i) {
-          Matrix4 view =
-              Matrix::View(pos, pos + directions[i],
-                           i == 2 || i == 3 ? Vector3{0.0, 0.0, -1.0}
-                                            : Vector3{0.0, 1.0, 0.0});
-          shadowMatrices.push_back(projection * view);
-        }
-
         data.pointLights.push_back(eId);
 
         // TODO: Shadow maps
@@ -284,6 +261,11 @@ namespace NCL {
       uint32_t maxSkinnedVertexCount = 0;
 
       InstanceData iData{};
+      std::vector<sce::Agc::DrawIndexIndirectArgs> drawArgs{};
+      sce::Agc::DrawIndexIndirectArgs arg{};
+      arg.m_instanceCount = 1;
+      drawArgs.reserve(view.size_hint());
+
       for (const auto& [eId, transform, mesh] : view.each()) {
         ecs::Entity entity{eId, activeScene.getEcs()};
 
@@ -306,7 +288,6 @@ namespace NCL {
         auto animation = entity.tryGetComponents<components::Animation>();
 
         if (animation != nullptr) {
-
           SkinJob job{
               .vertexReadIndex = mesh.firstVertex,
               .skinReadIndex = mesh.skinOffset,
@@ -320,6 +301,7 @@ namespace NCL {
           maxSkinnedVertexCount =
               std::max(maxSkinnedVertexCount, mesh.vertexCount);
 
+          arg.m_baseVertexLocation = firstVertex;
           for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
             auto& submesh = mesh.subMeshes[i];
 
@@ -331,23 +313,28 @@ namespace NCL {
               iData.materialIndex = ~0u;
             }
 
-            if (animation != nullptr) {
-              MeshData out{
-                  .minBounds = submesh.minBounds,
-                  .indexCount = static_cast<uint32_t>(submesh.count),
-                  .maxBounds = submesh.maxBounds,
-                  .firstIndex = mesh.firstIndex + submesh.start,
-                  .firstVertex = firstVertex,
-              };
+            MeshData out{
+                .minBounds = submesh.minBounds,
+                .indexCount = static_cast<uint32_t>(submesh.count),
+                .maxBounds = submesh.maxBounds,
+                .firstIndex = mesh.firstIndex + submesh.start,
+                .firstVertex = firstVertex,
+            };
 
-              skinOutputs.push_back(out);
-            }
+            skinOutputs.push_back(out);
 
             instanceData.push_back(iData);
+
+            arg.m_indexCountPerInstance = submesh.count;
+            arg.m_startIndexLocation = submesh.start + mesh.firstIndex;
+            arg.m_startInstanceLocation = drawArgs.size();
+            drawArgs.push_back(arg);
           }
 
           firstVertex += mesh.vertexCount;
+
         } else {
+          arg.m_baseVertexLocation = mesh.firstVertex;
           for (size_t i = 0; i < mesh.subMeshes.size(); ++i) {
             auto& submesh = mesh.subMeshes[i];
 
@@ -360,9 +347,28 @@ namespace NCL {
             }
 
             instanceData.push_back(iData);
+            arg.m_indexCountPerInstance = submesh.count;
+            arg.m_startIndexLocation = submesh.start + mesh.firstIndex;
+            arg.m_startInstanceLocation = drawArgs.size();
+            drawArgs.push_back(arg);
           }
         }
       }
+
+      size_t drawArgsSize =
+          drawArgs.size() * sizeof(sce::Agc::DrawIndexIndirectArgs);
+      if (currentFrame().drawArgsAllocation.size < drawArgsSize) {
+        PS5_TRACE("Resizing draw args buffer from ",
+                  currentFrame().drawArgsAllocation.size, " to ", drawArgsSize);
+        auto alloc = MemoryAllocator::Allocate<sce::Agc::DrawIndexIndirectArgs>(
+            drawArgsSize, sce::Agc::Alignment::kBuffer);
+        frameContext->m_dcb.setBaseDrawIndirectArgs(alloc.ptr);
+        currentFrame().drawArgsAllocation.dealloc();
+        currentFrame().drawArgsAllocation = std::move(alloc);
+      }
+      memcpy(currentFrame().drawArgsAllocation.ptr, drawArgs.data(),
+             drawArgsSize);
+      currentFrame().drawCount = drawArgs.size();
 
       size_t tempMeshDataSize = skinOutputs.size() * sizeof(MeshData);
       size_t requiredMeshDataBufferSize =
@@ -381,14 +387,13 @@ namespace NCL {
         toDealloc[currentSwap].push_back(std::move(buffers.meshData));
         buffers.meshData = AGCBuffer(newBuffer, std::move(newAlloc));
       }
-      memcpy(static_cast<MeshData*>(buffers.meshData.GetAllocation().ptr) +
+      memcpy(static_cast<uint8_t*>(buffers.meshData.GetAllocation().ptr) +
                  buffers.meshDataEnd,
-             skinOutputs.data(), skinOutputs.size() * sizeof(MeshData));
+             skinOutputs.data(), tempMeshDataSize);
 
       size_t requiredVertexBufferSize =
           firstVertex * sizeof(NCL::Rendering::MeshData::Vertex);
       if (buffers.vertices.GetAllocation().size < requiredVertexBufferSize) {
-
         auto newAlloc = MemoryAllocator::Allocate(requiredVertexBufferSize,
                                                   sce::Agc::Alignment::kBuffer);
         sce::Agc::Core::BufferSpec vertexBufSpec;
@@ -404,13 +409,20 @@ namespace NCL {
         buffers.vertices = AGCBuffer(newBuffer, std::move(newAlloc));
       }
 
+      sce::Agc::Core::BufferSpec spec;
+      spec.initAsRegularBuffer(buffers.vertices.GetAllocation().ptr,
+                               sizeof(Rendering::MeshData::Vertex),
+                               firstVertex);
+      sce::Agc::Core::Buffer vBuf;
+      sce::Agc::Core::initialize(&vBuf, &spec);
+      buffers.vertices = AGCBuffer(vBuf, buffers.vertices.GetAllocation());
+
       data.instances = instanceData.size();
 
       data.cameraDataSize =
           cameraData.size() * sizeof(components::Camera::Uniforms);
       data.instanceDataSize = instanceData.size() * sizeof(InstanceData);
       data.pointLightDataSize = pointLightData.size() * sizeof(PointLightData);
-      data.shadowMatrixDataSize = shadowMatrices.size() * sizeof(Matrix4);
       size_t skinDataSize = skinJobs.size() * sizeof(SkinJob);
 
       using A = sce::Agc::Alignment;
@@ -422,9 +434,6 @@ namespace NCL {
       data.pointLightDataOffset = static_cast<uint32_t>(offset);
       offset += data.pointLightDataSize;
       offset = NCL::Maths::align(offset, A::kBuffer);
-      data.shadowMatrixDataOffset = static_cast<uint32_t>(offset);
-      offset += data.shadowMatrixDataSize;
-      offset = NCL::Maths::align(offset, A::kBuffer);
       size_t skinDataOffset = offset;
       offset += skinDataSize;
 
@@ -435,40 +444,32 @@ namespace NCL {
         f.allocation.dealloc();
         f.allocation = MemoryAllocator::Allocate<uint8_t>(
             offset, sce::Agc::Alignment::kBuffer);
-        sce::Agc::Core::BufferSpec cameraBufSpec;
-        sce::Agc::Core::BufferSpec instanceBufSpec;
-        sce::Agc::Core::BufferSpec pointLightBufSpec;
-        sce::Agc::Core::BufferSpec shadowMatrixBufSpec;
-        sce::Agc::Core::BufferSpec skinBufSpec;
-        cameraBufSpec.initAsRegularBuffer(f.allocation.ptr,
-                                          sizeof(components::Camera::Uniforms),
-                                          cameraData.size());
-        instanceBufSpec.initAsRegularBuffer(
-            f.allocation.ptr + data.instanceDataOffset, sizeof(InstanceData),
-            instanceData.size());
-        pointLightBufSpec.initAsRegularBuffer(
-            f.allocation.ptr + data.pointLightDataOffset,
-            sizeof(PointLightData), pointLightData.size());
-        shadowMatrixBufSpec.initAsRegularBuffer(
-            f.allocation.ptr + data.shadowMatrixDataOffset, sizeof(Matrix4),
-            shadowMatrices.size());
-        skinBufSpec.initAsRegularBuffer(f.allocation.ptr + skinDataOffset,
-                                        sizeof(SkinJob), skinJobs.size());
-        SceError error =
-            sce::Agc::Core::initialize(&f.cameraBuffer, &cameraBufSpec);
-        PS5_ASSERT(error == SCE_OK, "Failed to create camera AGC Buffer.");
-        error = sce::Agc::Core::initialize(&f.instanceBuffer, &instanceBufSpec);
-        PS5_ASSERT(error == SCE_OK, "Failed to create instance AGC Buffer.");
-        error =
-            sce::Agc::Core::initialize(&f.pointLightBuffer, &pointLightBufSpec);
-        PS5_ASSERT(error == SCE_OK, "Failed to create point light AGC Buffer.");
-        error = sce::Agc::Core::initialize(&f.shadowMatrixBuffer,
-                                           &shadowMatrixBufSpec);
-        PS5_ASSERT(error == SCE_OK,
-                   "Failed to create shadow matrix AGC Buffer.");
-        error = sce::Agc::Core::initialize(&skinBuffer, &skinBufSpec);
-        PS5_ASSERT(error == SCE_OK, "Failed to create skin AGC Buffer.");
       }
+      sce::Agc::Core::BufferSpec cameraBufSpec;
+      sce::Agc::Core::BufferSpec instanceBufSpec;
+      sce::Agc::Core::BufferSpec pointLightBufSpec;
+      sce::Agc::Core::BufferSpec skinBufSpec;
+      cameraBufSpec.initAsRegularBuffer(f.allocation.ptr,
+                                        sizeof(components::Camera::Uniforms),
+                                        cameraData.size());
+      instanceBufSpec.initAsRegularBuffer(
+          f.allocation.ptr + data.instanceDataOffset, sizeof(InstanceData),
+          instanceData.size());
+      pointLightBufSpec.initAsRegularBuffer(
+          f.allocation.ptr + data.pointLightDataOffset, sizeof(PointLightData),
+          pointLightData.size());
+      skinBufSpec.initAsRegularBuffer(f.allocation.ptr + skinDataOffset,
+                                      sizeof(SkinJob), skinJobs.size());
+      SceError error =
+          sce::Agc::Core::initialize(&f.cameraBuffer, &cameraBufSpec);
+      PS5_ASSERT(error == SCE_OK, "Failed to create camera AGC Buffer.");
+      error = sce::Agc::Core::initialize(&f.instanceBuffer, &instanceBufSpec);
+      PS5_ASSERT(error == SCE_OK, "Failed to create instance AGC Buffer.");
+      error =
+          sce::Agc::Core::initialize(&f.pointLightBuffer, &pointLightBufSpec);
+      PS5_ASSERT(error == SCE_OK, "Failed to create point light AGC Buffer.");
+      error = sce::Agc::Core::initialize(&skinBuffer, &skinBufSpec);
+      PS5_ASSERT(error == SCE_OK, "Failed to create skin AGC Buffer.");
 
       sce::Agc::Core::BufferSpec cameraBufSpec;
       sce::Agc::Core::BufferSpec instanceBufSpec;
@@ -508,14 +509,13 @@ namespace NCL {
       memcpy(f.allocation.ptr + data.pointLightDataOffset,
              pointLightData.data(),
              pointLightData.size() * sizeof(PointLightData));
-      memcpy(f.allocation.ptr + data.shadowMatrixDataOffset,
-             shadowMatrices.data(), shadowMatrices.size() * sizeof(Matrix4));
       memcpy(f.allocation.ptr + skinDataOffset, skinJobs.data(),
              skinJobs.size() * sizeof(SkinJob));
 
       if (!skinJobs.empty()) {
         frameContext->setCsShader(skinC);
         frameContext->m_bdr.getStage(sce::Agc::ShaderType::kCs)
+            .setConstantBuffers(0, 1, &currentFrame().constantBuffer)
             .setBuffers(0, 1, buffers.meshData.GetAGCPointer())
             .setBuffers(1, 1, &skinBuffer)
             .setBuffers(2, 1, buffers.vertices.GetAGCPointer())
@@ -564,7 +564,6 @@ namespace NCL {
       auto& gs = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kGs);
       gs.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
           .setBuffers(5, 1, &currentFrame().cameraBuffer)
-          .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer)
           .setVertexBuffers(0, 1, buffers.vertices.GetAGCPointer())
           .setVertexBuffers(1, 1, &currentFrame().instanceBuffer)
           .setVertexOffset(0)
@@ -573,52 +572,13 @@ namespace NCL {
       frameContext->m_dcb.setIndexBuffer(buffers.indices.GetAllocation().ptr);
       frameContext->m_dcb.setIndexCount(buffers.indexEnd / sizeof(uint32_t));
 
-      std::vector<sce::Agc::DrawIndexIndirectArgs> drawArgs{};
-      sce::Agc::DrawIndexIndirectArgs arg{};
-      arg.m_instanceCount = 1;
-      drawArgs.reserve(view.size_hint());
-      for (auto [entity, transform, mesh] : view.each()) {
-        arg.m_baseVertexLocation = mesh.firstVertex;
-        for (auto& submesh : mesh.subMeshes) {
-          arg.m_indexCountPerInstance = submesh.count;
-          arg.m_startIndexLocation = submesh.start + mesh.firstIndex;
-          arg.m_startInstanceLocation = drawArgs.size();
-          drawArgs.push_back(arg);
-        }
-      }
-
-      size_t drawArgsSize =
-          drawArgs.size() * sizeof(sce::Agc::DrawIndexIndirectArgs);
-      if (currentFrame().drawArgsAllocation.size < drawArgsSize) {
-        PS5_TRACE("Resizing draw args buffer from ",
-                  currentFrame().drawArgsAllocation.size, " to ", drawArgsSize);
-        auto alloc = MemoryAllocator::Allocate<sce::Agc::DrawIndexIndirectArgs>(
-            drawArgsSize, sce::Agc::Alignment::kBuffer);
-        frameContext->m_dcb.setBaseDrawIndirectArgs(alloc.ptr);
-        currentFrame().drawArgsAllocation.dealloc();
-        currentFrame().drawArgsAllocation = std::move(alloc);
-      }
-      memcpy(currentFrame().drawArgsAllocation.ptr, drawArgs.data(),
-             drawArgsSize);
-
       frameContext->m_dcb.setBaseDrawIndirectArgs(
           currentFrame().drawArgsAllocation.ptr);
 
       frameContext->drawIndexIndirectMulti(
-          0, drawArgs.size(), nullptr, sizeof(sce::Agc::DrawIndexIndirectArgs));
+          0, currentFrame().drawCount, nullptr,
+          sizeof(sce::Agc::DrawIndexIndirectArgs));
     }
-
-    void AGCRenderer::drawShadows(const WrittenData& data) {
-      sce::Agc::CxPrimitiveSetup prim;
-      prim.init()
-          .setCullFace(sce::Agc::CxPrimitiveSetup::CullFace::kFront)
-          .setFrontFace(sce::Agc::CxPrimitiveSetup::FrontFace::kCw);
-
-      frameContext->m_sb.setState(prim);
-      drawPointLightShadows(data);
-    }
-
-    void AGCRenderer::drawPointLightShadows(const WrittenData& data) {}
 
     void AGCRenderer::drawLights(const WrittenData& data) {
       lightBuffer.bind(*frameContext);
@@ -659,7 +619,6 @@ namespace NCL {
           .setVertexBuffers(0, 1, buffers.vertices.GetAGCPointer())
           .setVertexBuffers(1, 1, &currentFrame().pointLightBuffer)
           .setBuffers(5, 1, &currentFrame().cameraBuffer)
-          .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer)
           .setVertexOffset(0)
           .setInstanceOffset(0);
 
@@ -668,7 +627,6 @@ namespace NCL {
           .setBuffers(0, 1, buffers.textures.GetAGCPointer())
           .setBuffers(1, 1, buffers.materialData.GetAGCPointer())
           .setBuffers(5, 1, &currentFrame().cameraBuffer)
-          .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer)
           .setTextures(0, 1, &gBuffer.albedo.texture)
           .setTextures(1, 1, &gBuffer.normal.texture)
           .setTextures(2, 1, &gBuffer.material.texture)
@@ -678,18 +636,18 @@ namespace NCL {
       uint32_t indexCount = meshes.sphere.subMeshes[0].count;
       uint32_t indexOffset = meshes.sphere.firstIndex;
 
-      auto* arg = static_cast<sce::Agc::DrawIndexIndirectArgs*>(
-          frameContext->m_dcb.allocateTopDown(
-              sizeof(sce::Agc::DrawIndexIndirectArgs),
-              sce::Agc::Alignment::kBuffer));
-      arg->m_baseVertexLocation = meshes.sphere.firstVertex;
-      arg->m_indexCountPerInstance = indexCount;
-      arg->m_startIndexLocation = indexOffset;
-      arg->m_instanceCount = data.pointLights.size();
-      arg->m_startInstanceLocation = 0;
+      static bool written = false;
+      auto arg = pointLightIndirectArg.ptr;
+      if (!written) {
+        arg->m_baseVertexLocation = meshes.sphere.firstVertex;
+        arg->m_indexCountPerInstance = indexCount;
+        arg->m_startIndexLocation = indexOffset;
+        arg->m_instanceCount = data.pointLights.size();
+        arg->m_startInstanceLocation = 0;
+        written = true;
+      }
 
-      frameContext->m_dcb.setBaseDrawIndirectArgs(
-          currentFrame().drawArgsAllocation.ptr);
+      frameContext->m_dcb.setBaseDrawIndirectArgs(arg);
 
       frameContext->drawIndexIndirect(0);
     }
@@ -712,8 +670,7 @@ namespace NCL {
       auto& ps = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kPs);
 
       gs.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
-          .setBuffers(5, 1, &currentFrame().cameraBuffer)
-          .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer);
+          .setBuffers(5, 1, &currentFrame().cameraBuffer);
 
       ps.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
           .setTextures(0, 1, &gBuffer.albedo.texture)
@@ -737,8 +694,7 @@ namespace NCL {
       auto& ps = frameContext->m_bdr.getStage(sce::Agc::ShaderType::kPs);
 
       gs.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
-          .setBuffers(5, 1, &currentFrame().cameraBuffer)
-          .setBuffers(6, 1, &currentFrame().shadowMatrixBuffer);
+          .setBuffers(5, 1, &currentFrame().cameraBuffer);
 
       ps.setConstantBuffers(0, 1, &currentFrame().constantBuffer)
           .setUserSrtBuffer(res, sizeof(Vector2) / sizeof(uint32_t))
@@ -775,6 +731,7 @@ namespace NCL {
 
       MAKE_SHADER(cullC, CullShader::cs);
       MAKE_SHADER(lightCullC, LightCullShader::cs);
+      MAKE_SHADER(skinC, SkinShader::cs)
 #undef MAKE_SHADER
       PS5_TRACE("Shaders loaded");
     }
@@ -844,6 +801,11 @@ namespace NCL {
       constexpr size_t totalMaterialBufferSize =
           initialMaterialCount * sizePerMaterial;
       buffers.materialData = mkBuf(totalMaterialBufferSize, sizePerMaterial);
+
+      pointLightIndirectArg =
+          MemoryAllocator::Allocate<sce::Agc::DrawIndexIndirectArgs>(
+              sizeof(sce::Agc::DrawIndexIndirectArgs),
+              sce::Agc::Alignment::kBuffer);
 
       PS5_TRACE("ImGui Setup");
       IMGUI_CHECKVERSION();

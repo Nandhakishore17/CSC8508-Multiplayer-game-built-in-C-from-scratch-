@@ -58,7 +58,7 @@ void main() {
   MaterialData mat = materials[v2f.materialIndex];
 
   vec4 albedoSample = vec4(1.f);
-  vec3 normalSample = vec3(0.f, 0.f, 1.f);
+  vec3 normalSample = vec3(0.5f, 0.5f, 1.f);
   float occlusionSample = 1.f;
   vec3 emissionSample = vec3(0.f);
   vec2 metallicSample = vec2(1.f, 1.f);
@@ -90,7 +90,7 @@ void main() {
       normalize(v2f.normal)
     );
 
-  normal = TBN * (normalSample.xyz);
+  normal = TBN * (normalSample.xyz * 2.0 - 1.0);
 
   emissionAo.rgb = emissionSample.rgb * mat.emissionColour;
   emissionAo.a = occlusionSample;

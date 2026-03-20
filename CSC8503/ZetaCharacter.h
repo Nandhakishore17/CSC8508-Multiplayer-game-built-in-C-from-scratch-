@@ -1,8 +1,8 @@
 #pragma once
 
-#include "PlayerCharacter.h"
-#include "Mesh.h"
 #include "EnemyGameObject.h"
+#include "Mesh.h"
+#include "PlayerCharacter.h"
 
 #include <vector>
 
@@ -17,13 +17,15 @@ namespace NCL::CSC8503 {
     /// Spawn Zeta into the scene and physics world.
     ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                   JPH::BodyInterface& bodyInterface,
-                  const NCL::Rendering::Mesh& capsuleMesh,
-                  const NCL::Rendering::Mesh& sphereMesh, const Vector2& position);
+                  std::function<void(ecs::Entity&)> entityInitFunc,
+                  const NCL::Rendering::Mesh& sphereMesh,
+                  const Vector2& position);
 
     // ── PlayerCharacter interface ──────────────────────────────────
     void HandleInput(float dt) override;
 
-    void ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF, bool actionQ) override;
+    void ApplyNetworkInput(float moveX, float moveZ, bool jump, bool actionF,
+                           bool actionQ) override;
 
     void Update(float dt) override;
     void TakeDamage(float amount, ElementType type) override;
@@ -50,7 +52,7 @@ namespace NCL::CSC8503 {
     void UpdateProjectiles(float dt);
     void CheckProjectileCollisions();
     void DestroyProjectile(int index);
-	void OnLand() override;
+    void OnLand() override;
 
     const NCL::Rendering::Mesh& sphereMesh;
 
@@ -67,20 +69,20 @@ namespace NCL::CSC8503 {
 
     EnemySystem* enemySystem = nullptr;
 
-	FMOD::Channel* zapChannel = nullptr;
-	FMOD::Channel* cableTeleportChannel = nullptr;
-	FMOD::Channel* landChannel = nullptr;
-	FMOD::Channel* jumpChannel = nullptr;
-	FMOD::Channel* projectileHitChannel = nullptr;
+    FMOD::Channel* zapChannel = nullptr;
+    FMOD::Channel* cableTeleportChannel = nullptr;
+    FMOD::Channel* landChannel = nullptr;
+    FMOD::Channel* jumpChannel = nullptr;
+    FMOD::Channel* projectileHitChannel = nullptr;
 
-	FMOD::Sound* zapSound;
-	FMOD::Sound* cableTeleportSound;
-	FMOD::Sound* landSound;
-	FMOD::Sound* jumpSound;
-	FMOD::Sound* projectileHitSound;
+    FMOD::Sound* zapSound;
+    FMOD::Sound* cableTeleportSound;
+    FMOD::Sound* landSound;
+    FMOD::Sound* jumpSound;
+    FMOD::Sound* projectileHitSound;
 
     float cableSoundTimer = 0.0f;
-	static constexpr float CableSoundDuration = 0.5f; 
+    static constexpr float CableSoundDuration = 0.5f;
   };
 
 } // namespace NCL::CSC8503

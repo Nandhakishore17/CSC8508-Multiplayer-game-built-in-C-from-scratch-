@@ -54,7 +54,7 @@ namespace {
 
 ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                              JPH::BodyInterface& bi,
-                             const NCL::Rendering::Mesh& capsuleMesh,
+                             std::function<void(ecs::Entity&)> entityInitFunc,
                              const NCL::Rendering::Mesh& inSphereMesh,
                              const Vector2& position)
     : PlayerCharacter(scene, physics, bi), sphereMesh(inSphereMesh) {
@@ -74,7 +74,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
       .SetPosition({position.x, settings::Zeta::GroundY, position.y})
       .SetScale({settings::Zeta::ScaleX, settings::Zeta::ScaleY,
                  settings::Zeta::ScaleZ});
-  entity.addComponent<Rendering::Mesh>(capsuleMesh);
+  entityInitFunc(entity);
   entity.addComponent<components::Color>(settings::Zeta::Color);
   entity.addComponent<components::PlayerTag>(
       components::PlayerTag{.playerIndex = 0});

@@ -23,7 +23,7 @@ RW_RegularBuffer<Vertex> vertices : register(t2);
 RegularBuffer<Skin> skinData : register(t3);
 RegularBuffer<float4x4> joints : register(t4);
 
-[CxxSymbol("Skin::c"), NUM_THREADS(64, 1, 1)]
+[CxxSymbol("SkinShader::cs"), NUM_THREADS(64, 1, 1)]
 void main(uint3 localId : S_GROUP_THREAD_ID, uint3 dispatchId : S_GROUP_ID) {
   uint vertexIndex = localId.x + dispatchId.x * 64;
   uint jobIndex = dispatchId.y;

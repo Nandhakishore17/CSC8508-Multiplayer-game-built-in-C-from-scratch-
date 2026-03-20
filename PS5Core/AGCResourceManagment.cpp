@@ -129,6 +129,10 @@ namespace NCL {
       }
       uint32_t jointOffset = buffers.jointDataEnd / sizeof(Matrix4);
 
+      memcpy(static_cast<uint8_t*>(buffers.jointData.GetAllocation().ptr) +
+                 buffers.jointDataEnd,
+             joints.data(), jointsSize);
+
       components::Animation anim{
           .jointOffset = jointOffset,
           .jointCount = static_cast<uint32_t>(animation.GetJointCount()),
