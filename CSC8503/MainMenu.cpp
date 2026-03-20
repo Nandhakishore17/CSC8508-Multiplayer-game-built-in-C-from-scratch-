@@ -1221,7 +1221,7 @@ void MainMenu::UpdateSelectCharacter(float dt) {
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
   if (CenteredButton("Back", buttonSize, centerX)) {
-    currentState = GameState::TypeName;
+    currentState = GameState::MainMenu;
   }
   PopButtonStyle();
 
