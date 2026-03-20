@@ -1,17 +1,32 @@
 #include "CableSystem.h"
-#include "ecs-logger.hpp"
-#include "components/player.hpp"
-#include "components/transform.hpp"
 #include "Components/CableComponent.h"
 #include "Window.h"
+#include "components/player.hpp"
+#include "components/transform.hpp"
+#include "ecs-logger.hpp"
 #include <math.h>
+
+#ifdef _WIN32
+#include <Xinput.h>
+#pragma comment(lib, "Xinput.lib")
+#ifndef ERROR_SUCCESS
+#define ERROR_SUCCESS 0
+#endif
+#endif
+
+#ifdef _PS5
+#include "..\\PS5Core\\PS5Controller.h"
+#include "..\\PS5Core\\PS5Window.h"
+using namespace NCL::PS5;
+#endif
 
 using namespace components;
 using namespace Events;
 using namespace systems;
 
-CableSystem::CableSystem(entt::registry& r, entt::dispatcher& d,JPH::BodyInterface& BI)
-    : registry(r), bodyInterface(BI),dispatcher(d) {
+CableSystem::CableSystem(entt::registry& r, entt::dispatcher& d,
+                         JPH::BodyInterface& BI)
+    : registry(r), bodyInterface(BI), dispatcher(d), prevInteractDown(false) {
   dispatcher.sink<PuzzleSignalEvent>().connect<&CableSystem::OnSignal>(*this);
 }
 
@@ -40,8 +55,9 @@ void CableSystem::OnSignal(const PuzzleSignalEvent& e) {
 }
 void CableSystem::Update(float dt) {
   const NCL::Keyboard* kb = NCL::Window::GetKeyboard();
-  if (!kb)
-    return;
+  // NOTE: do not return here if keyboard is null — controllers may be used.
+  // if (!kb)
+  //   return;
 
   const int ZETA_INDEX = 0;
   entt::entity electricPlayer = entt::null;
@@ -55,7 +71,6 @@ void CableSystem::Update(float dt) {
       electricPlayer = entity;
       playerTransform = &playerView.get<Transform>(entity);
       playerPos = playerTransform->getGlobal().GetColumn(3);
-
     }
   });
 
@@ -64,6 +79,46 @@ void CableSystem::Update(float dt) {
 
   auto cableView = registry.view<CableComponent>();
   bool hasTeleportedThisFrame = false;
+
+  // Gather controller/keyboard interact edge for this frame
+  bool interactPressedThisFrame = false;
+  bool currentInteractDown = false;
+
+  // Keyboard edge (E)
+  if (kb && kb->KeyPressed(NCL::KeyCodes::E)) {
+    // KeyPressed is already an edge; treat as press
+    interactPressedThisFrame = true;
+    currentInteractDown = true;
+  } else {
+    // Check XInput (Windows)
+#ifdef _WIN32
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+      const WORD buttons = state.Gamepad.wButtons;
+      bool bDown = (buttons & XINPUT_GAMEPAD_B) != 0;
+      currentInteractDown = currentInteractDown || bDown;
+      if (bDown && !prevInteractDown) {
+        interactPressedThisFrame = true;
+      }
+    }
+#endif
+
+    // Check PS5 controller mapping
+#ifdef _PS5
+    auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+    if (win && win->GetController()) {
+      bool ps5Down = win->GetController()->GetButton(
+          1); // B / Circle mapping used elsewhere
+      currentInteractDown = currentInteractDown || ps5Down;
+      if (ps5Down && !prevInteractDown) {
+        interactPressedThisFrame = true;
+      }
+    }
+#endif
+  }
+
+  // Update prevInteractDown for next frame
+  prevInteractDown = currentInteractDown;
 
   for (auto entity : cableView) {
     if (hasTeleportedThisFrame)
@@ -99,7 +154,7 @@ void CableSystem::Update(float dt) {
       destinationPos = startPos;
     }
 
-    if (destinationNode != entt::null && kb->KeyPressed(NCL::KeyCodes::E)) {
+    if (destinationNode != entt::null && interactPressedThisFrame) {
 
       destinationPos.y += 1.0f;
 
@@ -107,8 +162,10 @@ void CableSystem::Update(float dt) {
 
       if (registry.all_of<JPH::BodyID>(electricPlayer)) {
         auto bodyID = registry.get<JPH::BodyID>(electricPlayer);
-        bodyInterface.SetPosition(bodyID, JPH::RVec3(destinationPos.x,
-        destinationPos.y, destinationPos.z), JPH::EActivation::Activate);
+        bodyInterface.SetPosition(
+            bodyID,
+            JPH::RVec3(destinationPos.x, destinationPos.y, destinationPos.z),
+            JPH::EActivation::Activate);
         bodyInterface.SetLinearVelocity(bodyID, JPH::Vec3::sZero());
       }
 
