@@ -20,10 +20,10 @@
 #endif
 
 #ifdef _PS5
+#include "../PS5Core/PS5Window.h"
+#include <pad.h>
 #include <scebase.h>
 #include <user_service.h>
-#include <pad.h>
-#include "../PS5Core/PS5Window.h"
 #endif
 
 using namespace NCL::CSC8503;
@@ -178,6 +178,7 @@ void MainMenu::Update(float dt) {
   PopButtonStyle();
 
   // Exit Game
+#ifndef _PS5
   cursorY += buttonSize.y + spacing;
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
@@ -185,6 +186,7 @@ void MainMenu::Update(float dt) {
     currentState = GameState::ExitGame;
   }
   PopButtonStyle();
+#endif
 
   ImGui::SetWindowFontScale(1.0f);
 
@@ -392,6 +394,7 @@ void MainMenu::UpdateModeSelect(float dt) {
   PopButtonStyle();
 
   // Multiplayer
+#ifndef _PS5
   cursorY += buttonSize.y + spacing;
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
@@ -401,6 +404,7 @@ void MainMenu::UpdateModeSelect(float dt) {
     currentState = GameState::MultiplayerLobby;
   }
   PopButtonStyle();
+#endif
 
   // Back
   cursorY += buttonSize.y + spacing;
@@ -744,7 +748,7 @@ void MainMenu::UpdateTypeName(float dt) {
   if (currentState != GameState::TypeName)
     return;
 
-  #ifdef _PS5
+#ifdef _PS5
   static bool nameFetched = false;
   if (!nameFetched) {
     nameFetched = true;
@@ -791,7 +795,7 @@ void MainMenu::UpdateTypeName(float dt) {
   }
   return;
 #endif
-      
+
   ImGuiIO& io = ImGui::GetIO();
   float windowWidth = io.DisplaySize.x;
   float windowHeight = io.DisplaySize.y;
@@ -939,6 +943,23 @@ void MainMenu::DetectInputDevice() {
     gamepadConnected = true;
   }
 #endif
+
+#ifdef _PS5
+  // Ask the PS5 window's controller if a pad is connected
+  auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+  if (win && win->GetController()) {
+    ScePadData padData;
+    int ret = scePadReadState(win->GetController()->GetPadHandle(), &padData);
+#ifdef SCE_OK
+    if (ret == SCE_OK && padData.connected) {
+#else
+    if (ret == 0 && padData.connected) {
+#endif
+      gamepadConnected = true;
+    }
+  }
+#endif
+
   detectedDevice = gamepadConnected ? "Gamepad" : "Keyboard + Mouse";
 }
 
@@ -1044,7 +1065,7 @@ void MainMenu::UpdateSelectCharacter(float dt) {
 #ifndef _PS5
   float cardW = 260.0f;
   float cardH = 220.0f;
-  #endif
+#endif
 #ifdef _PS5
   float cardW = 400.0f;
   float cardH = 400.0f;
@@ -1082,7 +1103,7 @@ void MainMenu::UpdateSelectCharacter(float dt) {
                       ImGuiChildFlags_Borders
 #endif
                       ,
-                    ImGuiWindowFlags_NoScrollbar |
+                      ImGuiWindowFlags_NoScrollbar |
                           ImGuiWindowFlags_NoScrollWithMouse);
 
     ImGui::SetWindowFontScale(1.8f);
@@ -1105,12 +1126,12 @@ void MainMenu::UpdateSelectCharacter(float dt) {
       ImGui::PopStyleColor();
     }
 
-    #ifndef _PS5
+#ifndef _PS5
     if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
         ImGui::IsMouseClicked(0)) {
       characterChoice = CharacterChoice::Zeta;
     }
-    #endif
+#endif
 
     ImGui::SetWindowFontScale(1.0f);
     ImGui::EndChild();
@@ -1152,12 +1173,12 @@ void MainMenu::UpdateSelectCharacter(float dt) {
       ImGui::PopStyleColor();
     }
 
-    #ifndef _PS5
+#ifndef _PS5
     if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
         ImGui::IsMouseClicked(0)) {
       characterChoice = CharacterChoice::Theta;
     }
-    #endif
+#endif
 
     ImGui::SetWindowFontScale(1.0f);
     ImGui::EndChild();
@@ -1200,7 +1221,7 @@ void MainMenu::UpdateSelectCharacter(float dt) {
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
   if (CenteredButton("Back", buttonSize, centerX)) {
-    currentState = GameState::TypeName;
+    currentState = GameState::MainMenu;
   }
   PopButtonStyle();
 

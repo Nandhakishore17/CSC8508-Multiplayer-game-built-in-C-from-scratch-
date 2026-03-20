@@ -25,6 +25,13 @@
 #include <windows.h>
 #endif
 
+// Add PS5 includes for controller access
+#ifdef _PS5
+#include "..\PS5Core\PS5Controller.h"
+#include "..\PS5Core\PS5Window.h"
+using namespace NCL::PS5;
+#endif
+
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -465,6 +472,21 @@ void TestGame::HandleCharacterSwitch() {
     yButtonWasDown = yDown;
   } else {
     yButtonWasDown = false;
+  }
+#endif
+
+#ifdef _PS5
+  // PS5: map the PlayStation Triangle button (index 0) to the same action
+  static bool triangleWasDown = false;
+  auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+  if (win && win->GetController()) {
+    bool triDown = win->GetController()->GetButton(0); // Triangle
+    if (triDown && !triangleWasDown) {
+      switchPressed = true;
+    }
+    triangleWasDown = triDown;
+  } else {
+    triangleWasDown = false;
   }
 #endif
 
@@ -2230,28 +2252,66 @@ InputTracker TestGame::GatherInputs() {
   inputs.player1 = (activeCharacter == zeta.get());
 
   const Keyboard* kb = Window::GetKeyboard();
-  if (!kb)
-    return inputs;
+  if (kb) {
+    // Movement input
+    if (kb->KeyDown(KeyCodes::W))
+      inputs.moveZ += 1.0f;
+    if (kb->KeyDown(KeyCodes::S))
+      inputs.moveZ -= 1.0f;
+    if (kb->KeyDown(KeyCodes::A))
+      inputs.moveX -= 1.0f;
+    if (kb->KeyDown(KeyCodes::D))
+      inputs.moveX += 1.0f;
 
-  if (kb->KeyDown(KeyCodes::W))
-    inputs.moveZ += 1.0f;
-  if (kb->KeyDown(KeyCodes::S))
-    inputs.moveZ -= 1.0f;
-  if (kb->KeyDown(KeyCodes::A))
-    inputs.moveX -= 1.0f;
-  if (kb->KeyDown(KeyCodes::D))
-    inputs.moveX += 1.0f;
-
-  float len = sqrtf(inputs.moveX * inputs.moveX + inputs.moveZ * inputs.moveZ);
-  if (len > 1.0f) {
-    inputs.moveX /= len;
-    inputs.moveZ /= len;
+    inputs.jump = inputs.jump || kb->KeyDown(KeyCodes::SPACE);
+    inputs.f = inputs.f || kb->KeyDown(KeyCodes::F);
+    inputs.q = inputs.q || kb->KeyDown(KeyCodes::E) || kb->KeyDown(KeyCodes::Q);
   }
 
-  inputs.jump = kb->KeyDown(KeyCodes::SPACE);
-  inputs.f = kb->KeyDown(KeyCodes::F);
-  inputs.q = kb->KeyDown(KeyCodes::E) || kb->KeyDown(KeyCodes::Q);
+#ifdef _WIN32
+  // XInput (Xbox/PC controllers)
+  {
+    XINPUT_STATE state{};
+    if (XInputGetState(0, &state) == ERROR_SUCCESS) {
+      const WORD buttons = state.Gamepad.wButtons;
+      inputs.jump = inputs.jump || (buttons & XINPUT_GAMEPAD_A);
+      inputs.f = inputs.f || (buttons & XINPUT_GAMEPAD_X);
+      inputs.q = inputs.q || (buttons & XINPUT_GAMEPAD_B);
+      const SHORT lx = state.Gamepad.sThumbLX;
+      const SHORT ly = state.Gamepad.sThumbLY;
+      const SHORT deadzone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
+      if (std::abs(lx) > deadzone) {
+        inputs.moveX += static_cast<float>(lx) / 32767.0f;
+      }
+      if (std::abs(ly) > deadzone) {
+        inputs.moveZ += static_cast<float>(ly) / 32767.0f;
+      }
+    }
+  }
+#endif
 
+#ifdef _PS5
+  {
+    auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+    if (win && win->GetController()) {
+      const float dead = 0.15f;
+      float padX = win->GetController()->GetAxis(0);
+      float padZ = -win->GetController()->GetAxis(1);
+      if (std::fabs(padX) > dead) {
+        inputs.moveX += padX;
+      }
+      if (std::fabs(padZ) > dead) {
+        inputs.moveZ += padZ;
+      }
+
+      inputs.jump = inputs.jump || win->GetController()->GetButton(2);
+      inputs.f = inputs.f || win->GetController()->GetButton(3);
+      inputs.q = inputs.q || win->GetController()->GetButton(1);
+    }
+  }
+#endif
+
+  inputs.Normalise();
   return inputs;
 }
 
