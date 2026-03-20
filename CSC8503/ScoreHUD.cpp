@@ -1,4 +1,5 @@
 #include "ScoreHUD.h"
+#include "Window.h"
 #include "imgui.h"
 #include <cmath>
 #include <cstdio>
@@ -146,6 +147,8 @@ void ScoreHUD::Render() {
   FormatTime(currentTime, timeBuf, sizeof(timeBuf));
   ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, 1.f, 1.f, 1.f));
   ImGui::Text("Time: %s", timeBuf);
+  float dt = Window::GetTimer().GetTimeDeltaSeconds();
+  ImGui::Text("DT: %f | FPS: %f", dt, 1.f / dt);
   ImGui::PopStyleColor();
 
   // Health display for Zeta and Theta
