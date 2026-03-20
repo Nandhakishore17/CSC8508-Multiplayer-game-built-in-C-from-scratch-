@@ -151,19 +151,25 @@ ecs::Entity EnemySystem::SpawnEnemyOfType(
   if (ai.audioSystem) {
     if (type == EnemyType::Rock) {
       // Rock enemy sounds
-      ai.audioSystem->createSound("Assets/Audio/RockAttack.wav", FMOD_DEFAULT,
+      ai.audioSystem->createSound(
+          (NCL::Assets::SOUNDSDIR + "RockAttack.wav").c_str(), FMOD_DEFAULT,
                                   nullptr, &ai.attackSound);
-      ai.audioSystem->createSound("Assets/Audio/EnemyAlert.wav", FMOD_DEFAULT,
+      ai.audioSystem->createSound(
+          (NCL::Assets::SOUNDSDIR + "EnemyAlert.wav").c_str(), FMOD_DEFAULT,
                                   nullptr, &ai.alertSound);
-      ai.audioSystem->createSound("Assets/Audio/RockDeath.wav", FMOD_DEFAULT,
+      ai.audioSystem->createSound(
+          (NCL::Assets::SOUNDSDIR + "RockDeath.wav").c_str(), FMOD_DEFAULT,
                                   nullptr, &ai.deathSound);
     } else if (type == EnemyType::Water) {
       // Water enemy sounds
-      ai.audioSystem->createSound("Assets/Audio/WaterAttack.wav", FMOD_DEFAULT,
+      ai.audioSystem->createSound(
+          (NCL::Assets::SOUNDSDIR + "WaterAttack.wav").c_str(), FMOD_DEFAULT,
                                   nullptr, &ai.attackSound);
-      ai.audioSystem->createSound("Assets/Audio/EnemyAlert.wav", FMOD_DEFAULT,
+      ai.audioSystem->createSound(
+          (NCL::Assets::SOUNDSDIR + "EnemyAlert.wav").c_str(), FMOD_DEFAULT,
                                   nullptr, &ai.alertSound);
-      ai.audioSystem->createSound("Assets/Audio/WaterDeath.wav", FMOD_DEFAULT,
+      ai.audioSystem->createSound(
+          (NCL::Assets::SOUNDSDIR + "WaterDeath.wav").c_str(), FMOD_DEFAULT,
                                   nullptr, &ai.deathSound);
     }
   }
