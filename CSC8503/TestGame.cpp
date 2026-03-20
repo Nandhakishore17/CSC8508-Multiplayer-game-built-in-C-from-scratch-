@@ -815,7 +815,7 @@ void TestGame::SpawnEnemies(const std::vector<EnemySpawnConfig> &enemyConfigs) {
   for (const auto &config : enemyConfigs) {
     // Spawn enemy through the system
     auto enemy =
-        enemySystem->SpawnEnemy(config.spawnPosition, config.patrolPointA,
+        enemySystem->SpawnEnemyOfType(config.enemyType, config.spawnPosition, config.patrolPointA,
                                 config.patrolPointB, playerHandles);
 
     // Add mesh
@@ -1667,20 +1667,25 @@ void TestGame::InitLevel_1() {
                                                Vector3(-48.0f, -1.36f, 30.0f));
     navMesh->PrintDebugInfo();
 
-    // SpawnRandomObjects();
-    //  Configure enemy spawns for Level 1
-    std::vector<EnemySpawnConfig> level1Enemies{
-        {
-            {-10.0f, 1.0f, 10.0f},  // spawnPosition
-            {-15.0f, 1.0f, -15.0f}, // patrolPointA
-            {-5.0f, 1.0f, -5.0f}    // patrolPointB
-        },
-        {
-            {10.0f, 1.0f, 10.0f}, // spawnPosition
-            {5.0f, 1.0f, 5.0f},   // patrolPointA
-            {15.0f, 1.0f, 15.0f}  // patrolPointB
-        }};
-    SpawnEnemies(level1Enemies);
+  //SpawnRandomObjects();
+  // Configure enemy spawns for Level 1
+  std::vector<EnemySpawnConfig> level1Enemies
+  {
+    {
+      {-10.0f, 1.0f, 10.0f},   // spawnPosition
+      {-15.0f, 1.0f, -15.0f},  // patrolPointA
+      {-5.0f, 1.0f, -5.0f},    // patrolPointB
+	  {EnemyType::Water}       // EnemyType
+    },
+    {
+      {10.0f, 1.0f, 10.0f},    // spawnPosition
+      {5.0f, 1.0f, 5.0f},      // patrolPointA
+      {15.0f, 1.0f, 15.0f},    // patrolPointB
+      {EnemyType::Rock}       // EnemyType
+    }
+  };
+  SpawnEnemies(level1Enemies);
+
 
     auto &ecs = scene.getEcs();
     auto netView = ecs.view<components::NetworkObj>();
@@ -1690,7 +1695,7 @@ void TestGame::InitLevel_1() {
         netObj.networkID = nextNetworkID++;
       }
     }
-  }
+  
 
   if (doorSystem) {
     doorSystem->BuildSignalMap();
@@ -1878,7 +1883,7 @@ void TestGame::InitLevel_2() {
         netObj.networkID = nextNetworkID++;
       }
     }
-  }
+  
 
   if (doorSystem)
     doorSystem->BuildSignalMap();
@@ -2051,11 +2056,21 @@ void TestGame::InitLevel_3() {
             {-10.0f, 1.0f, 20.0f}  // patrolPointB
         },
         {
-            {15.0f, 1.0f, -15.0f}, // spawnPosition
-            {20.0f, 1.0f, -20.0f}, // patrolPointA
-            {10.0f, 1.0f, -10.0f}  // patrolPointB
-        }};
-    SpawnEnemies(level3Enemies);
+
+          {15.0f, 1.0f, -15.0f},  // spawnPosition
+          {20.0f, 1.0f, -20.0f},  // patrolPointA
+          {10.0f, 1.0f, -10.0f},  // patrolPointB
+          {EnemyType::Rock}       // EnemyType
+        }
+      };
+      SpawnEnemies(level3Enemies);
+      if (zeta && enemySystem) {
+          zeta->SetEnemySystem(enemySystem.get());
+      }
+      if (zeta && theta && enemySystem) {
+          enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+      }
+
 
     auto &ecs = scene.getEcs();
     auto netView = ecs.view<components::NetworkObj>();
