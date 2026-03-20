@@ -82,7 +82,7 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity.getComponents<components::NetworkObj>().mesh = MeshType::Zeta;
 
   // Create physics body
-  JPH::Ref<JPH::Shape> shape = new CapsuleShape(0.5f, 1.0f);
+  JPH::Ref<JPH::Shape> shape = new CapsuleShape(0.1f, .5f);
 
   BodyCreationSettings bodySettings(
       shape, RVec3(position.x, settings::Zeta::GroundY, position.y),

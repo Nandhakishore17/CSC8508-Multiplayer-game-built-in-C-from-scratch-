@@ -355,19 +355,20 @@ namespace NCL {
         }
       }
 
-      size_t drawArgsSize =
-          drawArgs.size() * sizeof(sce::Agc::DrawIndexIndirectArgs);
+      size_t drawArgsSize = std::min(static_cast<size_t>(10), drawArgs.size()) *
+                            sizeof(sce::Agc::DrawIndexIndirectArgs);
       if (currentFrame().drawArgsAllocation.size < drawArgsSize) {
         PS5_TRACE("Resizing draw args buffer from ",
                   currentFrame().drawArgsAllocation.size, " to ", drawArgsSize);
         auto alloc = MemoryAllocator::Allocate<sce::Agc::DrawIndexIndirectArgs>(
-            drawArgsSize, sce::Agc::Alignment::kBuffer);
+            drawArgs.size() * sizeof(sce::Agc::DrawIndexIndirectArgs),
+            sce::Agc::Alignment::kBuffer);
         frameContext->m_dcb.setBaseDrawIndirectArgs(alloc.ptr);
         currentFrame().drawArgsAllocation.dealloc();
         currentFrame().drawArgsAllocation = std::move(alloc);
       }
       memcpy(currentFrame().drawArgsAllocation.ptr, drawArgs.data(),
-             drawArgsSize);
+             drawArgs.size() * sizeof(sce::Agc::DrawIndexIndirectArgs));
       currentFrame().drawCount = drawArgs.size();
 
       size_t tempMeshDataSize = skinOutputs.size() * sizeof(MeshData);
