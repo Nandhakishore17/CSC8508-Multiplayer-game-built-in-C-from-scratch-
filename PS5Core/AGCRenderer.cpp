@@ -678,7 +678,10 @@ namespace NCL {
       uint32_t indexCount = meshes.sphere.subMeshes[0].count;
       uint32_t indexOffset = meshes.sphere.firstIndex;
 
-      auto arg = currentFrame().drawArgsAllocation.ptr;
+      auto* arg = static_cast<sce::Agc::DrawIndexIndirectArgs*>(
+          frameContext->m_dcb.allocateTopDown(
+              sizeof(sce::Agc::DrawIndexIndirectArgs),
+              sce::Agc::Alignment::kBuffer));
       arg->m_baseVertexLocation = meshes.sphere.firstVertex;
       arg->m_indexCountPerInstance = indexCount;
       arg->m_startIndexLocation = indexOffset;
