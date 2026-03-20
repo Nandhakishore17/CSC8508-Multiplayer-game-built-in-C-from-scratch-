@@ -200,7 +200,7 @@ namespace NCL::CSC8503 {
     NCL::Rendering::Mesh sphereMesh{};
     NCL::Rendering::SharedShader basicShader = nullptr;
     NCL::Rendering::SharedTexture skybox = nullptr;
-    
+
     Sanctum sanctum;
 
     ecs::Entity cameraEntity{};

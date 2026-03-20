@@ -207,10 +207,15 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
               entity.addComponent<Rendering::Mesh>(capsuleMesh);
               break;
             case MeshType::Theta:
-              entity.addComponent<Rendering::Mesh>(capsuleMesh);
+              entity.addComponent<Rendering::Mesh>(sanctum.roleT);
+              entity.addComponent<components::Animation>(sanctum.roleTAnim);
+              entity.addComponent<NCL::Rendering::Material>(sanctum.roleTMat);
+
               break;
             case MeshType::Zeta:
-              entity.addComponent<Rendering::Mesh>(capsuleMesh);
+              entity.addComponent<Rendering::Mesh>(sanctum.roleT);
+              entity.addComponent<components::Animation>(sanctum.roleTAnim);
+              entity.addComponent<NCL::Rendering::Material>(sanctum.roleTMat);
               break;
             case MeshType::Cube:
               entity.addComponent<Rendering::Mesh>(cubeMesh);
@@ -234,10 +239,14 @@ TestGame::TestGame(NCL::Scene& scene, GameTechRendererInterface& renderer,
         entity.addComponent<Rendering::Mesh>(capsuleMesh);
         break;
       case MeshType::Theta:
-        entity.addComponent<Rendering::Mesh>(capsuleMesh);
+        entity.addComponent<Rendering::Mesh>(sanctum.roleT);
+        entity.addComponent<components::Animation>(sanctum.roleTAnim);
+        entity.addComponent<NCL::Rendering::Material>(sanctum.roleTMat);
         break;
       case MeshType::Zeta:
-        entity.addComponent<Rendering::Mesh>(capsuleMesh);
+        entity.addComponent<Rendering::Mesh>(sanctum.roleT);
+        entity.addComponent<components::Animation>(sanctum.roleTAnim);
+        entity.addComponent<NCL::Rendering::Material>(sanctum.roleTMat);
         break;
       case MeshType::Cube:
         entity.addComponent<Rendering::Mesh>(cubeMesh);
@@ -1343,7 +1352,7 @@ void TestGame::UpdateCamera(float dt) {
 }
 
 void TestGame::DrawNavigationMesh() {
-  if (!navMesh)
+  if (!navMesh || !SHOW_NAV_MESH_DEBUG)
     return;
 
   const auto& triangles = navMesh->GetAllTris();
