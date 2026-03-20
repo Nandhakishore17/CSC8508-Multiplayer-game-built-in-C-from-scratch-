@@ -25,6 +25,13 @@
 #include <windows.h>
 #endif
 
+// Add PS5 includes for controller access
+#ifdef _PS5
+#include "..\PS5Core\PS5Controller.h"
+#include "..\PS5Core\PS5Window.h"
+using namespace NCL::PS5;
+#endif
+
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -465,6 +472,21 @@ void TestGame::HandleCharacterSwitch() {
     yButtonWasDown = yDown;
   } else {
     yButtonWasDown = false;
+  }
+#endif
+
+#ifdef _PS5
+  // PS5: map the PlayStation Triangle button (index 0) to the same action
+  static bool triangleWasDown = false;
+  auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+  if (win && win->GetController()) {
+    bool triDown = win->GetController()->GetButton(0); // Triangle
+    if (triDown && !triangleWasDown) {
+      switchPressed = true;
+    }
+    triangleWasDown = triDown;
+  } else {
+    triangleWasDown = false;
   }
 #endif
 

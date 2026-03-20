@@ -178,6 +178,7 @@ void MainMenu::Update(float dt) {
   PopButtonStyle();
 
   // Exit Game
+#ifndef _PS5
   cursorY += buttonSize.y + spacing;
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
@@ -185,6 +186,7 @@ void MainMenu::Update(float dt) {
     currentState = GameState::ExitGame;
   }
   PopButtonStyle();
+#endif
 
   ImGui::SetWindowFontScale(1.0f);
 
@@ -392,6 +394,7 @@ void MainMenu::UpdateModeSelect(float dt) {
   PopButtonStyle();
 
   // Multiplayer
+#ifndef _PS5
   cursorY += buttonSize.y + spacing;
   ImGui::SetCursorPosY(cursorY);
   PushButtonStyle(ImVec4(0.20f, 0.40f, 0.65f, 1.0f));
@@ -401,6 +404,7 @@ void MainMenu::UpdateModeSelect(float dt) {
     currentState = GameState::MultiplayerLobby;
   }
   PopButtonStyle();
+#endif
 
   // Back
   cursorY += buttonSize.y + spacing;

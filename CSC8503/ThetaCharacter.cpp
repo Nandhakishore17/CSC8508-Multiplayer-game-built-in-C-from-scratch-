@@ -172,7 +172,7 @@ void ThetaCharacter::HandleInput(float dt) {
   if (win && win->GetController()) {
     const float dead = 0.15f;
     float padX = win->GetController()->GetAxis(0);
-    float padZ = win->GetController()->GetAxis(1);
+    float padZ = -win->GetController()->GetAxis(1);
     if (std::fabs(padX) > dead) {
       moveX += padX;
     }
