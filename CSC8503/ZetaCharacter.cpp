@@ -23,14 +23,20 @@
 
 #include "PhysicsSetup.h"
 
-#include "fmod.hpp"
 #include "Assets.h"
+#include "fmod.hpp"
 
 #ifdef _WIN32
 #include "Windows.h"
 
 #include <Xinput.h>
 #pragma comment(lib, "Xinput.lib")
+#endif
+
+#ifdef _PS5
+#include "..\PS5Core\PS5Controller.h"
+#include "..\PS5Core\PS5Window.h"
+using namespace NCL::PS5;
 #endif
 
 JPH_SUPPRESS_WARNINGS
@@ -104,16 +110,18 @@ ZetaCharacter::ZetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
                                                10.0f);
 
   if (audioSystem) {
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "zap.wav").c_str(), FMOD_DEFAULT, nullptr,
-                             &zapSound);
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "cable_teleport.mp3").c_str(), FMOD_DEFAULT,
-                             nullptr, &cableTeleportSound);
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "land.wav").c_str(), FMOD_DEFAULT, nullptr,
-                             &landSound);
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "jump.wav").c_str(), FMOD_DEFAULT, nullptr,
-                             &jumpSound);
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "projectile_hit.aiff").c_str(), FMOD_DEFAULT,
-                             nullptr, &projectileHitSound);
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "zap.wav").c_str(),
+                             FMOD_DEFAULT, nullptr, &zapSound);
+    audioSystem->createSound(
+        (NCL::Assets::SOUNDSDIR + "cable_teleport.mp3").c_str(), FMOD_DEFAULT,
+        nullptr, &cableTeleportSound);
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "land.wav").c_str(),
+                             FMOD_DEFAULT, nullptr, &landSound);
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "jump.wav").c_str(),
+                             FMOD_DEFAULT, nullptr, &jumpSound);
+    audioSystem->createSound(
+        (NCL::Assets::SOUNDSDIR + "projectile_hit.aiff").c_str(), FMOD_DEFAULT,
+        nullptr, &projectileHitSound);
   }
 }
 
@@ -170,6 +178,30 @@ void ZetaCharacter::HandleInput(float dt) {
     jumpDown = jumpDown || (buttons & XINPUT_GAMEPAD_A);
     fireDown = fireDown || (buttons & XINPUT_GAMEPAD_X);
     interactDown = interactDown || (buttons & XINPUT_GAMEPAD_B);
+  }
+#endif
+
+#ifdef _PS5
+  // PS5 controller mapping: axes 0/1 = left stick x/y, buttons indices:
+  // 0=Triangle,1=Circle,2=Cross,3=Square
+  auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+  if (win && win->GetController()) {
+    const float dead = 0.15f;
+    float padX = win->GetController()->GetAxis(0);
+    float padZ = -win->GetController()->GetAxis(1);
+    // Apply small deadzone
+    if (std::fabs(padX) > dead) {
+      moveX += padX;
+    }
+    if (std::fabs(padZ) > dead) {
+      moveZ += padZ;
+    }
+
+    // Map to same semantics used on Windows:
+    // jump -> Cross (index 2), fire -> Square (3), interact -> Circle (1)
+    jumpDown = jumpDown || win->GetController()->GetButton(2);
+    fireDown = fireDown || win->GetController()->GetButton(3);
+    interactDown = interactDown || win->GetController()->GetButton(1);
   }
 #endif
 

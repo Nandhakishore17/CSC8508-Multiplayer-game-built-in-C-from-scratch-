@@ -18,14 +18,20 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 
-#include "PhysicsSetup.h"
 #include "Assets.h"
+#include "PhysicsSetup.h"
 
 #ifdef _WIN32
 #include "Windows.h"
 #include <Xinput.h>
 
 #pragma comment(lib, "Xinput.lib")
+#endif
+
+#ifdef _PS5
+#include "..\PS5Core\PS5Controller.h"
+#include "..\PS5Core\PS5Window.h"
+using namespace NCL::PS5;
 #endif
 
 JPH_SUPPRESS_WARNINGS
@@ -88,14 +94,17 @@ ThetaCharacter::ThetaCharacter(NCL::Scene& scene, JPH::PhysicsSystem& physics,
   entity.addComponent<JPH::BodyID>(bodyID);
 
   if (audioSystem) {
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "lockdown.wav").c_str(), FMOD_DEFAULT, nullptr,
-                             &lockdownSound);
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "lockdown_reversed.wav").c_str(), FMOD_DEFAULT,
-                             nullptr, &lockdownSoundReversed);
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "ground_slam.wav").c_str(), FMOD_DEFAULT,
-                             nullptr, &groundSlamSound);
-    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "theta_land.wav").c_str(), FMOD_DEFAULT,
-                             nullptr, &landSound);
+    audioSystem->createSound((NCL::Assets::SOUNDSDIR + "lockdown.wav").c_str(),
+                             FMOD_DEFAULT, nullptr, &lockdownSound);
+    audioSystem->createSound(
+        (NCL::Assets::SOUNDSDIR + "lockdown_reversed.wav").c_str(),
+        FMOD_DEFAULT, nullptr, &lockdownSoundReversed);
+    audioSystem->createSound(
+        (NCL::Assets::SOUNDSDIR + "ground_slam.wav").c_str(), FMOD_DEFAULT,
+        nullptr, &groundSlamSound);
+    audioSystem->createSound(
+        (NCL::Assets::SOUNDSDIR + "theta_land.wav").c_str(), FMOD_DEFAULT,
+        nullptr, &landSound);
   }
 }
 
@@ -153,6 +162,29 @@ void ThetaCharacter::HandleInput(float dt) {
     jumpDown = jumpDown || (buttons & XINPUT_GAMEPAD_A);
     slamDown = slamDown || (buttons & XINPUT_GAMEPAD_X);
     lockdownDown = lockdownDown || (buttons & XINPUT_GAMEPAD_B);
+  }
+#endif
+
+#ifdef _PS5
+  // PS5 controller mapping: axes 0/1 = left stick x/y, buttons indices:
+  // 0=Triangle,1=Circle,2=Cross,3=Square
+  auto win = static_cast<NCL::PS5::PS5Window*>(NCL::Window::GetWindow());
+  if (win && win->GetController()) {
+    const float dead = 0.15f;
+    float padX = win->GetController()->GetAxis(0);
+    float padZ = win->GetController()->GetAxis(1);
+    if (std::fabs(padX) > dead) {
+      moveX += padX;
+    }
+    if (std::fabs(padZ) > dead) {
+      moveZ += padZ;
+    }
+
+    // Map to same semantics used on Windows:
+    // jump -> Cross (2), slam -> Square (3), lockdown -> Circle (1)
+    jumpDown = jumpDown || win->GetController()->GetButton(2);
+    slamDown = slamDown || win->GetController()->GetButton(3);
+    lockdownDown = lockdownDown || win->GetController()->GetButton(1);
   }
 #endif
 
