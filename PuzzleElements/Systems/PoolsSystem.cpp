@@ -1,14 +1,15 @@
 #include "PoolsSystem.h"
-#include "ecs-logger.hpp"
 #include "PlayerCharacter.h"
 #include "components/player.hpp"
 #include "components/transform.hpp"
+#include "ecs-logger.hpp"
 using namespace components;
 using namespace Events;
 using namespace systems;
 
-PoolsSystem::PoolsSystem(entt::registry& r, entt::dispatcher& d, JPH::BodyInterface& bi)
-    : registry(r), dispatcher(d),BI(bi) {
+PoolsSystem::PoolsSystem(entt::registry& r, entt::dispatcher& d,
+                         JPH::BodyInterface& bi)
+    : registry(r), dispatcher(d), BI(bi) {
   dispatcher.sink<PuzzleSignalEvent>().connect<&PoolsSystem::OnSignal>(*this);
 }
 
@@ -39,7 +40,8 @@ void PoolsSystem::OnSignal(const PuzzleSignalEvent& e) {
         ECS_INFO("Signal {} Removed from Pool {}", e.signalID, (int)entity);
       }
 
-      bool shouldActivate = (pool.linkedSignalIDs.size() >= pool.requiredSignals);
+      bool shouldActivate =
+          (pool.linkedSignalIDs.size() >= pool.requiredSignals);
       if (shouldActivate != pool.hasPower) {
         pool.hasPower = shouldActivate;
         if (!registry.all_of<NeedsUpdateTag>(entity)) {
@@ -56,7 +58,7 @@ void PoolsSystem::OnSignal(const PuzzleSignalEvent& e) {
 void PoolsSystem::Update(float dt) {
   auto view = registry.view<PoolsComponent, NeedsUpdateTag>();
 
-  view.each([&](auto entity, PoolsComponent& pool,NeedsUpdateTag& needs) {
+  view.each([&](auto entity, PoolsComponent& pool, NeedsUpdateTag& needs) {
     PoolState oldState = pool.state;
 
     // fsm
@@ -111,23 +113,23 @@ void PoolsSystem::Update(float dt) {
     playerView.each([&](auto playerEntity, PlayerTag& player,
                         JPH::BodyID& playerBodyID,
                         NCL::CSC8503::PlayerCharacter* playerPtr) {
-      ECS_INFO("pool system worked");
       if (!playerPtr)
         return;
       JPH::RVec3 playerPos = BI.GetPosition(playerBodyID);
       float playerX = playerPos.GetX();
       float playerZ = playerPos.GetZ();
       float playerY = playerPos.GetY();
-      bool inside = playerX >= poolRangeXMin &&
-                    playerX <= poolRangeXMax &&
-                    playerZ >= poolRangeZMin &&
-                    playerZ <= poolRangeZMax &&
-                    playerY <= poolRangeYMax+1.5f;
+      bool inside = playerX >= poolRangeXMin && playerX <= poolRangeXMax &&
+                    playerZ >= poolRangeZMin && playerZ <= poolRangeZMax &&
+                    playerY <= poolRangeYMax + 1.5f;
 
       if (inside) {
-        playerPtr->TakeDamage(pool.damagePerSecond * dt, NCL::CSC8503::ElementType::None);
+        playerPtr->TakeDamage(pool.damagePerSecond * dt,
+                              NCL::CSC8503::ElementType::None);
         float health = playerPtr->GetHealth();
-        ECS_INFO("Player {} took {} damage per second from Pool {}, Health: {}", (int)playerEntity, pool.damagePerSecond , (int)poolEntity, health);
+        ECS_INFO("Player {} took {} damage per second from Pool {}, Health: {}",
+                 (int)playerEntity, pool.damagePerSecond, (int)poolEntity,
+                 health);
       }
     });
   });
