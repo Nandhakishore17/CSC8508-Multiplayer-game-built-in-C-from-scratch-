@@ -407,16 +407,15 @@ namespace NCL {
                buffers.vertexEnd);
         toDealloc[currentSwap].push_back(std::move(buffers.vertices));
         buffers.vertices = AGCBuffer(newBuffer, std::move(newAlloc));
+      } else {
+        sce::Agc::Core::BufferSpec spec;
+        spec.initAsRegularBuffer(buffers.vertices.GetAllocation().ptr,
+                                 sizeof(Rendering::MeshData::Vertex),
+                                 firstVertex);
+        sce::Agc::Core::Buffer vBuf;
+        sce::Agc::Core::initialize(&vBuf, &spec);
+        buffers.vertices = AGCBuffer(vBuf, buffers.vertices.GetAllocation());
       }
-
-      sce::Agc::Core::BufferSpec spec;
-      spec.initAsRegularBuffer(buffers.vertices.GetAllocation().ptr,
-                               sizeof(Rendering::MeshData::Vertex),
-                               firstVertex);
-      sce::Agc::Core::Buffer vBuf;
-      sce::Agc::Core::initialize(&vBuf, &spec);
-      buffers.vertices = AGCBuffer(vBuf, buffers.vertices.GetAllocation());
-
       data.instances = instanceData.size();
 
       data.cameraDataSize =
