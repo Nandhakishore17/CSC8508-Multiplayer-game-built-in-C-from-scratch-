@@ -25,6 +25,10 @@
 #include <windows.h>
 #endif
 
+#ifdef _PS5
+#include "PS5Window.h"
+#endif
+
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -465,6 +469,21 @@ void TestGame::HandleCharacterSwitch() {
     yButtonWasDown = yDown;
   } else {
     yButtonWasDown = false;
+  }
+#endif
+
+#ifdef _PS5
+  static bool triangleWasDown = false;
+  auto* ps5Win = static_cast<NCL::PS5::PS5Window*>(Window::GetWindow());
+  if (ps5Win && ps5Win->GetController()) {
+    auto* controller = ps5Win->GetController();
+    bool triangleDown = controller->GetButton(0); // Triangle
+    if (triangleDown && !triangleWasDown) {
+      switchPressed = true;
+    }
+    triangleWasDown = triangleDown;
+  } else {
+    triangleWasDown = false;
   }
 #endif
 
@@ -1409,6 +1428,23 @@ void TestGame::UpdateGame(float dt) {
 
     return;
   }
+
+#ifdef _PS5
+  {
+    static bool optionsWasDown = false;
+    auto* ps5Win = static_cast<NCL::PS5::PS5Window*>(Window::GetWindow());
+    if (ps5Win && ps5Win->GetController()) {
+      auto* controller = ps5Win->GetController();
+      controller->Update(0.0f);
+      bool optionsDown = controller->GetButton(10); // Options
+      if (optionsDown && !optionsWasDown) {
+        menu.TogglePause(currentState);
+      }
+      optionsWasDown = optionsDown;
+    }
+  }
+#endif
+ 
 
   bool paused = menu.IsPaused();
 
