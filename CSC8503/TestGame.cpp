@@ -456,10 +456,10 @@ void TestGame::InitialiseAssets() {
   Rendering::MeshAnimation roleTAnimData("Role_T.anm");
 
   auto mshes = renderer.LoadMeshes(
-      {meshData.roleT, meshData.chair, meshData.cornerInBoth,meshData.cornerInL,
-       meshData.cornerInLOutR, meshData.cornerInLOutREnd, meshData.cornerInR,
-       meshData.cornerInROutL, meshData.cornerInROutLEnd, meshData.straight,
-       meshData.straightEndL, meshData.straightEndR});
+      {meshData.roleT, meshData.chair, meshData.cornerInBoth,
+       meshData.cornerInL, meshData.cornerInLOutR, meshData.cornerInLOutREnd,
+       meshData.cornerInR, meshData.cornerInROutL, meshData.cornerInROutLEnd,
+       meshData.straight, meshData.straightEndL, meshData.straightEndR});
 
   sanctum.roleT = mshes[0];
   sanctum.chair = mshes[0];
@@ -1924,33 +1924,33 @@ void TestGame::InitLevel_1() {
         }};
     SpawnEnemies(level1Enemies);
 
-    auto &ecs = scene.getEcs();
-    auto netView = ecs.view<components::NetworkObj>();
-    for (auto enttEntity : netView) {
-      auto &netObj = ecs.get<components::NetworkObj>(enttEntity);
-
-    if (zeta && enemySystem) {
-      zeta->SetEnemySystem(enemySystem.get());
-    }
-    if (zeta && theta && enemySystem) {
-      enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
-    }
-
     auto& ecs = scene.getEcs();
     auto netView = ecs.view<components::NetworkObj>();
     for (auto enttEntity : netView) {
       auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
 
-      if (netObj.networkID == -1) {
-        netObj.networkID = nextNetworkID++;
+      if (zeta && enemySystem) {
+        zeta->SetEnemySystem(enemySystem.get());
+      }
+      if (zeta && theta && enemySystem) {
+        enemySystem->SetPlayerCharacters(zeta.get(), theta.get());
+      }
+
+      auto& ecs = scene.getEcs();
+      auto netView = ecs.view<components::NetworkObj>();
+      for (auto enttEntity : netView) {
+        auto& netObj = ecs.get<components::NetworkObj>(enttEntity);
+
+        if (netObj.networkID == -1) {
+          netObj.networkID = nextNetworkID++;
+        }
       }
     }
-  }
 
     if (doorSystem) {
       doorSystem->BuildSignalMap();
     }
-  
+  }
 }
 
 void TestGame::InitLevel_2() {
@@ -2049,8 +2049,9 @@ void TestGame::InitLevel_2() {
         sphereMesh, Vector2{-12.5f, -10.0f});
     zeta->GetEntity().getComponents<components::NetworkObj>().networkID =
         nextNetworkID++;
-     auto& zetaEntity = zeta->GetEntity();
-  scene.getEcs().emplace<PlayerCharacter*>(zetaEntity.getHandle(), zeta.get());
+    auto& zetaEntity = zeta->GetEntity();
+    scene.getEcs().emplace<PlayerCharacter*>(zetaEntity.getHandle(),
+                                             zeta.get());
     theta = std::make_unique<ThetaCharacter>(
         scene, physics, *bodyInterface,
         [&](ecs::Entity& e) {
@@ -2144,19 +2145,7 @@ void TestGame::InitLevel_2() {
             {5.0f, 1.0f, 5.0f},   // patrolPointA
             {15.0f, 1.0f, 15.0f}  // patrolPointB
         }};
-    //SpawnEnemies(level2Enemies);
 
-
-    auto &ecs = scene.getEcs();
-    auto netView = ecs.view<components::NetworkObj>();
-    for (auto enttEntity : netView) {
-      auto &netObj = ecs.get<components::NetworkObj>(enttEntity);
-
-            {10.0f, 1.0f, 10.0f}, // spawnPosition
-            {5.0f, 1.0f, 5.0f},   // patrolPointA
-            {15.0f, 1.0f, 15.0f}, // patrolPointB
-            {EnemyType::Rock}     // EnemyType
-        }};
     SpawnEnemies(level2Enemies);
     if (zeta && enemySystem) {
       zeta->SetEnemySystem(enemySystem.get());
@@ -2176,16 +2165,15 @@ void TestGame::InitLevel_2() {
     }
   }
 
-    if (doorSystem)
-      doorSystem->BuildSignalMap();
-    if (platformSystem)
-      platformSystem->BuildSignalMap();
-    if (cableSystem)
-      cableSystem->BuildSignalMap();
-    if (poolsSystem)
-      poolsSystem->BuildSignalMap();
-    // SpawnRandomObjects();
-  
+  if (doorSystem)
+    doorSystem->BuildSignalMap();
+  if (platformSystem)
+    platformSystem->BuildSignalMap();
+  if (cableSystem)
+    cableSystem->BuildSignalMap();
+  if (poolsSystem)
+    poolsSystem->BuildSignalMap();
+  // SpawnRandomObjects();
 }
 
 void TestGame::InitLevel_3() {
@@ -2362,7 +2350,6 @@ void TestGame::InitLevel_3() {
     // Configure enemy spawns for Level 3
     std::vector<EnemySpawnConfig> level3Enemies{
         {
-
 
             {-15.0f, 1.0f, 15.0f}, // spawnPosition
             {-20.0f, 1.0f, 10.0f}, // patrolPointA
