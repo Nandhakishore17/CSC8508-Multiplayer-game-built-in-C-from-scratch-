@@ -31,6 +31,15 @@ include(FetchContent)
 
 project(PS5Starter LANGUAGES CXX)
 
+# FMOD configuration for Jenkins build
+set(FMOD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/vendor/FMOD")
+add_library(FMOD::FMOD SHARED IMPORTED)
+set_target_properties(FMOD::FMOD PROPERTIES
+    IMPORTED_LOCATION "${FMOD_DIR}/api/core/lib/x64/fmod.dll"
+    IMPORTED_IMPLIB "${FMOD_DIR}/api/core/lib/x64/fmod_vc.lib"
+    INTERFACE_INCLUDE_DIRECTORIES "${FMOD_DIR}/api/core/inc"
+)
+
 set(CMAKE_USE_PTHREADS_INIT 0)
 
 if(NOT CMAKE_VS_PLATFORM_NAME)
